@@ -42,10 +42,23 @@ function planning() {
   }
   return h;
 }
-const majPriorites = () => { document.getElementById("priorites").innerHTML = "<h2>Où mettre ton énergie aujourd'hui</h2><ol>" + PRIORITES.map((r, i) =>
-  '<li><button type="button" data-piece="' + r[0] + '"><span class="rg">' + (i + 1) + '</span><span class="tx">' + r[1] + '</span><span class="gain">' + r[2] + "</span></button></li>").join("") + "</ol>"; };
+/* « Où mettre ton énergie aujourd'hui » (LISTE_JOUR) : une ligne ouvre sa pièce (ou le bureau de l'agent), « Ouvrir » mène à la page de
+   l'admin ; la routine se coche. Le bloc en montre `plafond`, puis « + N autres » ouvre ton bureau, où le panneau montre tout. */
+const ligneListeJour = (l, i) => "<li" + (l.routine ? ' class="routine"' : "") + ">" + (l.routine ? caseRoutine(l) : '<span class="rg">' + (i + 1) + "</span>") +
+  '<button type="button" class="tx" data-piece="' + l.piece + '"' + (l.poste ? ' data-poste="' + l.poste + '"' : "") + ">" + texteJour(l) + "</button>" +
+  (l.lien ? '<a class="aller" href="' + l.lien + '">Ouvrir</a>' : "") + "</li>";
+const listeJourHtml = (tout) => { const ls = LISTE_JOUR.lignes, n = tout ? ls.length : Math.min(ls.length, LISTE_JOUR.plafond);
+  if (!ls.length) return '<ol class="jour"><li class="calme"><button type="button" class="tx" data-piece="projets">Rien ne t\'attend : regarde les estimations de la semaine</button></li></ol>';
+  return '<ol class="jour">' + ls.slice(0, n).map(ligneListeJour).join("") + "</ol>" + (ls.length > n ? '<button type="button" class="autres" data-piece="bureau">+ ' + (ls.length - n) + " autre" + (ls.length - n > 1 ? "s" : "") + " dans ton bureau</button>" : ""); };
+const majPriorites = () => { document.getElementById("priorites").innerHTML = "<h2>Où mettre ton énergie aujourd'hui</h2>" + listeJourHtml(false); };
 majPriorites();
-document.getElementById("priorites").addEventListener("click", (e) => { const b = e.target.closest("button[data-piece]"); if (b) choisir(parId[b.dataset.piece]); });
+/* Un clic dans la liste du jour (le bloc ou le panneau du bureau) : la case coche la routine, le texte ouvre la pièce, le lien va à l'admin */
+function clicListeJour(e) {
+  const c = e.target.closest("input[data-routine]"); if (c) { if (c.checked) cocher(c.dataset.routine, c, () => { majPriorites(); if (choisie && choisie.id === "bureau") { const h = panneau.scrollTop; rendre(choisie); panneau.scrollTop = h; } }); return true; }
+  const b = e.target.closest("ol.jour button[data-piece], button.autres[data-piece]"); if (!b || !parId[b.dataset.piece]) return false;
+  choisir(parId[b.dataset.piece], b.dataset.poste || null); return true;
+}
+document.getElementById("priorites").addEventListener("click", clicListeJour);
 document.getElementById("ensemble").onclick = () => choisir(null);
 
 /* ── Les agents IA : la ligne de l'agent en haut de la fiche, puis sa fiche de poste (mission, tâches, donner une tâche) ── */
@@ -128,6 +141,7 @@ function rendre(p) {
     '<span class="etat ' + p.etat + '"><span class="pt c-' + p.etat + '" style="width:8px;height:8px;border-radius:50%"></span>' + ETATS[p.etat] + (p.euro ? " · " + p.euro + " à aller chercher" : "") + "</span>" +
     ligneAgent(p) +
     '<div class="kpis">' + p.kpis.map((k) => '<div class="kpi"><span>' + k[0] + "</span><b>" + k[1] + "</b></div>").join("") + "</div>" +
+    (p.id === "bureau" ? '<h3>Ta liste du jour</h3><div class="liste-jour">' + listeJourHtml(true) + "</div>" : "") +
     (p.id === "reunion" ? planning() : p.jauges ? jaugesHtml(p) : "<h3>" + p.titre + '</h3><ul class="liste">' + p.liste.map(ligne).join("") + "</ul>") +
     (p.id === "marketing" ? postesHtml() : "") +
     '<p class="conseil">' + p.conseil + "</p>" + (p.lien ? '<a class="ouvrir" href="' + p.lien + '">Ouvrir dans l\'admin</a>' : "") + ficheAgent(p);
@@ -145,7 +159,7 @@ function rendre(p) {
     const haut = panneau.scrollTop; rendre(p); panneau.scrollTop = haut; const champ = panneau.querySelector(".donner input"); if (champ) champ.focus();
   };
 }
-panneau.addEventListener("click", (e) => { const b = e.target.closest("button[data-piece]"); if (b) choisir(parId[b.dataset.piece]);
+panneau.addEventListener("click", (e) => { if (e.target.closest(".liste-jour")) { clicListeJour(e); return; } const b = e.target.closest("button[data-piece]"); if (b) choisir(parId[b.dataset.piece]);
   const q = e.target.closest("button[data-poste]"); if (q) ouvrirPoste(q.dataset.poste); });
 
 function choisir(p, poste) {

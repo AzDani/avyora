@@ -202,10 +202,10 @@ describe("la bulle « ❗ » au-dessus de l'Agent Prospection : seulement quand 
     // 28 prêts, limite 20 : 20 à envoyer aujourd'hui
     expect(bulle(prets(28))?.lignes).toEqual(["Pense à valider les e-mails de prospection (20 à envoyer aujourd'hui)"]);
   });
-  it("quota partiel : 12 partis aujourd'hui, 28 prêts → 8 à envoyer aujourd'hui (les relances du jour comptent aussi)", () => {
+  it("quota partiel : 12 partis aujourd'hui, 28 prêts → 8 à envoyer aujourd'hui (les relances du jour ne comptent pas : elles viennent en plus)", () => {
     expect(bulle([...partis(12), ...prets(28)])?.lignes[0]).toBe("Pense à valider les e-mails de prospection (8 à envoyer aujourd'hui)");
     const relances = Array.from({ length: 2 }, () => prospect({ statut: "relance", envoyeLe: "2026-11-20T08:00:00Z", relanceLe: "2026-11-28T09:00:00Z" }));
-    expect(bulle([...partis(10), ...relances, ...prets(28)])?.emails).toBe(8);
+    expect(bulle([...partis(10), ...relances, ...prets(28)])?.emails).toBe(10);
     // envoyés hier soir à Paris (23 h 30) : ne comptent pas pour aujourd'hui
     expect(bulle([...partis(12, "2026-11-27T22:30:00Z"), ...prets(28)])?.emails).toBe(20);
   });
@@ -237,7 +237,7 @@ describe("la bulle « ❗ » au-dessus de l'Agent Prospection : seulement quand 
     expect(bulle(prets(40), tourneeDuJour("2026-12-06T07:00:00Z", "2026-12-06"), le6)?.emails).toBe(30);
     expect(bulle([...partis(22, "2026-12-06T08:00:00Z"), ...prets(40)], tourneeDuJour("2026-12-06T07:00:00Z", "2026-12-06"), le6)?.emails).toBe(8);
     expect(bulle(prets(40), tourneeDuJour("2026-12-05T23:10:00Z", "2026-12-06"), lendemain6)?.emails).toBe(30);
-    expect(partisAujourdhui([{ envoyeLe: "2026-12-05T23:10:00Z", relanceLe: null }, { envoyeLe: "2026-12-05T22:50:00Z", relanceLe: null }], lendemain6)).toBe(1);
+    expect(partisAujourdhui([{ envoyeLe: "2026-12-05T23:10:00Z" }, { envoyeLe: "2026-12-05T22:50:00Z" }], lendemain6)).toBe(1);
   });
   it("Instagram : « + M messages » avec des e-mails, seul sinon (pas de limite pour lui) ; rien du tout : pas de bulle", () => {
     expect(bulle([...prets(3), insta()])?.lignes).toEqual(["Pense à valider les e-mails de prospection (3 à envoyer aujourd'hui)", "+ 1 message Instagram à envoyer"]);
@@ -274,7 +274,9 @@ describe("la bulle « ❗ » au-dessus de l'Agent Prospection : seulement quand 
   it("« Où mettre ton énergie aujourd'hui » : la même attente que la bulle, avec le même texte, seulement quand elle s'affiche", () => {
     const avec = donnees(prets(28));
     expect(avec.priorites[0]).toEqual(["marketing", "Pense à valider les e-mails de prospection (20 à envoyer aujourd'hui)", "réseau"]);
-    expect(avec.pieces.bureau.liste[0][0]).toBe("Pense à valider les e-mails de prospection (20 à envoyer aujourd'hui)");
+    expect(avec.listeJour.lignes[0].texte).toBe("Pense à valider les e-mails de prospection (20 à envoyer aujourd'hui)");
+    // dans le panneau du bureau, la liste du jour est en tête : la ligne n'est pas répétée dans « Ailleurs dans les pièces »
+    expect(avec.pieces.bureau.liste.map((l) => l[0])).not.toContain("Pense à valider les e-mails de prospection (20 à envoyer aujourd'hui)");
     // tournée pas passée, ou limite atteinte : rien dans la liste (« Rien ne t'attend » s'il n'y a rien d'autre)
     expect(donnees(prets(28), journal()).priorites).toEqual([["projets", "Rien ne t'attend : regarde les estimations de la semaine", "à jour"]]);
     expect(donnees([...partis(20), ...prets(28)]).priorites).toEqual([["projets", "Rien ne t'attend : regarde les estimations de la semaine", "à jour"]]);

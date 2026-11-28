@@ -143,6 +143,11 @@ button.agent:hover{background:var(--surface-2)}
 .telephone li i{font-style:normal;width:22px;height:22px;border-radius:50%;background:var(--marque);color:#fff;display:grid;place-items:center;font-family:var(--chiffres);font-size:12px;font-weight:600;flex:none}
 .telephone li span{flex:1;min-width:0}
 .telephone li b{font-family:var(--chiffres);font-size:12.5px;font-weight:600;color:var(--bon);white-space:nowrap}
+.telephone li a{flex:1;min-width:0;color:inherit;text-decoration:none}
+.telephone li.routine{border-style:dashed}
+.telephone li.calme{color:var(--discret)}
+.telephone li.autres{border:0;padding:2px 0}
+.telephone li.autres button{border:0;background:transparent;padding:6px 0;font-size:13px;font-weight:600;color:var(--marque)}
 .telephone h3 + div, .telephone ol + h3{margin-top:16px}
 .poste-tel{border:1px solid var(--trait);border-radius:14px;padding:10px 12px;margin-top:8px;font-size:13.5px}
 .poste-tel header{display:flex;align-items:center;gap:8px;margin-bottom:4px}
@@ -184,14 +189,25 @@ button.agent:hover{background:var(--surface-2)}
 .ouvrir{display:block;margin-top:8px;padding:8px 12px;border-radius:12px;border:1px solid var(--trait);color:var(--marque);font-size:13px;font-weight:600;text-decoration:none;text-align:center}
 .ouvrir:hover{background:var(--surface-2)}
 
-.priorites{position:absolute;right:12px;bottom:12px;width:min(560px,calc(100% - 24px));border-radius:18px;background:var(--surface);border:1px solid var(--trait);box-shadow:var(--ombre);padding:12px 14px}
+.priorites{position:absolute;right:12px;bottom:12px;width:min(560px,calc(100% - 24px));max-height:calc(100% - 60px);overflow:auto;border-radius:18px;background:var(--surface);border:1px solid var(--trait);box-shadow:var(--ombre);padding:12px 14px}
 .priorites h2{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--discret)}
-.priorites ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.priorites button{width:100%;display:flex;align-items:center;gap:10px;text-align:left;border:1px solid var(--trait);background:transparent;border-radius:12px;padding:8px 10px}
-.priorites button:hover{background:var(--surface-2)}
-.priorites .rg{width:22px;height:22px;border-radius:50%;background:var(--marque);color:#fff;display:grid;place-items:center;font-family:var(--chiffres);font-size:12px;font-weight:600;flex:none}
-.priorites .tx{flex:1;min-width:0;font-size:13.5px;font-weight:500}
-.priorites .gain{font-family:var(--chiffres);font-size:12.5px;font-weight:600;color:var(--bon);white-space:nowrap}
+/* La liste du jour : dans le bloc et en tête du panneau de ton bureau */
+ol.jour{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+ol.jour li{display:flex;align-items:center;gap:10px;border:1px solid var(--trait);border-radius:12px;padding:3px 10px}
+ol.jour li:hover{background:var(--surface-2)}
+ol.jour .rg{width:22px;height:22px;border-radius:50%;background:var(--marque);color:#fff;display:grid;place-items:center;font-family:var(--chiffres);font-size:12px;font-weight:600;flex:none}
+ol.jour .tx{flex:1;min-width:0;border:0;background:transparent;text-align:left;padding:5px 0;font-size:13.5px;font-weight:500;line-height:1.3}
+ol.jour .qui-l,.telephone .qui-l{display:inline-block;margin-right:6px;font-size:11px;font-weight:600;letter-spacing:.02em;color:var(--discret)}
+ol.jour .qui-l::after,.telephone .qui-l::after{content:" ·"}
+ol.jour .aller{flex:none;font-size:12px;font-weight:600;color:var(--marque);text-decoration:none;padding:4px 2px}
+ol.jour .aller:hover{text-decoration:underline}
+ol.jour li.routine{border-style:dashed}
+ol.jour li.calme .tx{color:var(--discret)}
+.coche{flex:none;width:20px;height:20px;margin:0 1px;accent-color:var(--bon);cursor:pointer}
+.coche:disabled{cursor:not-allowed;opacity:.5}
+button.autres{margin-top:6px;border:0;background:transparent;padding:2px 0;font-size:12.5px;font-weight:600;color:var(--marque)}
+button.autres:hover{text-decoration:underline}
+.liste-jour{margin-bottom:4px}
 .chargement{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:var(--ciel);color:var(--encre)}
 .chargement p{margin:0;font-size:15px;font-weight:600}
 .chargement .jauge{width:min(260px,60%);height:6px;border-radius:999px;background:var(--trait);overflow:hidden}

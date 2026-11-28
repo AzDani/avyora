@@ -70,7 +70,7 @@ ${style}`;
 <link rel="stylesheet" href="/admin/bureaux/scene.css?v=${v}">
 </head>
 <body>
-${corps.replace('<div class="app">', '<div class="app" data-source="/api/admin/bureaux" data-paquets="/bureaux/paquets/">')}
+${corps.replace('<div class="app">', '<div class="app" data-source="/api/admin/bureaux" data-paquets="/bureaux/paquets/" data-routine="/api/admin/bureaux/routine">')}
 ${LIBS.map((l) => `<script src="${VENDOR}${l}"></script>`).join("\n")}
 <script src="/admin/bureaux/scene.js?v=${v}"></script>
 </body>
@@ -114,7 +114,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // Une page d'essai du mode « site », servie par un petit serveur local : mêmes fichiers, données lues dans un fichier voisin.
   const j = process.argv.indexOf("--essai");
   if (j > 0 && process.argv[j + 1]) {
-    const page = r.coquille.replaceAll("/admin/bureaux/scene.", "scene.").replace('data-source="/api/admin/bureaux" data-paquets="/bureaux/paquets/"', 'data-source="donnees-essai.json" data-paquets="paquets/"')
+    const page = r.coquille.replaceAll("/admin/bureaux/scene.", "scene.").replace('data-source="/api/admin/bureaux" data-paquets="/bureaux/paquets/" data-routine="/api/admin/bureaux/routine"', 'data-source="donnees-essai.json" data-paquets="paquets/"')
       .replaceAll(VENDOR, "vendor/").replace(/<link rel="stylesheet"[^>]*>/, () => "<style>" + r.css.replaceAll("/fonts/geist/", "fonts/") + "</style>");   // (le serveur d'essai ne sert pas les .css)
     const d = resolve(process.argv[j + 1]);
     writeFileSync(join(d, "essai-site.html"), page); writeFileSync(join(d, "scene.js"), r.scene);

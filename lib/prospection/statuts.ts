@@ -118,8 +118,8 @@ export function attenteEnvoi(prospects: readonly { statut: string; canal?: strin
   return { emails, instagram };
 }
 
-/** La limite d'envoi par jour (heure de Paris) : 20 e-mails jusqu'au 5 décembre 2026 inclus, puis 30 à partir du 6 décembre
- *  (CONSIGNES.md de l'agent, « Volume »). Pour la bulle des bureaux, les relances du jour comptent dans cette limite. */
+/** La limite des PREMIERS e-mails par jour (heure de Paris) : 20 jusqu'au 5 décembre 2026 inclus, puis 30 à partir du 6 décembre
+ *  (CONSIGNES.md de l'agent, « Volume »). Les relances viennent EN PLUS (10 au plus par jour) : elles ne comptent pas ici. */
 export const LIMITE_ENVOIS_DEBUT = 20;
 export const LIMITE_ENVOIS_ENSUITE = 30;
 export const BASCULE_LIMITE_ENVOIS = "2026-12-06";
@@ -127,11 +127,12 @@ export const BASCULE_LIMITE_ENVOIS = "2026-12-06";
 export const jourParisIso = (t: Date) => fmtJour.format(t);
 /** La limite du jour `jour` (« AAAA-MM-JJ », heure de Paris). */
 export const limiteEnvoisDuJour = (jour: string) => (jour >= BASCULE_LIMITE_ENVOIS ? LIMITE_ENVOIS_ENSUITE : LIMITE_ENVOIS_DEBUT);
-/** Les e-mails partis aujourd'hui (heure de Paris) : premiers envois (envoye_le) et relances (relance_le) du jour. */
-export function partisAujourdhui(prospects: readonly { envoyeLe: string | null; relanceLe: string | null }[], maintenant: Date): number {
+/** Les PREMIERS e-mails partis aujourd'hui (heure de Paris, envoye_le du jour) : ce qui compte dans la limite du jour. Les relances
+ *  (relance_le) n'y comptent pas : elles viennent en plus (CONSIGNES.md, « Volume », aligné le 28/11/2026). */
+export function partisAujourdhui(prospects: readonly { envoyeLe: string | null }[], maintenant: Date): number {
   const auj = jourParisIso(maintenant), du = (iso: string | null) => !!iso && !isNaN(Date.parse(iso)) && jourParisIso(new Date(iso)) === auj;
   let n = 0;
-  for (const p of prospects) { if (du(p.envoyeLe)) n++; if (du(p.relanceLe)) n++; }
+  for (const p of prospects) if (du(p.envoyeLe)) n++;
   return n;
 }
 

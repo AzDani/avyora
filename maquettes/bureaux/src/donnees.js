@@ -101,7 +101,22 @@ const PIECES = [
       { hote: "API Claude", nom: "Clé du site", part: null, mot: "372 j", texte: "Expire le 4 décembre 2027 · à renouveler dans la console Anthropic" }],
     conseil: "Les jauges passent à l'orange à 60 % et au rouge à 85 %. Les crédits API se comptent appel par appel, au tarif officiel." },
 ];
-const PRIORITES = [["accompagnement", "Rappeler 3 demandes d'accompagnement", "jusqu'à 297 €"], ["attente", "Examiner 4 candidatures d'artisans", "réseau"], ["devis", "Publier 1 avis en attente", "confiance"]];
+/* « Où mettre ton énergie aujourd'hui » : la liste du jour de Daniel (sur le site : `listeJour` des données, lib/bureaux/liste-du-jour.ts).
+   Une ligne = { texte, agent (préfixe discret ou null), lien (page de l'admin ou null), piece, poste (bureau d'agent ou null), etat,
+   routine ({ cle, cochable } ou null) }. Le bloc en montre `plafond`, puis « + N autres » ; le panneau du bureau montre tout.
+   `ROUTINE` : l'adresse où cocher la routine (data-routine) ; sans elle (maquette, page d'essai), la case ne fait que masquer la ligne. */
+const ROUTINE = APP.dataset.routine || "";
+const ligneJ = (texte, piece, lien, x) => Object.assign({ texte, agent: null, lien, piece, poste: null, etat: "attention", routine: null }, x || {});
+let LISTE_JOUR = SOURCE ? { lignes: [], plafond: 8 } : { plafond: 8, lignes: [
+  ligneJ("Pense à valider les e-mails de prospection (20 à envoyer aujourd'hui)", "marketing", "/admin/marketing", { poste: "prospection" }),
+  ligneJ("Rappeler 2 prospects intéressés", "marketing", "/admin/marketing", { poste: "prospection" }),
+  ligneJ("4 artisans à valider", "attente", "/admin/artisans"),
+  ligneJ("1 avis client à valider", "devis", "/admin/avis"),
+  ligneJ("5 messages Instagram à envoyer toi-même, puis « Marquer envoyé »", "marketing", "/admin/marketing", { agent: "Prospection", poste: "prospection" }),
+  ligneJ("Lire le rapport SEO et dire go", "marketing", "/admin/marketing", { agent: "SEO", poste: "seo" }),
+  ligneJ("Répondre aux commentaires et messages sur tes réseaux (15 min)", "bureau", null, { etat: "bon", routine: { cle: "reseaux-15min", cochable: true } }),
+] };
+let toutTelephone = false;                                                   // sur un téléphone : « + N autres » déplie la liste
 const ICONES = {
   accueil: "M3 13V7l5-4 5 4v6M6.5 13V9.5h3V13", accompagnement: "M3 9a5 5 0 0 1 10 0M3 9v2.5h2V9M13 9v2.5h-2V9M11 11.5c0 1.2-1.2 2-3 2",
   projets: "M2.5 4.5h4l1.2 1.5h5.8v6.5h-11z", plan: "M2.5 2.5h11v11h-11zM2.5 8h5V2.5M7.5 8v5.5M10 8h3.5",
@@ -229,7 +244,12 @@ function appliquerDonnees(d) {
   if (d) { const r = d.rappelProspection, ls = r && typeof r === "object" && Array.isArray(r.lignes) ? r.lignes.slice(0, 2).map(net).filter(Boolean) : [];
     RAPPEL_PROSPECTION = ls.length ? { lignes: ls } : null; }                                                // pas de bulle si rien n'attend (ou si la donnée manque)
   if (d && d.cabines && typeof d.cabines === "object") { ACTIFS_CABINES = { prospection: d.cabines.prospection === true, seo: d.cabines.seo === true, reseaux: d.cabines.reseaux === true }; if (majCabines) majCabines(ACTIFS_CABINES); }
-  if (d && Array.isArray(d.priorites)) { PRIORITES.length = 0; for (const r of d.priorites) if (parId[r[0]]) PRIORITES.push([r[0], net(r[1]), net(r[2])]); }
+  if (d && d.listeJour && Array.isArray(d.listeJour.lignes)) {                                             // la liste du jour : du texte, des liens de l'admin seulement
+    const lien = (l) => (typeof l === "string" && /^\/admin(\/[a-z-]+)*$/.test(l) ? l : null);
+    LISTE_JOUR = { plafond: Math.min(20, Math.max(1, +d.listeJour.plafond || 8)), lignes: d.listeJour.lignes.filter((l) => l && typeof l === "object" && parId[l.piece]).slice(0, 60).map((l) => ({
+      texte: net(l.texte), agent: l.agent ? net(l.agent) : null, lien: lien(l.lien), piece: l.piece, poste: POSTES_MARKETING.some((x) => x.id === l.poste) ? l.poste : null, etat: ETATS[l.etat] ? l.etat : "vide",
+      routine: l.routine && typeof l.routine.cle === "string" && /^[a-z0-9-]{1,40}$/.test(l.routine.cle) ? { cle: l.routine.cle, cochable: l.routine.cochable === true } : null })) };
+  }
 }
 async function lireDonnees() {
   if (!SOURCE) return false;
@@ -245,8 +265,14 @@ if (SOURCE) {
     a.etat = "creer"; a.fait = "Pas encore construit"; a.taches = (a.fixes || (p.id === "marketing" ? a.taches : [])).map((t) => [t[0], t[1], "vide", "à créer"]); }   // (les tâches d'exemple citent des noms inventés : sur le site, on ne garde que les missions générales)
   document.getElementById("retour").hidden = false; const e = document.getElementById("exemple"); e.textContent = "Lecture des données…"; e.className = "exemple";
 } else majReunion();
+/* Une ligne de la liste du jour (bloc, panneau du bureau, téléphone) : la case de la routine, ou le rang ; l'agent en préfixe discret. */
+const caseRoutine = (l) => '<input type="checkbox" class="coche" data-routine="' + l.routine.cle + '" aria-label="Fait pour aujourd\'hui : ' + l.texte.replace(/"/g, "&quot;") + '"' + (l.routine.cochable ? "" : ' disabled title="La case arrive avec la migration 0022"') + ">";
+const texteJour = (l) => (l.agent ? '<small class="qui-l">' + l.agent + "</small>" : "") + l.texte;
 function listeTelephone() {
-  document.getElementById("tel-priorites").innerHTML = PRIORITES.map((r, i) => "<li><i>" + (i + 1) + "</i><span>" + r[1] + "</span><b>" + r[2] + "</b></li>").join("");
+  const ls = LISTE_JOUR.lignes, n = toutTelephone ? ls.length : Math.min(ls.length, LISTE_JOUR.plafond);
+  document.getElementById("tel-priorites").innerHTML = !ls.length ? '<li class="calme"><span>Rien ne t\'attend : regarde les estimations de la semaine</span></li>'
+    : ls.slice(0, n).map((l, i) => "<li" + (l.routine ? ' class="routine"' : "") + ">" + (l.routine ? caseRoutine(l) : "<i>" + (i + 1) + "</i>") + (l.lien ? '<a href="' + l.lien + '">' + texteJour(l) + "</a>" : "<span>" + texteJour(l) + "</span>") + "</li>").join("") +
+      (ls.length > n ? '<li class="autres"><button type="button" data-tout="1">+ ' + (ls.length - n) + " autre" + (ls.length - n > 1 ? "s" : "") + "</button></li>" : "");
   const zone = document.getElementById("tel-marketing"); if (!zone) return;                                       // sur un téléphone, les trois bureaux du Marketing en cartes lisibles
   zone.innerHTML = POSTES_MARKETING.map((def) => { const v = POSTES[def.id] || { etat: "repos", resume: "Pas encore de tournée", tournee: null, attend: [], prochaine: "Pas encore prévue" }, e = ETATS_AGENT[v.etat] || ETATS_AGENT.repos;
     const rappel = def.id === "prospection" && RAPPEL_PROSPECTION ? '<p class="signal-tel" role="status"><span class="signal-pt" aria-hidden="true">❗</span><span>' + RAPPEL_PROSPECTION.lignes.join("<br>") + "</span></p>" : "";
@@ -254,6 +280,21 @@ function listeTelephone() {
       (v.attend.length ? "<ul>" + v.attend.map((l) => '<li><span class="pt c-' + l[1] + '"></span>' + l[0] + "</li>").join("") + "</ul>" : "") + "<small>Prochaine tournée : " + v.prochaine + "</small></article>"; }).join("");
   document.getElementById("tel-marketing-titre").hidden = false;
 }
+/* Cocher la routine : sur le site, l'action admin enregistre la case pour aujourd'hui (heure de Paris, même case sur le Mac et le
+   téléphone) ; la ligne disparaît jusqu'au lendemain. En cas d'échec, la case se décoche et le dit. `apres` redessine la liste. */
+async function cocher(cle, boite, apres) {
+  boite.disabled = true;
+  const retirer = () => { LISTE_JOUR.lignes = LISTE_JOUR.lignes.filter((l) => !(l.routine && l.routine.cle === cle)); apres(); };
+  if (!ROUTINE) { retirer(); return; }
+  try {
+    const r = await fetch(ROUTINE, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cle }) });
+    if (!r.ok) throw new Error(String(r.status));
+    retirer();
+  } catch (e) { boite.checked = false; boite.disabled = false; boite.title = "Pas enregistré : réessaie"; }
+}
+const telListe = document.getElementById("tel-priorites");
+telListe.addEventListener("change", (e) => { const b = e.target.closest("input[data-routine]"); if (b && b.checked) cocher(b.dataset.routine, b, listeTelephone); });
+telListe.addEventListener("click", (e) => { if (e.target.closest("button[data-tout]")) { toutTelephone = true; listeTelephone(); } });
 if (!SOURCE) listeTelephone();
 if (TELEPHONE) { document.querySelector(".corps").hidden = true; document.getElementById("telephone").hidden = false; for (const id of ["miami", "ensemble"]) document.getElementById(id).hidden = true; window.__pret = true;
   if (SOURCE) lireDonnees().then(listeTelephone).catch(() => { document.querySelector("#telephone h3").hidden = true; }); }

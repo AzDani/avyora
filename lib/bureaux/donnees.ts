@@ -12,6 +12,7 @@ import { NOMS_STATUTS, attenteEnvoi, limiteEnvoisDuJour, nomLot, partisAujourdhu
 import { position, seoEnService, type ResumeSeo } from "@/lib/seo/resume";
 import { bilanSemaine, jourParis, type AgentJournal, type EntreeJournal, type LigneJournal } from "@/lib/journal/regles.mjs";
 import type { JournalAgents } from "@/lib/data/journal";
+import { listeDuJour, type ListeJour } from "@/lib/bureaux/liste-du-jour";
 import { MODES_RDV, TYPES_RDV, heureParis, jourDepuisLundi, libelle, lundiParis, montant, parMois, totalMensuel, totalTexte, type Charge, type EntreesStripe, type RendezVous } from "@/lib/admin/gestion";
 
 /**
@@ -55,8 +56,11 @@ export type PieceBureaux = {
 export type DonneesBureaux = {
   genereLe: string;
   pieces: Record<IdPiece, PieceBureaux>;
-  /** Les trois premières choses à faire : [pièce, texte, ce que ça apporte]. */
+  /** Les trois premières choses à faire, triées par ce qui rapporte : [pièce, texte, ce que ça apporte]. (Le bloc « Où mettre ton
+   *  énergie aujourd'hui » de la scène montre désormais `listeJour` ; ceci reste pour l'ancienne scène et les tests.) */
   priorites: [IdPiece, string, string][];
+  /** « Où mettre ton énergie aujourd'hui » : la liste du jour de Daniel (lib/bureaux/liste-du-jour.ts). */
+  listeJour: ListeJour;
   /** Les rendez-vous de cette semaine et de la suivante, pour la salle de réunion : j = jours depuis le lundi (heure de France). */
   rdvs: RdvBureaux[];
   /** Les agents qui travaillent déjà pour de vrai : leur état et leurs tâches (les autres restent « à créer »). */
@@ -125,6 +129,8 @@ export type SourcesBureaux = {
   journal?: JournalAgents | null;
   /** La migration 0021 n'est pas appliquée (la table du journal n'existe pas). */
   sansTableJournal?: boolean;
+  /** La routine du CEO (migration 0022) : les clés cochées aujourd'hui ; null = table absente ou illisible (ligne sans case). */
+  routine?: string[] | null;
   maintenant: Date;
 };
 
@@ -147,7 +153,7 @@ const illisible = (quoi: string, kpis: [string, string][], lien: string | null):
   piece({ etat: "vide", kpis, titre: "Lecture impossible", liste: [[quoi, "La lecture a échoué, la page réessaie dans une minute", "vide", "erreur"]], conseil: "Cette pièce reviendra toute seule dès que la lecture repasse.", lien });
 
 export function construireBureaux(src: SourcesBureaux): DonneesBureaux {
-  const { inscrits, plans, demandes, artisans, devis, avisAModerer, enLigne, journee, serveurs = null, charges = null, entrees = null, rendezVous = null, cleClaude = false, releveClaude = null, appelsClaude = null, sansTablesClaude = false, prospection = null, sansTableProspection = false, seo = null, sansTableSeo = false, journal = null, sansTableJournal = false, maintenant } = src;
+  const { inscrits, plans, demandes, artisans, devis, avisAModerer, enLigne, journee, serveurs = null, charges = null, entrees = null, rendezVous = null, cleClaude = false, releveClaude = null, appelsClaude = null, sansTablesClaude = false, prospection = null, sansTableProspection = false, seo = null, sansTableSeo = false, journal = null, sansTableJournal = false, routine = null, maintenant } = src;
   const jour = aujourdhuiParis(maintenant);
   const projets = inscrits.flatMap((i) => i.projets);
   const projets7 = projets.filter((p) => depuis([p.createdAt], 7, maintenant) === 1);
@@ -335,18 +341,19 @@ export function construireBureaux(src: SourcesBureaux): DonneesBureaux {
   // ── Ton bureau : ce qui t'attend, trié par ce qui rapporte
   const sansArtisanTous = sansArtisan.length;
   const rappel = rappelProspection(prospection, journal, maintenant);
-  const taches: { piece: IdPiece; n: number; texte: string; ou: string; gain: string; retard: number }[] = [
+  // `jour` : la tâche est aussi dans la liste du jour (listeJour, en tête du panneau du bureau) : elle n'est pas répétée en dessous
+  const taches: { piece: IdPiece; n: number; texte: string; ou: string; gain: string; retard: number; jour?: boolean }[] = [
     { piece: "accompagnement" as const, n: aRappeler.length, texte: `Rappeler ${aRappeler.length} demande${s(aRappeler.length)} d'accompagnement`, ou: "Bureau Accompagnement", gain: "ce qui rapporte", retard: rappelsEnRetard },
     { piece: "reunion" as const, n: aConfirmer.length, texte: `Confirmer ${aConfirmer.length} rendez-vous`, ou: "Salle de réunion", gain: "ce qui rapporte", retard: 0 },
     { piece: "reunion" as const, n: aRelire.length, texte: `Relire ${aRelire.length} compte${s(aRelire.length)} rendu${s(aRelire.length)} d'appel`, ou: "Salle de réunion", gain: "ce qui rapporte", retard: 0 },
-    { piece: "marketing" as const, n: prospection?.aTraiter ?? 0, texte: `Rappeler ${prospection?.aTraiter ?? 0} prospect${s(prospection?.aTraiter ?? 0)} intéressé${s(prospection?.aTraiter ?? 0)}`, ou: "Marketing · Agent Prospection", gain: "réseau", retard: 0 },
+    { piece: "marketing" as const, n: prospection?.aTraiter ?? 0, texte: `Rappeler ${prospection?.aTraiter ?? 0} prospect${s(prospection?.aTraiter ?? 0)} intéressé${s(prospection?.aTraiter ?? 0)}`, ou: "Marketing · Agent Prospection", gain: "réseau", retard: 0, jour: true },
     // les e-mails qui attendent ton go : seulement quand la bulle « ❗ » est affichée (tournée du jour passée, limite du jour pas atteinte)
-    { piece: "marketing" as const, n: rappel?.emails ?? 0, texte: rappel?.emails ? rappel.lignes[0] : "", ou: "Marketing · Agent Prospection", gain: "réseau", retard: 0 },
+    { piece: "marketing" as const, n: rappel?.emails ?? 0, texte: rappel?.emails ? rappel.lignes[0] : "", ou: "Marketing · Agent Prospection", gain: "réseau", retard: 0, jour: true },
     { piece: "marketing" as const, n: prospection?.aEnvoyerParCanal.instagram ?? 0, texte: `Envoyer ${prospection?.aEnvoyerParCanal.instagram ?? 0} message${s(prospection?.aEnvoyerParCanal.instagram ?? 0)} Instagram`, ou: "Marketing · Agent Prospection", gain: "réseau", retard: 0 },
     { piece: "marketing" as const, n: seo?.sante?.graves ?? 0, texte: `Corriger ${seo?.sante?.graves ?? 0} page${s(seo?.sante?.graves ?? 0)} qui sor${(seo?.sante?.graves ?? 0) > 1 ? "tent" : "t"} de Google`, ou: "Marketing · Agent SEO", gain: "visibilité", retard: 0 },
     { piece: "marketing" as const, n: seo?.rapport?.statut === "nouveau" ? 1 : 0, texte: "Lire le rapport SEO et dire go", ou: "Marketing · Agent SEO", gain: "visibilité", retard: 0 },
-    { piece: "attente" as const, n: enAttente.length, texte: `Examiner ${enAttente.length} candidature${s(enAttente.length)} d'artisan${s(enAttente.length)}`, ou: "Salle d'attente artisans", gain: "réseau", retard: candidaturesEnRetard },
-    { piece: "devis" as const, n: nbAvis, texte: `Modérer ${nbAvis} avis en attente`, ou: "Salle des devis", gain: "confiance", retard: 0 },
+    { piece: "attente" as const, n: enAttente.length, texte: `Examiner ${enAttente.length} candidature${s(enAttente.length)} d'artisan${s(enAttente.length)}`, ou: "Salle d'attente artisans", gain: "réseau", retard: candidaturesEnRetard, jour: true },
+    { piece: "devis" as const, n: nbAvis, texte: `Modérer ${nbAvis} avis en attente`, ou: "Salle des devis", gain: "confiance", retard: 0, jour: true },
     { piece: "atelier" as const, n: decennales.length, texte: `Relancer ${decennales.length} décennale${s(decennales.length)}`, ou: "Atelier du réseau", gain: "réseau", retard: expirees },
     { piece: "atelier" as const, n: majs.length, texte: `Valider ${majs.length} mise${s(majs.length)} à jour d'artisan${s(majs.length)}`, ou: "Atelier du réseau", gain: "réseau", retard: 0 },
     { piece: "devis" as const, n: sansArtisanTous, texte: `${sansArtisanTous} demande${s(sansArtisanTous)} de devis sans artisan`, ou: "Un département où recruter", gain: "réseau", retard: 0 },
@@ -358,12 +365,17 @@ export function construireBureaux(src: SourcesBureaux): DonneesBureaux {
   if (joursCle <= 30) taches.unshift({ piece: "claude", n: 1, texte: joursCle < 0 ? "La clé de l'API Claude a expiré" : `La clé de l'API Claude expire dans ${joursCle} jour${s(joursCle)}`, ou: "Salle Claude Code · console Anthropic", gain: "les agents tiennent", retard: joursCle < 0 ? 1 : 0 });
   if (iaHaute && iaHaute.part != null) taches.unshift({ piece: "claude", n: 1, texte: `${iaHaute.hote} : ${iaHaute.nom.toLowerCase()} à ${Math.round(iaHaute.part * 100)} %`, ou: "Salle Claude Code", gain: "pas de débordement", retard: iaHaute.part >= 1 ? 1 : 0 });
   const aFaire = taches.reduce((t, x) => t + x.n, 0), enRetard = taches.reduce((t, x) => t + x.retard, 0);
+  const listeJour = listeDuJour({ rappel, prospection, artisansAValider: artisans === null ? null : enAttente.length, artisansEnRetard: candidaturesEnRetard, avisAValider: avisAModerer, journal, routineCochee: routine, maintenant });
+  const ailleurs = taches.filter((t) => !t.jour);
   const bureau = piece({
     etat: enRetard ? "critique" : aFaire ? "attention" : "bon",
     nb: aFaire,
     kpis: [["À faire", String(aFaire)], ["Qui rapportent", String(aRappeler.length)], ["En retard", String(enRetard)]],
-    titre: "Ta liste, triée par ce qui rapporte",
-    liste: taches.length ? taches.slice(0, 6).map((t, i): Ligne => [t.texte, t.ou, t.retard ? "critique" : i === 0 ? "attention" : "bon", String(i + 1)]) : [["Rien ne t'attend", "Tout est à jour dans les pièces", "bon", "à jour"]],
+    // sous la liste du jour (dessinée par la scène en tête du panneau), le reste des pièces, trié par ce qui rapporte
+    titre: "Ailleurs dans les pièces, triée par ce qui rapporte",
+    liste: !taches.length ? [["Rien ne t'attend", "Tout est à jour dans les pièces", "bon", "à jour"]]
+      : ailleurs.length ? ailleurs.slice(0, 6).map((t, i): Ligne => [t.texte, t.ou, t.retard ? "critique" : i === 0 ? "attention" : "bon", String(i + 1)])
+      : [["Rien d'autre", "Le reste des pièces est à jour", "bon", "à jour"]],
     conseil: taches.length ? "Tu commences par le haut de la liste, tu descends." : "Profites-en pour regarder les nouvelles estimations et les plans de la semaine.",
     lien: "/admin",
   });
@@ -412,6 +424,7 @@ export function construireBureaux(src: SourcesBureaux): DonneesBureaux {
     genereLe: maintenant.toISOString(),
     pieces: { accueil, accompagnement, reunion, projets: salleProjets, plan: studio, attente, atelier, devis: salleDevis, bureau, marketing, caisse: comptabilite, archives, serveurs: salle, claude: salleIa },
     priorites,
+    listeJour,
     rdvs,
     agents: { ...agentsBureaux(rendezVous, cleClaude, maintenant), ...(agentProspection ? { marketing: agentProspection } : {}) },
     cabines: { prospection: !!agentProspection, seo: seoEnService(seo) || !!journal?.derniers.seo, reseaux: !!journal?.derniers.reseaux },
@@ -615,8 +628,9 @@ export function salleMarketing(p: ResumeProspection | null, sansTable: boolean, 
   });
 }
 
-/** Où en sont les e-mails de prospection aujourd'hui (heure de Paris) : prêts (lib/prospection/statuts.ts, attenteEnvoi), partis
- *  aujourd'hui (premiers envois + relances), la limite du jour, et la tournée Prospection du jour (journal, migration 0021). */
+/** Où en sont les e-mails de prospection aujourd'hui (heure de Paris) : prêts (lib/prospection/statuts.ts, attenteEnvoi), premiers
+ *  envois partis aujourd'hui (les relances viennent en plus et ne comptent pas), la limite du jour, et la tournée Prospection du
+ *  jour (journal, migration 0021). */
 export function envoisDuJour(p: ResumeProspection, journal: JournalAgents | null, maintenant: Date) {
   const { emails: prets, instagram } = attenteEnvoi(p.prospects);
   const jour = jourParis(maintenant), limite = limiteEnvoisDuJour(jour), partis = partisAujourdhui(p.prospects, maintenant);
