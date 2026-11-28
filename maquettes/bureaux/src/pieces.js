@@ -270,7 +270,7 @@ function dessinPlanning(c, W, H) {
     for (let i = 0; i < 3; i++) personne("particulier", p); for (let i = 0; i < 2; i++) personne("pro", p);
   }
 
-  p = parId.plan;                                                          // ── Studio Plan 3D : le grand écran, les tables à dessin inclinées, la maquette, le traceur
+  p = parId.plan;                                                          // ── Studio Plan 2D & 3D : le grand écran, les tables à dessin inclinées, la maquette, le traceur
   { const z0 = p.z0, cx = p.cx;
     cimaise(D, cx, z0 + 0.3, 4.2, 2.5, 0, NUIT); ecranMural(D, 3.2, 2.0, cx, 1.32, z0 + 0.39, 0, matPlan);
     for (const x of [cx - 1.6, cx + 1.6]) { const z = z0 + 3.5, t = new THREE.Group(); t.position.set(x, 0, z); D.add(t); emprise(x, z, 2.1, 1.3);

@@ -54,7 +54,7 @@ const PIECES = [
     kpis: [["Inscrits", "148"], ["Estimations / 7 j", "31"], ["Sans « Tu es… »", "12"]],
     titre: "Cette semaine", liste: [["Rénovation rapide", "18 estimations", "bon", "en hausse"], ["Rénovation détaillée", "6 estimations", "bon", "stable"], ["Construction neuve", "7 estimations", "bon", "stable"]],
     conseil: "12 comptes n'ont pas encore dit s'ils sont particuliers ou pros." },
-  { id: "plan", nom: "Studio Plan 3D", sur: "L'éditeur de plan", x0: 6, x1: 14, z0: -15, z1: -5, sol: 0xcfd6ee, etat: "attention", nb: 9,
+  { id: "plan", nom: "Studio Plan 2D & 3D", sur: "L'éditeur de plan", x0: 6, x1: 14, z0: -15, z1: -5, sol: 0xcfd6ee, etat: "attention", nb: 9,
     kpis: [["Plans dessinés", "54"], ["Cette semaine", "9"], ["Vers l'estimation", "3"]],
     titre: "Le parcours", liste: [["Plans commencés", "9 cette semaine", "bon", "ok"], ["Plans terminés", "5 cette semaine", "bon", "ok"], ["Estimés depuis le plan", "3 seulement", "attention", "faible"]],
     conseil: "Peu de plans vont jusqu'à l'estimation : <b>c'est le passage à améliorer.</b>" },

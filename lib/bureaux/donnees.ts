@@ -201,7 +201,7 @@ export function construireBureaux(src: SourcesBureaux): DonneesBureaux {
     lien: "/admin/projets",
   });
 
-  // ── Studio Plan 3D
+  // ── Studio Plan 2D & 3D
   const studio = plans === null
     ? illisible("Plans", [["Plans dessinés", "—"], ["Cette semaine", "—"], ["Vers l'estimation", "—"]], "/admin/plans")
     : (() => {
