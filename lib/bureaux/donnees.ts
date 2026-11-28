@@ -12,7 +12,7 @@ import { NOMS_STATUTS, attenteEnvoi, limiteEnvoisDuJour, nomLot, partisAujourdhu
 import { position, seoEnService, type ResumeSeo } from "@/lib/seo/resume";
 import { bilanSemaine, jourParis, type AgentJournal, type EntreeJournal, type LigneJournal } from "@/lib/journal/regles.mjs";
 import type { JournalAgents } from "@/lib/data/journal";
-import { listeDuJour, type ListeJour } from "@/lib/bureaux/liste-du-jour";
+import { LIENS_AGENTS, listeDuJour, type ListeJour } from "@/lib/bureaux/liste-du-jour";
 import { MODES_RDV, TYPES_RDV, heureParis, jourDepuisLundi, libelle, lundiParis, montant, parMois, totalMensuel, totalTexte, type Charge, type EntreesStripe, type RendezVous } from "@/lib/admin/gestion";
 
 /**
@@ -91,6 +91,8 @@ export type PosteMarketing = {
   bilan: [string, string][];
   attend: LigneJournal[];
   prochaine: string;
+  /** Sa sous-page de l'admin (« Ouvrir dans l'admin » de son bureau) : /admin/marketing/prospection, /seo ou /reseaux. */
+  lien: string;
 };
 export type AgentBureaux = { etat: "travail" | "attend" | "repos" | "creer"; fait: string; taches: Ligne[] };
 export type RdvBureaux = { j: number; h: string; qui: string; quoi: string; mode: string; sujet: string; confirme: boolean; cr: "envoye" | "a_relire" | null };
@@ -724,6 +726,7 @@ export function postesMarketing(src: {
       bilan,
       attend,
       prochaine: e?.prochaine ?? (construit ? (e ? "Pas indiquée" : "Pas encore prévue") : "Quand l'agent sera créé"),
+      lien: LIENS_AGENTS[agent],
     };
   };
 

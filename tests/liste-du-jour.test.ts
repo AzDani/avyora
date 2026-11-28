@@ -65,7 +65,7 @@ describe("1. automatique, depuis les données du site", () => {
   it("le go Prospection : la même règle et le même texte que la bulle « ❗ » ; 0 sans tournée du jour ou limite atteinte", () => {
     const d = bureaux({ prospection: ps(...prets(28)), journal: tournee() });
     expect(d.rappelProspection?.lignes[0]).toBe("Pense à valider les e-mails de prospection (20 à envoyer aujourd'hui)");
-    expect(d.listeJour.lignes[0]).toEqual({ texte: d.rappelProspection!.lignes[0], agent: null, lien: "/admin/marketing", piece: "marketing", poste: "prospection", etat: "attention", routine: null });
+    expect(d.listeJour.lignes[0]).toEqual({ texte: d.rappelProspection!.lignes[0], agent: null, lien: "/admin/marketing/prospection", piece: "marketing", poste: "prospection", etat: "attention", routine: null });
     // pas de tournée du jour : pas de bulle, pas de ligne
     expect(textes({ prospection: ps(...prets(28)), journal: journal() })).toEqual([ROUTINE]);
     // limite atteinte (20 premiers envois aujourd'hui)
@@ -131,8 +131,8 @@ describe("2. ce que les agents attendent de toi (journal du jour)", () => {
       entree({ agent: "reseaux", attend: [["Valider les 3 Reels de la semaine", "critique"]] }),
     ) }).lignes;
     expect(l.slice(0, 2)).toEqual([
-      { texte: "Lire le rapport SEO et dire go", agent: "SEO", lien: "/admin/marketing", piece: "marketing", poste: "seo", etat: "attention", routine: null },
-      { texte: "Valider les 3 Reels de la semaine", agent: "Réseaux", lien: null, piece: "marketing", poste: "reseaux", etat: "critique", routine: null },
+      { texte: "Lire le rapport SEO et dire go", agent: "SEO", lien: "/admin/marketing/seo", piece: "marketing", poste: "seo", etat: "attention", routine: null },
+      { texte: "Valider les 3 Reels de la semaine", agent: "Réseaux", lien: "/admin/marketing/reseaux", piece: "marketing", poste: "reseaux", etat: "critique", routine: null },
     ]);
   });
   it("une entrée d'un jour passé ne compte pas (heure de Paris)", () => {

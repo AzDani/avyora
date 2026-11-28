@@ -40,7 +40,8 @@ export type LigneJour = {
 export type ListeJour = { lignes: LigneJour[]; plafond: number; autres: number };
 
 const NOMS_AGENTS: Record<AgentJournal, string> = { prospection: "Prospection", seo: "SEO", reseaux: "Réseaux" };
-const LIENS_AGENTS: Record<AgentJournal, string | null> = { prospection: "/admin/marketing", seo: "/admin/marketing", reseaux: null };
+/** La sous-page de l'admin de chaque agent de la salle Marketing (Marketing › Prospection, SEO, Réseaux, depuis le 28/11/2026). */
+export const LIENS_AGENTS: Record<AgentJournal, string> = { prospection: "/admin/marketing/prospection", seo: "/admin/marketing/seo", reseaux: "/admin/marketing/reseaux" };
 const s = (n: number) => (n > 1 ? "s" : "");
 
 /**
@@ -78,11 +79,11 @@ export function listeDuJour(src: SourcesListeJour): ListeJour {
     lignes.push({ texte, agent: null, lien, piece, poste, etat, routine: null });
 
   // 1. Automatique, depuis les données du site
-  if (rappel?.emails) auto(rappel.lignes[0], "marketing", "/admin/marketing", "attention", "prospection");
+  if (rappel?.emails) auto(rappel.lignes[0], "marketing", LIENS_AGENTS.prospection, "attention", "prospection");
   // « intéressé » seulement : un rendez-vous (« rdv ») est déjà calé, il n'est pas à rappeler ; « a répondu » = un message à lire
   const interesses = p?.parStatut.interesse ?? 0, ecrits = p?.parStatut.repondu ?? 0;
-  if (interesses) auto(`Rappeler ${interesses} prospect${s(interesses)} intéressé${s(interesses)}`, "marketing", "/admin/marketing", "attention", "prospection");
-  if (ecrits) auto(`Répondre à ${ecrits} prospect${s(ecrits)} qui t'${ecrits > 1 ? "ont" : "a"} écrit`, "marketing", "/admin/marketing", "attention", "prospection");
+  if (interesses) auto(`Rappeler ${interesses} prospect${s(interesses)} intéressé${s(interesses)}`, "marketing", LIENS_AGENTS.prospection, "attention", "prospection");
+  if (ecrits) auto(`Répondre à ${ecrits} prospect${s(ecrits)} qui t'${ecrits > 1 ? "ont" : "a"} écrit`, "marketing", LIENS_AGENTS.prospection, "attention", "prospection");
   if (artisansAValider) auto(`${artisansAValider} artisan${s(artisansAValider)} à valider`, "attente", "/admin/artisans", artisansEnRetard ? "critique" : "attention");
   if (avisAValider) auto(`${avisAValider} avis client${s(avisAValider)} à valider`, "devis", "/admin/avis");
 

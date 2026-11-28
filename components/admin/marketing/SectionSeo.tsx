@@ -3,7 +3,7 @@ import { position, type ResumeSeo } from "@/lib/seo/resume";
 import type { LigneSeo, Totaux } from "@/lib/seo/regles.mjs";
 
 /**
- * L'Agent SEO sur /admin/marketing (28/11/2026) : le classement (Search Console, 28 derniers jours face aux 28 d'avant), le
+ * L'Agent SEO sur /admin/marketing/seo (28/11/2026) : le classement (Search Console, 28 derniers jours face aux 28 d'avant), le
  * rapport de l'agent, les points d'amélioration et la santé des pages du sitemap. Lecture seule : le « go » sur une
  * proposition se donne à l'agent, le site ne change rien seul.
  */
@@ -16,11 +16,12 @@ const ecart = (a: number, b: number, inverse = false) => {
   return <span className={d === 0 ? "" : bon ? "text-[#0b7a53]" : "text-[#b42318]"}>{signe}{inverse ? Math.abs(d).toFixed(1).replace(".", ",") : nf.format(Math.abs(Math.round(d)))} vs 28 j d&apos;avant</span>;
 };
 
-export default function SectionSeo({ r, migrationAbsente }: { r: ResumeSeo | null; migrationAbsente: boolean }) {
+/** `entete` : false sur /admin/marketing/seo, où le titre de la page dit déjà tout. */
+export default function SectionSeo({ r, migrationAbsente, entete = true }: { r: ResumeSeo | null; migrationAbsente: boolean; entete?: boolean }) {
   return (
-    <section aria-labelledby="agent-seo" className="mt-10">
-      <h2 id="agent-seo" className="mb-1 text-[18px] font-semibold text-ink">Agent SEO</h2>
-      <p className="mb-4 text-[13.5px] text-muted">Chaque matin, il relève Search Console et vérifie les pages du sitemap ; chaque lundi, il écrit le classement et les points d&apos;amélioration. Il ne change rien sur le site sans ton go.</p>
+    <section aria-labelledby={entete ? "agent-seo" : undefined} aria-label={entete ? undefined : "Le classement et le rapport"} className={entete ? "mt-10" : ""}>
+      {entete && <h2 id="agent-seo" className="mb-1 text-[18px] font-semibold text-ink">Agent SEO</h2>}
+      {entete && <p className="mb-4 text-[13.5px] text-muted">Chaque matin, il relève Search Console et vérifie les pages du sitemap ; chaque lundi, il écrit le classement et les points d&apos;amélioration. Il ne change rien sur le site sans ton go.</p>}
       {!r ? (
         <Encart>{migrationAbsente ? "Les tables de l'Agent SEO n'existent pas encore : applique la migration 0020 dans Supabase." : "La lecture a échoué. Recharge la page dans une minute."}</Encart>
       ) : !r.gsc && !r.sante ? (

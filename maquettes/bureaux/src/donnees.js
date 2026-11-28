@@ -13,10 +13,10 @@ let ACTIFS_CABINES = SOURCE ? {} : { prospection: true }, majCabines = null;
 /* Les trois bureaux de la salle Marketing, cliquables un par un (le robot ou son bureau) : la journée de l'agent (sa dernière
    tournée), le bilan de la semaine, ce qui t'attend, la prochaine tournée. Sur le site : `agentsMarketing` des données (journal
    des agents, migration 0021). La maquette montre des EXEMPLES. `ZONES_POSTES` : les volumes invisibles que vise la souris (pieces.js). */
-const POSTES_MARKETING = [
-  { id: "prospection", nom: "Agent Prospection", role: "Trouve des pros du bâtiment, leur écrit depuis contact@getavyora.fr, prépare des messages Instagram que tu envoies toi-même, et te remonte ceux qui répondent.", limite: "Rien ne part sans ton go. Un STOP, et plus jamais de message à cette personne, sur aucun canal." },
-  { id: "seo", nom: "Agent SEO", role: "Suit le classement Google (Search Console) et la santé des pages du site, et te propose quoi améliorer.", limite: "Il ne change rien sur le site sans ton go." },
-  { id: "reseaux", nom: "Agent Réseaux", role: "Préparera les Reels et les publications Instagram et TikTok.", limite: "Il ne publiera rien sans ton go." },
+const POSTES_MARKETING = [   // `lien` : sa sous-page de l'admin (Marketing › Prospection, SEO, Réseaux), pour « Ouvrir dans l'admin »
+  { id: "prospection", lien: "/admin/marketing/prospection", nom: "Agent Prospection", role: "Trouve des pros du bâtiment, leur écrit depuis contact@getavyora.fr, prépare des messages Instagram que tu envoies toi-même, et te remonte ceux qui répondent.", limite: "Rien ne part sans ton go. Un STOP, et plus jamais de message à cette personne, sur aucun canal." },
+  { id: "seo", lien: "/admin/marketing/seo", nom: "Agent SEO", role: "Suit le classement Google (Search Console) et la santé des pages du site, et te propose quoi améliorer.", limite: "Il ne change rien sur le site sans ton go." },
+  { id: "reseaux", lien: "/admin/marketing/reseaux", nom: "Agent Réseaux", role: "Préparera les Reels et les publications Instagram et TikTok.", limite: "Il ne publiera rien sans ton go." },
 ];
 let POSTES = SOURCE ? {} : {
   prospection: { etat: "attend", resume: "12 réponses lues · 2 STOP · 20 e-mails préparés · envoyés à 10 h 05", tournee: "aujourd'hui à 8 h 00",
@@ -108,12 +108,12 @@ const PIECES = [
 const ROUTINE = APP.dataset.routine || "";
 const ligneJ = (texte, piece, lien, x) => Object.assign({ texte, agent: null, lien, piece, poste: null, etat: "attention", routine: null }, x || {});
 let LISTE_JOUR = SOURCE ? { lignes: [], plafond: 8 } : { plafond: 8, lignes: [
-  ligneJ("Pense à valider les e-mails de prospection (20 à envoyer aujourd'hui)", "marketing", "/admin/marketing", { poste: "prospection" }),
-  ligneJ("Rappeler 2 prospects intéressés", "marketing", "/admin/marketing", { poste: "prospection" }),
+  ligneJ("Pense à valider les e-mails de prospection (20 à envoyer aujourd'hui)", "marketing", "/admin/marketing/prospection", { poste: "prospection" }),
+  ligneJ("Rappeler 2 prospects intéressés", "marketing", "/admin/marketing/prospection", { poste: "prospection" }),
   ligneJ("4 artisans à valider", "attente", "/admin/artisans"),
   ligneJ("1 avis client à valider", "devis", "/admin/avis"),
-  ligneJ("5 messages Instagram à envoyer toi-même, puis « Marquer envoyé »", "marketing", "/admin/marketing", { agent: "Prospection", poste: "prospection" }),
-  ligneJ("Lire le rapport SEO et dire go", "marketing", "/admin/marketing", { agent: "SEO", poste: "seo" }),
+  ligneJ("5 messages Instagram à envoyer toi-même, puis « Marquer envoyé »", "marketing", "/admin/marketing/prospection", { agent: "Prospection", poste: "prospection" }),
+  ligneJ("Lire le rapport SEO et dire go", "marketing", "/admin/marketing/seo", { agent: "SEO", poste: "seo" }),
   ligneJ("Répondre aux commentaires et messages sur tes réseaux (15 min)", "bureau", null, { etat: "bon", routine: { cle: "reseaux-15min", cochable: true } }),
 ] };
 let toutTelephone = false;                                                   // sur un téléphone : « + N autres » déplie la liste
@@ -239,7 +239,8 @@ function appliquerDonnees(d) {
     const v = d.agentsMarketing[def.id]; if (!v || typeof v !== "object") { delete POSTES[def.id]; continue; }
     const lignes = (ls) => (Array.isArray(ls) ? ls : []).slice(0, 12).map((l) => [net(l[0]), ETATS[l[1]] ? l[1] : "vide"]);
     const paires = (ls) => (Array.isArray(ls) ? ls : []).slice(0, 8).map((k) => [net(k[0]), net(k[1])]);
-    POSTES[def.id] = { etat: ETATS_AGENT[v.etat] ? v.etat : "repos", resume: net(v.resume), tournee: v.tournee ? net(v.tournee) : null, faits: lignes(v.faits), chiffres: paires(v.chiffres), bilan: paires(v.bilan), attend: lignes(v.attend), prochaine: net(v.prochaine) };
+    POSTES[def.id] = { etat: ETATS_AGENT[v.etat] ? v.etat : "repos", resume: net(v.resume), tournee: v.tournee ? net(v.tournee) : null, faits: lignes(v.faits), chiffres: paires(v.chiffres), bilan: paires(v.bilan), attend: lignes(v.attend), prochaine: net(v.prochaine),
+      lien: typeof v.lien === "string" && /^\/admin(\/[a-z-]+)*$/.test(v.lien) ? v.lien : null };
   }
   if (d) { const r = d.rappelProspection, ls = r && typeof r === "object" && Array.isArray(r.lignes) ? r.lignes.slice(0, 2).map(net).filter(Boolean) : [];
     RAPPEL_PROSPECTION = ls.length ? { lignes: ls } : null; }                                                // pas de bulle si rien n'attend (ou si la donnée manque)

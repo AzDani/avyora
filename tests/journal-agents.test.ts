@@ -155,7 +155,7 @@ describe("les trois bureaux de la salle Marketing", () => {
     expect(prospection).toMatchObject({ resume: "Pas encore de tournée", tournee: null, faits: [], prochaine: "Pas encore prévue", etat: "travail" });
     expect(prospection.bilan[0]).toEqual(["Tournées", "0"]);
     expect(seo).toMatchObject({ resume: "Pas encore de tournée", tournee: null, etat: "repos" });
-    expect(reseaux).toEqual({ etat: "creer", resume: "À créer", tournee: null, faits: [], chiffres: [], bilan: [], attend: [], prochaine: "Quand l'agent sera créé" });
+    expect(reseaux).toEqual({ etat: "creer", resume: "À créer", tournee: null, faits: [], chiffres: [], bilan: [], attend: [], prochaine: "Quand l'agent sera créé", lien: "/admin/marketing/reseaux" });
     expect(d.cabines.reseaux).toBe(false);
   });
 

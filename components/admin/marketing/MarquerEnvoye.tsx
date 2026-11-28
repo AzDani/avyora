@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { marquerEnvoye, type Retour } from "@/lib/actions/prospection";
 
-/** Le bouton « Marquer envoyé » d'un prospect Instagram prêt (/admin/marketing) : tu as envoyé le message à la main. */
+/** Le bouton « Marquer envoyé » d'un prospect Instagram prêt (/admin/marketing/prospection) : tu as envoyé le message à la main. */
 export default function MarquerEnvoye({ id }: { id: string }) {
   const [r, action, enCours] = useActionState<Retour | null, FormData>(marquerEnvoye, null);
   return (

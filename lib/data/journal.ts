@@ -36,3 +36,10 @@ export async function lireJournal(maintenant = new Date()): Promise<JournalAgent
   AGENTS_JOURNAL.forEach((a, i) => { const e = lireEntree(derniers[i].data); if (e && e.agent === a) res.derniers[a] = e; });
   return res;
 }
+
+/** Les N dernières tournées d'un agent, les plus récentes d'abord (pages Marketing · SEO et Réseaux). Lève si la table n'existe pas. */
+export async function lirePassages(agent: AgentJournal, n = 7): Promise<EntreeJournal[]> {
+  const { data, error } = await supabaseAdmin().from(TABLE_JOURNAL).select(COLONNES).eq("agent", agent).order("le", { ascending: false }).limit(n);
+  if (error) throw new ErreurJournal(error.message, tableAbsente(error));
+  return ((data ?? []) as unknown[]).map(lireEntree).filter((e): e is EntreeJournal => !!e && e.agent === agent);
+}

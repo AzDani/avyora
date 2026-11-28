@@ -42,6 +42,7 @@ export async function changerProspect(_: Retour | null, f: FormData): Promise<Re
   if (e2) return { ok: false, message: "Pas enregistré : réessaie." };
   await journaliser("action_admin", { userId: admin.id, payload: { action: "prospect_statut", prospect: id, avant: data.statut, statut } });
   revalidatePath("/admin/marketing");
+  revalidatePath("/admin/marketing/prospection");
   return { ok: true, message: `Enregistré : ${NOMS_STATUTS[statut]}.` };
 }
 
@@ -67,5 +68,6 @@ export async function marquerEnvoye(_: Retour | null, f: FormData): Promise<Reto
   if (e2) return { ok: false, message: "Pas enregistré : réessaie." };
   await journaliser("action_admin", { userId: admin.id, payload: { action: "prospect_instagram_envoye", prospect: id, avant: data.statut, statut: "envoye" } });
   revalidatePath("/admin/marketing");
+  revalidatePath("/admin/marketing/prospection");
   return { ok: true, message: "Noté : message Instagram envoyé." };
 }

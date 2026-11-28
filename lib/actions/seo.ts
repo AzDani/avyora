@@ -22,4 +22,5 @@ export async function marquerRapportSeoLu(f: FormData): Promise<void> {
   if (!UUID.test(id)) return;
   await supabaseAdmin().from("admin_seo_rapports").update({ statut: "lu" }).eq("id", id);
   revalidatePath("/admin/marketing");
+  revalidatePath("/admin/marketing/seo");
 }

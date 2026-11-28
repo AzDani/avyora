@@ -107,7 +107,7 @@ function rendrePoste(p, id) {
     "<h3>Le bilan · 7 derniers jours</h3>" + (v.bilan.length ? kpis(v.bilan) : '<p class="mission">Pas encore de chiffres.</p>') +
     '<section class="journee"><h3>Ce qui t\'attend</h3>' + (v.attend.length ? lignesJ(v.attend) : '<p class="mission">Rien ne t\'attend.</p>') + "</section>" +
     "<h3>Prochaine tournée</h3>" + '<p class="mission">' + (v.prochaine || "Pas encore prévue") + "</p>" +
-    (p.lien ? '<a class="ouvrir" href="' + p.lien + '">Ouvrir dans l\'admin</a>' : "") +
+    '<a class="ouvrir" href="' + (v.lien || def.lien) + '">Ouvrir dans l\'admin</a>' +                     // SA sous-page (Marketing › Prospection, SEO, Réseaux)
     "<h3>Sa mission</h3>" + '<p class="mission">' + def.role + '</p><p class="limite">' + def.limite + "</p>";
   panneau.querySelector(".fermer").onclick = () => choisir(null);
 }

@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { changerProspect, type Retour } from "@/lib/actions/prospection";
 import { INTERDITS_APRES_STOP, NOMS_STATUTS, STATUTS, type Statut } from "@/lib/prospection/statuts";
 
-/** Le sélecteur de statut et la note d'un prospect (/admin/marketing). Après un STOP, les statuts d'envoi sont grisés. */
+/** Le sélecteur de statut et la note d'un prospect (/admin/marketing/prospection). Après un STOP, les statuts d'envoi sont grisés. */
 const champ = "rounded-lg border border-line-strong bg-surface px-2 py-1.5 text-[13px] text-ink";
 
 export default function ChangerStatut({ id, statut, note }: { id: string; statut: Statut; note: string | null }) {

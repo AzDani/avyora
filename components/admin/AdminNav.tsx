@@ -14,7 +14,10 @@ import { IconeAccompagnement } from "@/components/accompagnement/OngletAccompagn
 export type BadgesAdmin = { accompagnement?: number | null; artisans?: number | null; devis?: number | null; avis?: number | null };
 
 /** `pleinePage` : la cible est une page à part, hors du layout de l'admin (les bureaux virtuels, faits pour l'ordinateur) : un vrai lien, et pas d'onglet sur mobile. */
-type Item = { href: string; label: string; icone: React.ReactNode; badge?: keyof BadgesAdmin; pleinePage?: boolean };
+/** `sous` : les sous-pages d'une rubrique (Marketing : Prospection, SEO, Réseaux, comme les trois bureaux de la salle Marketing),
+ *  montrées quand on est dans la rubrique : sous le lien sur ordinateur, en seconde rangée d'onglets sur mobile. */
+type SousItem = { href: string; label: string };
+type Item = { href: string; label: string; icone: React.ReactNode; badge?: keyof BadgesAdmin; pleinePage?: boolean; sous?: SousItem[] };
 type Groupe = { titre?: string; items: Item[] };
 
 const ic = (d: React.ReactNode) => (
@@ -47,7 +50,10 @@ const GROUPES: Groupe[] = [
     items: [
       { href: "/admin/planning", label: "Planning", icone: ic(<><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" /><path d="M2.5 6.8h11M5.5 2v3M10.5 2v3M5.4 9.6h1.4M8.6 9.6h1.4" /></>) },
       { href: "/admin/compta", label: "Compta", icone: ic(<><rect x="2" y="3.5" width="12" height="9" rx="1.5" /><path d="M2 6.5h12M4.8 10h2.4" /></>) },
-      { href: "/admin/marketing", label: "Marketing", icone: ic(<path d="M3 10V6l7-3v10l-7-3ZM10 6.2c1.6.3 2.6 1 2.6 1.8s-1 1.5-2.6 1.8M5 10.5V13" />) },
+      {
+        href: "/admin/marketing", label: "Marketing", icone: ic(<path d="M3 10V6l7-3v10l-7-3ZM10 6.2c1.6.3 2.6 1 2.6 1.8s-1 1.5-2.6 1.8M5 10.5V13" />),
+        sous: [{ href: "/admin/marketing/prospection", label: "Prospection" }, { href: "/admin/marketing/seo", label: "SEO" }, { href: "/admin/marketing/reseaux", label: "Réseaux" }],
+      },
     ],
   },
   {
@@ -94,9 +100,12 @@ function Recherche() {
   );
 }
 
-export default function AdminNav({ email, badges }: { email: string; badges: BadgesAdmin }) {
-  const p = usePathname();
+/** `chemin` : seulement pour les essais de rendu (sinon l'adresse de la page). */
+export default function AdminNav({ email, badges, chemin }: { email: string; badges: BadgesAdmin; chemin?: string }) {
+  const adresse = usePathname();
+  const p = chemin ?? adresse;
   const items = GROUPES.flatMap((g) => g.items).filter((it) => !it.pleinePage);
+  const rubrique = items.find((it) => it.sous && actif(p, it.href));
 
   return (
     <>
@@ -124,7 +133,7 @@ export default function AdminNav({ email, badges }: { email: string; badges: Bad
                       <li key={it.href}>
                         <Lien
                           href={it.href}
-                          aria-current={on ? "page" : undefined}
+                          aria-current={on && (!it.sous || p === it.href) ? "page" : undefined}
                           className={
                             "flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-[14px] transition-colors " +
                             (on ? "bg-brand-50 font-semibold text-brand-700" : "font-medium text-muted hover:bg-surface hover:text-ink")
@@ -134,6 +143,25 @@ export default function AdminNav({ email, badges }: { email: string; badges: Bad
                           {it.label}
                           {it.badge && <Pastille n={badges[it.badge]} />}
                         </Lien>
+                        {it.sous && on && (
+                          <ul className="mb-1 mt-0.5 space-y-0.5 pl-[38px]" aria-label={`Sous-pages de ${it.label}`}>
+                            {it.sous.map((x) => {
+                              const ici = actif(p, x.href);
+                              return (
+                                <li key={x.href}>
+                                  <Link
+                                    href={x.href}
+                                    aria-current={ici ? "page" : undefined}
+                                    className={"flex min-h-8 items-center rounded-lg px-2.5 text-[13.5px] transition-colors " + (ici ? "font-semibold text-brand-700" : "font-medium text-muted hover:bg-surface hover:text-ink")}
+                                  >
+                                    <span aria-hidden="true" className={"mr-2 h-1 w-1 rounded-full " + (ici ? "bg-brand-600" : "bg-line-strong")} />
+                                    {x.label}
+                                  </Link>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
                       </li>
                     );
                   })}
@@ -160,7 +188,7 @@ export default function AdminNav({ email, badges }: { email: string; badges: Bad
                 <li key={it.href}>
                   <Link
                     href={it.href}
-                    aria-current={on ? "page" : undefined}
+                    aria-current={on && (!it.sous || p === it.href) ? "page" : undefined}
                     className={
                       "inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 text-[13.5px] font-semibold transition-colors " +
                       (on ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-surface text-muted hover:text-ink")
@@ -180,6 +208,27 @@ export default function AdminNav({ email, badges }: { email: string; badges: Bad
             })}
           </ul>
         </nav>
+        {rubrique?.sous && (
+          <nav aria-label={`Sous-pages de ${rubrique.label}`} className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+            <ul className="flex w-max items-center gap-1 rounded-xl border border-line bg-surface p-1">
+              <li aria-hidden="true" className="pl-2.5 pr-1 text-[12.5px] font-semibold text-faint">{rubrique.label} ›</li>
+              {rubrique.sous.map((x) => {
+                const ici = actif(p, x.href);
+                return (
+                  <li key={x.href}>
+                    <Link
+                      href={x.href}
+                      aria-current={ici ? "page" : undefined}
+                      className={"inline-flex min-h-10 items-center whitespace-nowrap rounded-lg px-4 text-[13.5px] font-semibold transition-colors " + (ici ? "bg-brand-50 text-brand-700" : "text-muted hover:text-ink")}
+                    >
+                      {x.label}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        )}
       </div>
     </>
   );
