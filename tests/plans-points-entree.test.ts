@@ -128,7 +128,7 @@ describe("C9 · onglet « Plan 3D » de l'en-tête desktop, et pied de page", ()
         const avant = await layout({ plans: false, locale, user });
         const apres = await layout({ plans: true, locale, user });
         const onglet = apres.header.match(ONGLET)?.[0] ?? "";
-        expect(onglet).toContain(`${t.plan}<span`);
+        expect(onglet).toContain(`${echap(t.plan)}<span`);
         expect(onglet).toContain(`>${t.planPastille}</span>`);
         expect(onglet).toContain("text-white");
         expect(onglet).toContain("<svg");
