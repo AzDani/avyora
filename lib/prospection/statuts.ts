@@ -70,9 +70,15 @@ export function transition(de: unknown, vers: unknown): { ok: true } | { ok: fal
   return { ok: true };
 }
 
-/** Les dates à poser en passant à `statut`, seulement si elles sont encore vides. */
-export function datesAPoser(statut: Statut, existant: { envoye_le?: string | null; relance_le?: string | null; reponse_le?: string | null }, maintenant: Date): Record<string, string> {
-  const iso = maintenant.toISOString(), d: Record<string, string> = {};
+/** Les dates à poser en passant à `statut`, seulement si elles sont encore vides. Repasser en `a_envoyer` (renvoi d'un e-mail
+ * refusé, par exemple) efface les dates d'envoi : l'e-mail repartira comme un premier envoi, compté le jour où il part. */
+export function datesAPoser(statut: Statut, existant: { envoye_le?: string | null; relance_le?: string | null; reponse_le?: string | null }, maintenant: Date): Record<string, string | null> {
+  const iso = maintenant.toISOString(), d: Record<string, string | null> = {};
+  if (statut === "a_envoyer") {
+    if (existant.envoye_le) d.envoye_le = null;
+    if (existant.relance_le) d.relance_le = null;
+    return d;
+  }
   if (statut === "envoye" && !existant.envoye_le) d.envoye_le = iso;
   if (statut === "relance" && !existant.relance_le) d.relance_le = iso;
   if (STATUTS_REPONSE.includes(statut) && !existant.reponse_le) d.reponse_le = iso;
@@ -147,7 +153,7 @@ export type ResumeProspection = {
   aEnvoyerParCanal: Record<Canal, number>;
   /** Les personnes qui ont répondu (STOP compris), par canal. */
   reponsesParCanal: Record<Canal, number>;
-  /** E-mails envoyés en tout (un premier envoi par prospect). */
+  /** E-mails envoyés en tout (un premier envoi par prospect), sans ceux refusés par le serveur du destinataire (statut erreur). */
   envoyes: number;
   /** Premiers e-mails envoyés ces 7 derniers jours. */
   envoyes7: number;
@@ -170,7 +176,7 @@ export function resumerProspection(prospects: Prospect[], maintenant: Date): Res
     parStatut[p.statut]++; parCible[p.cible]++; parCanal[p.canal]++;
     if (p.statut === "a_envoyer") aEnvoyerParCanal[p.canal]++;
     if (STATUTS_REPONSE.includes(p.statut)) reponsesParCanal[p.canal]++;
-    if (p.envoyeLe) { envoyes++; envoyesParCanal[p.canal]++; if (maintenant.getTime() - new Date(p.envoyeLe).getTime() <= 7 * 864e5) envoyes7++; }
+    if (p.envoyeLe && p.statut !== "erreur") { envoyes++; envoyesParCanal[p.canal]++; if (maintenant.getTime() - new Date(p.envoyeLe).getTime() <= 7 * 864e5) envoyes7++; }
     if (estARelancer(p, maintenant)) aRelancer++;
     if (p.lot) lots.set(p.lot, (lots.get(p.lot) ?? 0) + 1);
   }

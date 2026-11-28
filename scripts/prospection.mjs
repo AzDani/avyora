@@ -68,9 +68,15 @@ export function transition(de, vers) {
   return { ok: true };
 }
 
-/** Les dates à poser en passant à `statut`, seulement si elles sont encore vides. */
+/** Les dates à poser en passant à `statut`, seulement si elles sont encore vides. Repasser en `a_envoyer` efface les dates
+ * d'envoi (renvoi d'un e-mail refusé : il repartira comme un premier envoi). Même règle que lib/prospection/statuts.ts. */
 export function datesAPoser(statut, existant, maintenant) {
   const iso = maintenant.toISOString(), d = {};
+  if (statut === "a_envoyer") {
+    if (existant.envoye_le) d.envoye_le = null;
+    if (existant.relance_le) d.relance_le = null;
+    return d;
+  }
   if (statut === "envoye" && !existant.envoye_le) d.envoye_le = iso;
   if (statut === "relance" && !existant.relance_le) d.relance_le = iso;
   if (STATUTS_REPONSE.includes(statut) && !existant.reponse_le) d.reponse_le = iso;

@@ -741,7 +741,10 @@ export function postesMarketing(src: {
     for (const x of repondu.slice(0, 3)) attendP.push([`${x.entreprise} · ${NOMS_STATUTS[x.statut]} · à rappeler`, "attention"]);
     if (repondu.length > 3) attendP.push([`Et ${repondu.length - 3} autre${s(repondu.length - 3)} réponse${s(repondu.length - 3)} à traiter`, "attention"]);
     if (p.aRelancer) attendP.push([`${p.aRelancer} relance${s(p.aRelancer)} due${s(p.aRelancer)} : 7 jours sans réponse`, "attention"]);
-    const env = (c: "email" | "instagram") => p.prospects.filter((x) => x.canal === c && dans7(x.envoyeLe)).length;
+    // un e-mail refusé (adresse invalide, rejet du serveur) n'a pas été reçu : il ne compte pas dans « envoyés », il est signalé
+    const nonRecus = p.prospects.filter((x) => x.canal === "email" && x.statut === "erreur");
+    if (nonRecus.length) attendP.push([`${nonRecus.length} e-mail${s(nonRecus.length)} non reçu${s(nonRecus.length)} (refusé${s(nonRecus.length)} par le serveur du destinataire) : ${nonRecus.slice(0, 2).map((x) => x.entreprise).join(", ")}${nonRecus.length > 2 ? "…" : ""}`, "attention"]);
+    const env = (c: "email" | "instagram") => p.prospects.filter((x) => x.canal === c && x.statut !== "erreur" && dans7(x.envoyeLe)).length;
     const rep7 = p.prospects.filter((x) => dans7(x.reponseLe)).length, stop7 = p.prospects.filter((x) => x.statut === "stop" && dans7(x.reponseLe)).length;
     bilanP.push(["E-mails envoyés", String(env("email"))], ["Messages Instagram", String(env("instagram"))], ["Réponses", String(rep7)], ["STOP", String(stop7)], ["Rendez-vous", String(p.parStatut.rdv)]);
   } else if (sansTableProspection) attendP.push(["Migration 0019 à appliquer : la table des prospects n'existe pas", "vide"]);

@@ -38,6 +38,11 @@ describe("les règles des statuts", () => {
     expect(datesAPoser("stop", {}, MAINTENANT)).toEqual({ reponse_le: MAINTENANT.toISOString() });
     expect(datesAPoser("interesse", { reponse_le: "2026-11-20T00:00:00Z" }, MAINTENANT)).toEqual({});
     expect(datesAPoser("erreur", {}, MAINTENANT)).toEqual({});
+    // renvoi d'un e-mail refusé : repasser en « à envoyer » efface les dates d'envoi, il repartira comme un premier envoi
+    expect(datesAPoser("a_envoyer", { envoye_le: "2026-11-28T09:59:00Z", relance_le: null }, MAINTENANT)).toEqual({ envoye_le: null });
+    expect(datesAPoser("a_envoyer", { envoye_le: "x", relance_le: "y" }, MAINTENANT)).toEqual({ envoye_le: null, relance_le: null });
+    expect(datesAPoser("a_envoyer", {}, MAINTENANT)).toEqual({});
+    expect(Script.datesAPoser("a_envoyer", { envoye_le: "x" }, MAINTENANT)).toEqual({ envoye_le: null });
   });
   it("les jours écoulés : tous les jours comptent, week-end compris, heure de Paris", () => {
     const lundi = new Date("2026-11-23T09:00:00Z");
@@ -269,6 +274,13 @@ describe("la salle Marketing des bureaux", () => {
     ]);
     expect(p.etat).toBe("bon");
     expect(agentMarketing(r)).toMatchObject({ etat: "travail", fait: "20 e-mails envoyés en 7 jours" });
+  });
+  it("un e-mail refusé par le serveur du destinataire (erreur) ne compte pas comme envoyé", () => {
+    const r = resumerProspection([
+      ...Array.from({ length: 19 }, () => prospect({ envoyeLe: "2026-11-28T09:00:00Z" })),
+      prospect({ entreprise: "Aquitaine Fermetures", statut: "erreur", envoyeLe: "2026-11-28T09:59:00Z" }),
+    ], MAINTENANT);
+    expect(r.envoyes).toBe(19);
   });
   it("des réponses à traiter : l'agent t'attend, avec les noms, et la tâche monte dans ton bureau", () => {
     const r = resumerProspection([
