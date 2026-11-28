@@ -30,6 +30,10 @@ let POSTES = SOURCE ? {} : {
     attend: [["Lire le rapport SEO et dire go", "attention"]], prochaine: "demain 7 h 30" },
   reseaux: { etat: "creer", resume: "À créer", tournee: null, faits: [], chiffres: [], bilan: [], attend: [], prochaine: "Quand l'agent sera créé" },
 };
+/* La bulle « ❗ » au-dessus du bonhomme Prospection : des e-mails de prospection attendent ton go (et des messages Instagram à
+   envoyer à la main). Sur le site : `rappelProspection` des données, null = pas de bulle ; elle part d'elle-même à la relecture
+   suivante (chaque minute) une fois les e-mails envoyés. `lignes` : une ou deux lignes de texte, déjà échappées. */
+let RAPPEL_PROSPECTION = SOURCE ? null : { lignes: ["Pense à valider les e-mails de prospection (20 prêts)", "+ 5 messages Instagram à envoyer"] };
 const ZONES_POSTES = [];
 const net = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));   // tout ce qui vient du site est du texte, jamais du HTML
 /* ───────────────────────── Les pièces et leurs données d'EXEMPLE ───────────────────────── */
@@ -222,6 +226,8 @@ function appliquerDonnees(d) {
     const paires = (ls) => (Array.isArray(ls) ? ls : []).slice(0, 8).map((k) => [net(k[0]), net(k[1])]);
     POSTES[def.id] = { etat: ETATS_AGENT[v.etat] ? v.etat : "repos", resume: net(v.resume), tournee: v.tournee ? net(v.tournee) : null, faits: lignes(v.faits), chiffres: paires(v.chiffres), bilan: paires(v.bilan), attend: lignes(v.attend), prochaine: net(v.prochaine) };
   }
+  if (d) { const r = d.rappelProspection, ls = r && typeof r === "object" && Array.isArray(r.lignes) ? r.lignes.slice(0, 2).map(net).filter(Boolean) : [];
+    RAPPEL_PROSPECTION = ls.length ? { lignes: ls } : null; }                                                // pas de bulle si rien n'attend (ou si la donnée manque)
   if (d && d.cabines && typeof d.cabines === "object") { ACTIFS_CABINES = { prospection: d.cabines.prospection === true, seo: d.cabines.seo === true, reseaux: d.cabines.reseaux === true }; if (majCabines) majCabines(ACTIFS_CABINES); }
   if (d && Array.isArray(d.priorites)) { PRIORITES.length = 0; for (const r of d.priorites) if (parId[r[0]]) PRIORITES.push([r[0], net(r[1]), net(r[2])]); }
 }
@@ -243,7 +249,8 @@ function listeTelephone() {
   document.getElementById("tel-priorites").innerHTML = PRIORITES.map((r, i) => "<li><i>" + (i + 1) + "</i><span>" + r[1] + "</span><b>" + r[2] + "</b></li>").join("");
   const zone = document.getElementById("tel-marketing"); if (!zone) return;                                       // sur un téléphone, les trois bureaux du Marketing en cartes lisibles
   zone.innerHTML = POSTES_MARKETING.map((def) => { const v = POSTES[def.id] || { etat: "repos", resume: "Pas encore de tournée", tournee: null, attend: [], prochaine: "Pas encore prévue" }, e = ETATS_AGENT[v.etat] || ETATS_AGENT.repos;
-    return '<article class="poste-tel"><header><b>' + def.nom + '</b><span class="puce ' + e[1] + '">' + e[0] + "</span></header><p>" + v.resume + (v.tournee ? "<small>Tournée " + v.tournee + "</small>" : "") + "</p>" +
+    const rappel = def.id === "prospection" && RAPPEL_PROSPECTION ? '<p class="signal-tel" role="status"><span class="signal-pt" aria-hidden="true">❗</span><span>' + RAPPEL_PROSPECTION.lignes.join("<br>") + "</span></p>" : "";
+    return '<article class="poste-tel"><header><b>' + def.nom + '</b><span class="puce ' + e[1] + '">' + e[0] + "</span></header>" + rappel + "<p>" + v.resume + (v.tournee ? "<small>Tournée " + v.tournee + "</small>" : "") + "</p>" +
       (v.attend.length ? "<ul>" + v.attend.map((l) => '<li><span class="pt c-' + l[1] + '"></span>' + l[0] + "</li>").join("") + "</ul>" : "") + "<small>Prochaine tournée : " + v.prochaine + "</small></article>"; }).join("");
   document.getElementById("tel-marketing-titre").hidden = false;
 }

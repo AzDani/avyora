@@ -8,7 +8,7 @@ import { labelMetier } from "@/lib/reseau/metiers";
 import { LIMITES_SUPABASE, LIMITES_VERCEL, SEUIL_ATTENTION, SEUIL_CRITIQUE, poids } from "@/lib/bureaux/limites";
 import type { MesureServeurs } from "@/lib/bureaux/serveurs";
 import { dateExpiration, dollars, jaugesClaude, joursAvantExpiration, releveVieux, type AppelsMois, type ReleveClaude } from "@/lib/bureaux/claude";
-import { NOMS_STATUTS, nomLot, type ResumeProspection } from "@/lib/prospection/statuts";
+import { NOMS_STATUTS, attenteEnvoi, nomLot, type ResumeProspection } from "@/lib/prospection/statuts";
 import { position, seoEnService, type ResumeSeo } from "@/lib/seo/resume";
 import { bilanSemaine, jourParis, type AgentJournal, type EntreeJournal, type LigneJournal } from "@/lib/journal/regles.mjs";
 import type { JournalAgents } from "@/lib/data/journal";
@@ -65,7 +65,12 @@ export type DonneesBureaux = {
   cabines: { prospection: boolean; seo: boolean; reseaux: boolean };
   /** Les trois bureaux de la salle Marketing, chacun cliquable dans la scène : la journée, le bilan, ce qui t'attend. */
   agentsMarketing: Record<AgentJournal, PosteMarketing>;
+  /** La bulle « ❗ » au-dessus de l'Agent Prospection : des e-mails attendent ton go (et des messages Instagram, à envoyer à
+   *  la main). null = rien n'attend, ou la table des prospects ne se lit pas : pas de bulle. */
+  rappelProspection: RappelProspection | null;
 };
+/** emails / instagram : les comptes (lib/prospection/statuts.ts, attenteEnvoi) ; lignes : le texte de la bulle, une ou deux lignes. */
+export type RappelProspection = { emails: number; instagram: number; lignes: string[] };
 /**
  * Le panneau d'un bureau de la salle Marketing (clic sur le bonhomme ou son bureau) :
  * - resume / tournee / faits / chiffres : la dernière tournée (son résumé, son heure, ce qu'il a fait, ses chiffres) ;
@@ -407,6 +412,7 @@ export function construireBureaux(src: SourcesBureaux): DonneesBureaux {
     agents: { ...agentsBureaux(rendezVous, cleClaude, maintenant), ...(agentProspection ? { marketing: agentProspection } : {}) },
     cabines: { prospection: !!agentProspection, seo: seoEnService(seo) || !!journal?.derniers.seo, reseaux: !!journal?.derniers.reseaux },
     agentsMarketing: postesMarketing({ journal, sansTableJournal, prospection, sansTableProspection, seo, maintenant }),
+    rappelProspection: rappelProspection(prospection),
   };
 }
 
@@ -597,6 +603,21 @@ export function salleMarketing(p: ResumeProspection | null, sansTable: boolean, 
   });
 }
 
+/**
+ * La bulle « ❗ » au-dessus du bonhomme Prospection (28/11/2026) : tant que des e-mails de prospection sont prêts mais pas
+ * envoyés (ils attendent le « go » de Daniel), et les messages Instagram qu'il envoie lui-même. Rien qui attend, ou une
+ * table illisible (null) : pas de bulle. Elle part d'elle-même à la relecture suivante, une fois les prospects passés « envoyé ».
+ */
+export function rappelProspection(p: ResumeProspection | null): RappelProspection | null {
+  if (!p) return null;
+  const { emails, instagram } = attenteEnvoi(p.prospects);
+  if (!emails && !instagram) return null;
+  const lignes: string[] = [];
+  if (emails) lignes.push(`Pense à valider les e-mails de prospection (${emails} prêt${s(emails)})`);
+  if (instagram) lignes.push(`${emails ? "+ " : ""}${instagram} message${s(instagram)} Instagram à envoyer`);
+  return { emails, instagram, lignes };
+}
+
 /** L'état réel de l'Agent Prospection ; null tant que sa table ne se lit pas (il reste alors « à créer » dans la scène). */
 export function agentMarketing(p: ResumeProspection | null): AgentBureaux | null {
   if (!p) return null;
@@ -673,13 +694,14 @@ export function postesMarketing(src: {
   // ── Agent Prospection : les vrais prospects (réponses, relances, lot en attente de go, messages Instagram à envoyer)
   const attendP: LigneJournal[] = [], bilanP: [string, string][] = [];
   if (p) {
+    // en tête : ce qui attend ton go (la même règle que la bulle « ❗ » au-dessus du bonhomme), puis les réponses et les relances
+    const { emails: go, instagram: insta } = attenteEnvoi(p.prospects);
+    if (go) attendP.push([`${go} e-mail${s(go)} préparé${s(go)} : ils attendent ton go`, "attention"]);
+    if (insta) attendP.push([`${insta} message${s(insta)} Instagram à envoyer toi-même, puis « Marquer envoyé »`, "attention"]);
     const repondu = p.prospects.filter((x) => x.statut === "repondu" || x.statut === "interesse");
     for (const x of repondu.slice(0, 3)) attendP.push([`${x.entreprise} · ${NOMS_STATUTS[x.statut]} · à rappeler`, "attention"]);
     if (repondu.length > 3) attendP.push([`Et ${repondu.length - 3} autre${s(repondu.length - 3)} réponse${s(repondu.length - 3)} à traiter`, "attention"]);
     if (p.aRelancer) attendP.push([`${p.aRelancer} relance${s(p.aRelancer)} due${s(p.aRelancer)} : 7 jours sans réponse`, "attention"]);
-    const go = p.aEnvoyerParCanal.email, insta = p.aEnvoyerParCanal.instagram;
-    if (go) attendP.push([`${go} e-mail${s(go)} préparé${s(go)} : ils attendent ton go`, "attention"]);
-    if (insta) attendP.push([`${insta} message${s(insta)} Instagram à envoyer toi-même, puis « Marquer envoyé »`, "attention"]);
     const env = (c: "email" | "instagram") => p.prospects.filter((x) => x.canal === c && dans7(x.envoyeLe)).length;
     const rep7 = p.prospects.filter((x) => dans7(x.reponseLe)).length, stop7 = p.prospects.filter((x) => x.statut === "stop" && dans7(x.reponseLe)).length;
     bilanP.push(["E-mails envoyés", String(env("email"))], ["Messages Instagram", String(env("instagram"))], ["Réponses", String(rep7)], ["STOP", String(stop7)], ["Rendez-vous", String(p.parStatut.rdv)]);

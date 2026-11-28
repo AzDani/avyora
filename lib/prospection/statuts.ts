@@ -103,6 +103,21 @@ export type Prospect = {
 export const estARelancer = (p: Pick<Prospect, "statut" | "envoyeLe" | "relanceLe">, maintenant: Date) =>
   p.statut === "envoye" && !p.relanceLe && !!p.envoyeLe && joursEcoules(new Date(p.envoyeLe), maintenant) >= RELANCE_JOURS;
 
+/** Ce qui attend le go de Daniel (28/11/2026, la bulle au-dessus de l'Agent Prospection dans les bureaux 3D). La base fait foi,
+ *  pas une date : un e-mail attend tant que le prospect est « à envoyer », par e-mail (canal email, ou absent avant la
+ *  migration 0021) et avec une adresse ; un message Instagram, tant qu'il est « à envoyer » sur Instagram. Dès que le Mac a
+ *  envoyé (statut « envoyé ») ou que Daniel a cliqué « Marquer envoyé », il ne compte plus. */
+export type AttenteEnvoi = { emails: number; instagram: number };
+export function attenteEnvoi(prospects: readonly { statut: string; canal?: string | null; email: string | null }[]): AttenteEnvoi {
+  let emails = 0, instagram = 0;
+  for (const p of prospects) {
+    if (p.statut !== "a_envoyer") continue;
+    if (p.canal === "instagram") instagram++;
+    else if ((p.canal == null || p.canal === "email") && !!p.email) emails++;
+  }
+  return { emails, instagram };
+}
+
 export type ResumeProspection = {
   total: number;
   parStatut: Record<Statut, number>;

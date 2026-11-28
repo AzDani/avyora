@@ -98,6 +98,25 @@ function rendrePoste(p, id) {
     "<h3>Sa mission</h3>" + '<p class="mission">' + def.role + '</p><p class="limite">' + def.limite + "</p>";
   panneau.querySelector(".fermer").onclick = () => choisir(null);
 }
+/* La bulle « ❗ » au-dessus du bonhomme Prospection (RAPPEL_PROSPECTION) : un clic ouvre son panneau. Redessinée à chaque relecture
+   des données, placée à chaque image au-dessus de sa tête (placerSignal, appelée par la boucle). */
+const signal = document.createElement("button"); signal.type = "button"; signal.className = "signal"; signal.hidden = true; zoneEtq.appendChild(signal);
+signal.onclick = () => choisir(parId.marketing, "prospection");
+let signalVu = false;
+function majSignal() {
+  const r = RAPPEL_PROSPECTION; signalVu = !!(r && parId.marketing && ZONES_POSTES.some((z) => z.userData.poste === "prospection"));
+  if (!signalVu) { signal.hidden = true; return; }
+  signal.innerHTML = '<span class="signal-pt" aria-hidden="true">❗</span><span class="signal-txt">' + r.lignes.map((l) => "<span>" + l + "</span>").join("") + "</span>";
+  signal.setAttribute("aria-label", "Agent Prospection : " + r.lignes.join(" ").replace(/<[^>]*>/g, "") + ". Ouvrir son bureau.");
+}
+majSignal();
+const v3s = new THREE.Vector3();
+function placerSignal(loin) {
+  if (!signalVu) return;
+  const z = ZONES_POSTES.find((q) => q.userData.poste === "prospection"); v3s.set(z.userData.x, 2.25, z.userData.z + 0.2).project(camera);
+  const cache = loin || v3s.z > 1 || Math.abs(v3s.x) > 1.1 || Math.abs(v3s.y) > 1.1; if (signal.hidden !== cache) signal.hidden = cache;
+  if (!cache) { signal.style.left = ((v3s.x * 0.5 + 0.5) * boite.clientWidth).toFixed(1) + "px"; signal.style.top = ((-v3s.y * 0.5 + 0.5) * boite.clientHeight).toFixed(1) + "px"; }
+}
 function ouvrirPoste(id) {
   const p = parId.marketing; if (!p) return;
   if (choisie !== p) { choisir(p, id); return; }
@@ -144,7 +163,7 @@ function dire(texte, classe) { const e = document.getElementById("exemple"); e.t
 async function rafraichir() {
   if (document.visibilityState !== "visible") return;
   try { await lireDonnees(); } catch (e) { dire("Lecture impossible à " + heure(), "panne"); return; }
-  for (const p of PIECES) pastilles(p); majPriorites(); for (const id of ["accompagnement", "reunion"]) if (parId[id]) majInsigne(parId[id]);
+  for (const p of PIECES) pastilles(p); majPriorites(); majSignal(); for (const id of ["accompagnement", "reunion"]) if (parId[id]) majInsigne(parId[id]);
   if (choisie) { const haut = panneau.scrollTop; rendre(choisie); panneau.scrollTop = haut; }
   dire("En direct · " + heure(), "direct");
 }

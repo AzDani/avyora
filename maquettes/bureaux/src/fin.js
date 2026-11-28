@@ -84,6 +84,7 @@ function image(t) {
     const cache = loin || v3.z > 1; if (p.etq.hidden !== cache) p.etq.hidden = cache;
     if (!cache) { p.etq.style.left = ((v3.x * 0.5 + 0.5) * boite.clientWidth).toFixed(1) + "px"; p.etq.style.top = ((-v3.y * 0.5 + 0.5) * boite.clientHeight).toFixed(1) + "px"; }
   }
+  placerSignal(loin);                                                         // la bulle « ❗ » au-dessus du bonhomme Prospection
   for (const z of ZONES_POSTES) {                                             // le bureau choisi ou survolé s'allume au sol, à sa couleur
     const u = z.userData, o = choisie === u.piece && posteChoisi === u.poste ? 0.5 : survolPoste === u.poste ? 0.3 : 0;
     if (u.lueur.material.opacity !== o) { u.lueur.material.opacity = o; u.lueur.visible = o > 0; }

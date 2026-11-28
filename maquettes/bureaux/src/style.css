@@ -63,6 +63,19 @@ button{font:inherit;color:inherit;cursor:pointer}
 .etq .eur{font-family:var(--chiffres);padding:1px 6px;border-radius:999px;background:var(--bon-doux);color:var(--bon)}
 .etq.choisie{background:var(--marque);color:#fff}
 .etq.choisie .nb{color:#dcd9ff}
+/* La bulle « ❗ » au-dessus du bonhomme Prospection : des e-mails attendent ton go. Discrète (le style des étiquettes), une pointe
+   vers la tête du robot ; le ❗ fait un petit rebond, coupé si l'utilisateur a demandé moins d'animations. */
+.signal{position:absolute;transform:translate(-50%,calc(-100% - 8px));display:flex;align-items:flex-start;gap:7px;max-width:250px;pointer-events:auto;cursor:pointer;
+  border:1px solid var(--attention-doux);border-radius:12px;padding:6px 10px 6px 7px;background:var(--surface);color:var(--encre);font:600 12px/1.35 var(--texte);text-align:left;box-shadow:var(--ombre)}
+.signal::after{content:"";position:absolute;left:50%;bottom:-6px;width:10px;height:10px;margin-left:-5px;background:var(--surface);border-right:1px solid var(--attention-doux);border-bottom:1px solid var(--attention-doux);transform:rotate(45deg)}
+.signal:hover,.signal:focus-visible{outline:2px solid #f59e0b;outline-offset:1px}
+.signal-pt{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--attention-doux);font-size:12px;line-height:1;animation:rebond 1.6s ease-in-out infinite}
+.signal-txt{display:flex;flex-direction:column;gap:1px;padding-top:1px}
+.signal-txt span+span{font-weight:500;color:var(--discret)}
+@keyframes rebond{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-3px)}}
+@media (prefers-reduced-motion: reduce){.signal-pt{animation:none}}
+.signal-tel{display:flex;align-items:flex-start;gap:8px;margin:2px 0 8px;padding:7px 9px;border-radius:10px;background:var(--attention-doux);color:var(--encre);font-size:13px;font-weight:600;line-height:1.35}
+.signal-tel .signal-pt{background:var(--surface)}
 .c-critique{background:var(--critique)} .c-attention{background:#f59e0b} .c-bon{background:#30a46c} .c-vide{background:var(--vide)}
 
 .panneau{position:absolute;left:12px;top:12px;width:330px;max-width:calc(100% - 24px);max-height:calc(100% - 24px);overflow:auto;

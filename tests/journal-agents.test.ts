@@ -20,8 +20,8 @@ vi.mock("@/lib/supabase/admin", () => ({
 import { readFileSync } from "node:fs";
 import { bilanSemaine, jourParis, lireEntree, validerEntree, type EntreeJournal } from "@/lib/journal/regles.mjs";
 import { ErreurJournal, lireJournal, type JournalAgents } from "@/lib/data/journal";
-import { construireBureaux, postesMarketing, quandTournee, type SourcesBureaux } from "@/lib/bureaux/donnees";
-import { resumerProspection, type Prospect } from "@/lib/prospection/statuts";
+import { construireBureaux, postesMarketing, quandTournee, rappelProspection, type SourcesBureaux } from "@/lib/bureaux/donnees";
+import { attenteEnvoi, resumerProspection, type Prospect } from "@/lib/prospection/statuts";
 import { resumerSeo } from "@/lib/seo/resume";
 import { assembler } from "../maquettes/bureaux/assembler.mjs";
 import * as Script from "../scripts/journal-agent.mjs";
@@ -138,10 +138,10 @@ describe("les trois bureaux de la salle Marketing", () => {
     expect(p.chiffres).toEqual([["E-mails préparés", "20"], ["Réponses lues", "12"]]);
     expect(p.bilan).toEqual([["Tournées", "2"], ["E-mails envoyés", "2"], ["Messages Instagram", "1"], ["Réponses", "2"], ["STOP", "1"], ["Rendez-vous", "0"]]);
     expect(p.attend).toEqual([
-      ["Plomberie Garonne · Intéressé · à rappeler", "attention"],
-      ["1 relance due : 7 jours sans réponse", "attention"],
       ["1 e-mail préparé : ils attendent ton go", "attention"],
       ["1 message Instagram à envoyer toi-même, puis « Marquer envoyé »", "attention"],
+      ["Plomberie Garonne · Intéressé · à rappeler", "attention"],
+      ["1 relance due : 7 jours sans réponse", "attention"],
       ["Go pour le lot du 28 novembre", "attention"],
     ]);
     expect(p.prochaine).toBe("demain 8 h");
@@ -183,6 +183,64 @@ describe("les trois bureaux de la salle Marketing", () => {
     expect(d.agentsMarketing.prospection.bilan[0]).toEqual(["E-mails envoyés", "2"]);
     expect(postesMarketing({ journal: null, sansTableJournal: false, prospection: null, sansTableProspection: true, seo: null, maintenant: MAINTENANT }).prospection)
       .toMatchObject({ resume: "Le journal n'a pas pu être lu, la page réessaie dans une minute.", attend: [["Migration 0019 à appliquer : la table des prospects n'existe pas", "vide"]] });
+  });
+});
+
+describe("la bulle « ❗ » au-dessus de l'Agent Prospection (e-mails qui attendent le go)", () => {
+  const aEnvoyer = (p: Partial<Prospect> = {}) => prospect({ statut: "a_envoyer", envoyeLe: null, ...p });
+  const insta = () => aEnvoyer({ canal: "instagram", email: null, instagram: "@reno.chez.nous", cible: "createur" });
+  const bulle = (ps: Prospect[]) => construireBureaux(sources({ prospection: resumerProspection(ps, MAINTENANT) })).rappelProspection;
+
+  it("0 e-mail, 0 Instagram : pas de bulle (même avec des prospects déjà envoyés)", () => {
+    expect(bulle([])).toBeNull();
+    expect(bulle([prospect(), prospect({ statut: "interesse" }), prospect({ canal: "instagram", email: null })])).toBeNull();
+  });
+  it("N e-mails prêts, 0 Instagram : une ligne", () => {
+    expect(bulle([aEnvoyer(), aEnvoyer(), prospect()])).toEqual({ emails: 2, instagram: 0, lignes: ["Pense à valider les e-mails de prospection (2 prêts)"] });
+    expect(bulle([aEnvoyer()])?.lignes).toEqual(["Pense à valider les e-mails de prospection (1 prêt)"]);
+  });
+  it("0 e-mail, M Instagram : seulement la ligne Instagram", () => {
+    expect(bulle([insta(), insta(), insta()])).toEqual({ emails: 0, instagram: 3, lignes: ["3 messages Instagram à envoyer"] });
+  });
+  it("N e-mails et M Instagram : deux lignes", () => {
+    expect(bulle([...Array.from({ length: 28 }, () => aEnvoyer()), insta()])).toEqual({ emails: 28, instagram: 1, lignes: ["Pense à valider les e-mails de prospection (28 prêts)", "+ 1 message Instagram à envoyer"] });
+  });
+  it("après le go (statut « envoyé ») la bulle disparaît d'elle-même", () => {
+    const ps = [aEnvoyer(), aEnvoyer()];
+    expect(bulle(ps)?.emails).toBe(2);
+    expect(bulle(ps.map((p) => ({ ...p, statut: "envoye" as const, envoyeLe: "2026-11-28T10:00:00Z" })))).toBeNull();
+  });
+  it("table ou migration absente, lecture en échec : pas de bulle, pas de plantage", () => {
+    expect(construireBureaux(sources({ prospection: null, sansTableProspection: true })).rappelProspection).toBeNull();
+    expect(construireBureaux(sources({ prospection: null })).rappelProspection).toBeNull();
+    expect(construireBureaux(sources()).rappelProspection).toBeNull();
+    expect(rappelProspection(null)).toBeNull();
+  });
+  it("la règle : « à envoyer », canal e-mail ou absent (avant 0021), avec une adresse ; Instagram à part", () => {
+    expect(attenteEnvoi([
+      { statut: "a_envoyer", canal: "email", email: "a@b.fr" }, { statut: "a_envoyer", canal: null, email: "c@d.fr" }, { statut: "a_envoyer", email: "e@f.fr" },
+      { statut: "a_envoyer", canal: "email", email: null }, { statut: "envoye", canal: "email", email: "g@h.fr" }, { statut: "erreur", canal: "email", email: "i@j.fr" },
+      { statut: "a_envoyer", canal: "instagram", email: null }, { statut: "envoye", canal: "instagram", email: null },
+    ])).toEqual({ emails: 3, instagram: 1 });
+  });
+  it("le panneau de l'agent montre la même attente, en tête de « Ce qui t'attend »", () => {
+    const d = construireBureaux(sources({ prospection: resumerProspection([prospect({ entreprise: "Plomberie Garonne", statut: "interesse", reponseLe: "2026-11-28T08:00:00Z" }), aEnvoyer(), aEnvoyer({ email: null }), insta()], MAINTENANT) }));
+    expect(d.agentsMarketing.prospection.attend.slice(0, 3)).toEqual([
+      ["1 e-mail préparé : ils attendent ton go", "attention"],
+      ["1 message Instagram à envoyer toi-même, puis « Marquer envoyé »", "attention"],
+      ["Plomberie Garonne · Intéressé · à rappeler", "attention"],
+    ]);
+    expect(d.rappelProspection?.emails).toBe(1);
+  });
+  it("la scène : la bulle lit les données par net(), se place au-dessus du robot, ouvre son bureau ; le rebond respecte « moins d'animations »", () => {
+    const r = assembler() as { scene: string; css: string };
+    expect(r.scene).toContain("d.rappelProspection");
+    expect(r.scene).toMatch(/r\.lignes\.slice\(0, 2\)\.map\(net\)/);
+    expect(r.scene).toContain("placerSignal(loin);");
+    expect(r.scene).toContain('choisir(parId.marketing, "prospection")');
+    expect(r.scene).toMatch(/majPriorites\(\); majSignal\(\);/);
+    expect(r.scene).toContain('def.id === "prospection" && RAPPEL_PROSPECTION');
+    expect(r.css).toMatch(/@media \(prefers-reduced-motion: reduce\)\{\.signal-pt\{animation:none\}\}/);
   });
 });
 
