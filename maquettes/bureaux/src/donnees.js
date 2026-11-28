@@ -33,7 +33,7 @@ let POSTES = SOURCE ? {} : {
 /* La bulle « ❗ » au-dessus du bonhomme Prospection : des e-mails de prospection attendent ton go (et des messages Instagram à
    envoyer à la main). Sur le site : `rappelProspection` des données, null = pas de bulle ; elle part d'elle-même à la relecture
    suivante (chaque minute) une fois les e-mails envoyés. `lignes` : une ou deux lignes de texte, déjà échappées. */
-let RAPPEL_PROSPECTION = SOURCE ? null : { lignes: ["Pense à valider les e-mails de prospection (20 prêts)", "+ 5 messages Instagram à envoyer"] };
+let RAPPEL_PROSPECTION = SOURCE ? null : { lignes: ["Pense à valider les e-mails de prospection (20 à envoyer aujourd'hui)", "+ 5 messages Instagram à envoyer"] };
 const ZONES_POSTES = [];
 const net = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));   // tout ce qui vient du site est du texte, jamais du HTML
 /* ───────────────────────── Les pièces et leurs données d'EXEMPLE ───────────────────────── */

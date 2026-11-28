@@ -20,8 +20,8 @@ vi.mock("@/lib/supabase/admin", () => ({
 import { readFileSync } from "node:fs";
 import { bilanSemaine, jourParis, lireEntree, validerEntree, type EntreeJournal } from "@/lib/journal/regles.mjs";
 import { ErreurJournal, lireJournal, type JournalAgents } from "@/lib/data/journal";
-import { construireBureaux, postesMarketing, quandTournee, rappelProspection, type SourcesBureaux } from "@/lib/bureaux/donnees";
-import { attenteEnvoi, resumerProspection, type Prospect } from "@/lib/prospection/statuts";
+import { construireBureaux, ligneReseaux, postesMarketing, quandTournee, rappelProspection, salleMarketing, type SourcesBureaux } from "@/lib/bureaux/donnees";
+import { attenteEnvoi, limiteEnvoisDuJour, partisAujourdhui, resumerProspection, type Prospect } from "@/lib/prospection/statuts";
 import { resumerSeo } from "@/lib/seo/resume";
 import { assembler } from "../maquettes/bureaux/assembler.mjs";
 import * as Script from "../scripts/journal-agent.mjs";
@@ -138,7 +138,7 @@ describe("les trois bureaux de la salle Marketing", () => {
     expect(p.chiffres).toEqual([["E-mails préparés", "20"], ["Réponses lues", "12"]]);
     expect(p.bilan).toEqual([["Tournées", "2"], ["E-mails envoyés", "2"], ["Messages Instagram", "1"], ["Réponses", "2"], ["STOP", "1"], ["Rendez-vous", "0"]]);
     expect(p.attend).toEqual([
-      ["1 e-mail préparé : ils attendent ton go", "attention"],
+      ["1 e-mail à envoyer aujourd'hui : il attend ton go", "attention"],
       ["1 message Instagram à envoyer toi-même, puis « Marquer envoyé »", "attention"],
       ["Plomberie Garonne · Intéressé · à rappeler", "attention"],
       ["1 relance due : 7 jours sans réponse", "attention"],
@@ -186,51 +186,98 @@ describe("les trois bureaux de la salle Marketing", () => {
   });
 });
 
-describe("la bulle « ❗ » au-dessus de l'Agent Prospection (e-mails qui attendent le go)", () => {
+describe("la bulle « ❗ » au-dessus de l'Agent Prospection : seulement quand il y a quelque chose à faire maintenant", () => {
   const aEnvoyer = (p: Partial<Prospect> = {}) => prospect({ statut: "a_envoyer", envoyeLe: null, ...p });
   const insta = () => aEnvoyer({ canal: "instagram", email: null, instagram: "@reno.chez.nous", cible: "createur" });
-  const bulle = (ps: Prospect[]) => construireBureaux(sources({ prospection: resumerProspection(ps, MAINTENANT) })).rappelProspection;
+  /** n prospects partis aujourd'hui (28/11, heure de Paris) */
+  const partis = (n: number, quand = "2026-11-28T09:10:00Z") => Array.from({ length: n }, () => prospect({ envoyeLe: quand }));
+  const prets = (n: number) => Array.from({ length: n }, () => aEnvoyer());
+  const tourneeDuJour = (le = "2026-11-28T07:00:00Z", jour = "2026-11-28") => journal(entree({ le, jour, attend: [] }));
+  const donnees = (ps: Prospect[], j: JournalAgents | null = tourneeDuJour(), maintenant = MAINTENANT) =>
+    construireBureaux(sources({ prospection: resumerProspection(ps, maintenant), journal: j, maintenant }));
+  const bulle = (ps: Prospect[], j?: JournalAgents | null, maintenant?: Date) => donnees(ps, j, maintenant).rappelProspection;
 
-  it("0 e-mail, 0 Instagram : pas de bulle (même avec des prospects déjà envoyés)", () => {
+  it("tournée du jour passée, e-mails prêts, limite pas atteinte : la bulle, N = ce qu'il reste à envoyer aujourd'hui", () => {
+    expect(bulle(prets(5))).toEqual({ emails: 5, instagram: 0, lignes: ["Pense à valider les e-mails de prospection (5 à envoyer aujourd'hui)"] });
+    // 28 prêts, limite 20 : 20 à envoyer aujourd'hui
+    expect(bulle(prets(28))?.lignes).toEqual(["Pense à valider les e-mails de prospection (20 à envoyer aujourd'hui)"]);
+  });
+  it("quota partiel : 12 partis aujourd'hui, 28 prêts → 8 à envoyer aujourd'hui (les relances du jour comptent aussi)", () => {
+    expect(bulle([...partis(12), ...prets(28)])?.lignes[0]).toBe("Pense à valider les e-mails de prospection (8 à envoyer aujourd'hui)");
+    const relances = Array.from({ length: 2 }, () => prospect({ statut: "relance", envoyeLe: "2026-11-20T08:00:00Z", relanceLe: "2026-11-28T09:00:00Z" }));
+    expect(bulle([...partis(10), ...relances, ...prets(28)])?.emails).toBe(8);
+    // envoyés hier soir à Paris (23 h 30) : ne comptent pas pour aujourd'hui
+    expect(bulle([...partis(12, "2026-11-27T22:30:00Z"), ...prets(28)])?.emails).toBe(20);
+  });
+  it("tournée du jour pas encore passée : pas de bulle ; une ligne calme « à valider après la tournée de 8 h »", () => {
+    const hier = tourneeDuJour("2026-11-27T07:00:00Z", "2026-11-27");
+    for (const j of [hier, journal(), null]) expect(bulle(prets(28), j)).toBeNull();
+    const d = donnees(prets(28), hier);
+    expect(d.agentsMarketing.prospection.attend[0]).toEqual(["28 e-mails prêts · à valider après la tournée de 8 h", "vide"]);
+    expect(d.agentsMarketing.prospection.etat).not.toBe("attend");
+    // la ligne Instagram de la bulle attend aussi la tournée du jour
+    expect(bulle([insta()], hier)).toBeNull();
+  });
+  it("limite du jour atteinte (20 partis aujourd'hui) : pas de bulle ; une ligne calme « prochain envoi demain »", () => {
+    const d = donnees([...partis(20), ...prets(28)]);
+    expect(d.rappelProspection).toBeNull();
+    expect(d.agentsMarketing.prospection.attend[0]).toEqual(["28 e-mails prêts · prochain envoi demain", "vide"]);
+    expect(d.agentsMarketing.prospection.etat).toBe("travail");
+    expect(d.priorites.map((x) => x[1]).join(" ")).not.toContain("Pense à valider");
+    // limite atteinte ET tournée pas passée (le cas du 28/11) : c'est la limite qui parle
+    expect(donnees([...partis(20), ...prets(28)], null).agentsMarketing.prospection.attend[0]).toEqual(["28 e-mails prêts · prochain envoi demain", "vide"]);
+  });
+  it("la limite bascule de 20 à 30 le 6 décembre 2026 (heure de Paris)", () => {
+    expect(limiteEnvoisDuJour("2026-11-28")).toBe(20);
+    expect(limiteEnvoisDuJour("2026-12-05")).toBe(20);
+    expect(limiteEnvoisDuJour("2026-12-06")).toBe(30);
+    expect(limiteEnvoisDuJour("2027-01-15")).toBe(30);
+    const le5 = new Date("2026-12-05T10:00:00Z"), le6 = new Date("2026-12-06T10:00:00Z"), lendemain6 = new Date("2026-12-05T23:30:00Z"); // 6/12 à 0 h 30 à Paris
+    expect(bulle(prets(40), tourneeDuJour("2026-12-05T07:00:00Z", "2026-12-05"), le5)?.emails).toBe(20);
+    expect(bulle(prets(40), tourneeDuJour("2026-12-06T07:00:00Z", "2026-12-06"), le6)?.emails).toBe(30);
+    expect(bulle([...partis(22, "2026-12-06T08:00:00Z"), ...prets(40)], tourneeDuJour("2026-12-06T07:00:00Z", "2026-12-06"), le6)?.emails).toBe(8);
+    expect(bulle(prets(40), tourneeDuJour("2026-12-05T23:10:00Z", "2026-12-06"), lendemain6)?.emails).toBe(30);
+    expect(partisAujourdhui([{ envoyeLe: "2026-12-05T23:10:00Z", relanceLe: null }, { envoyeLe: "2026-12-05T22:50:00Z", relanceLe: null }], lendemain6)).toBe(1);
+  });
+  it("Instagram : « + M messages » avec des e-mails, seul sinon (pas de limite pour lui) ; rien du tout : pas de bulle", () => {
+    expect(bulle([...prets(3), insta()])?.lignes).toEqual(["Pense à valider les e-mails de prospection (3 à envoyer aujourd'hui)", "+ 1 message Instagram à envoyer"]);
+    expect(bulle([insta(), insta()])).toEqual({ emails: 0, instagram: 2, lignes: ["2 messages Instagram à envoyer"] });
+    expect(bulle([...partis(20), ...prets(5), insta()])).toEqual({ emails: 0, instagram: 1, lignes: ["1 message Instagram à envoyer"] });
     expect(bulle([])).toBeNull();
-    expect(bulle([prospect(), prospect({ statut: "interesse" }), prospect({ canal: "instagram", email: null })])).toBeNull();
-  });
-  it("N e-mails prêts, 0 Instagram : une ligne", () => {
-    expect(bulle([aEnvoyer(), aEnvoyer(), prospect()])).toEqual({ emails: 2, instagram: 0, lignes: ["Pense à valider les e-mails de prospection (2 prêts)"] });
-    expect(bulle([aEnvoyer()])?.lignes).toEqual(["Pense à valider les e-mails de prospection (1 prêt)"]);
-  });
-  it("0 e-mail, M Instagram : seulement la ligne Instagram", () => {
-    expect(bulle([insta(), insta(), insta()])).toEqual({ emails: 0, instagram: 3, lignes: ["3 messages Instagram à envoyer"] });
-  });
-  it("N e-mails et M Instagram : deux lignes", () => {
-    expect(bulle([...Array.from({ length: 28 }, () => aEnvoyer()), insta()])).toEqual({ emails: 28, instagram: 1, lignes: ["Pense à valider les e-mails de prospection (28 prêts)", "+ 1 message Instagram à envoyer"] });
+    expect(bulle([prospect(), prospect({ statut: "interesse" })])).toBeNull();
   });
   it("après le go (statut « envoyé ») la bulle disparaît d'elle-même", () => {
-    const ps = [aEnvoyer(), aEnvoyer()];
+    const ps = prets(2);
     expect(bulle(ps)?.emails).toBe(2);
     expect(bulle(ps.map((p) => ({ ...p, statut: "envoye" as const, envoyeLe: "2026-11-28T10:00:00Z" })))).toBeNull();
   });
   it("table ou migration absente, lecture en échec : pas de bulle, pas de plantage", () => {
-    expect(construireBureaux(sources({ prospection: null, sansTableProspection: true })).rappelProspection).toBeNull();
-    expect(construireBureaux(sources({ prospection: null })).rappelProspection).toBeNull();
+    expect(construireBureaux(sources({ prospection: null, sansTableProspection: true, journal: tourneeDuJour() })).rappelProspection).toBeNull();
     expect(construireBureaux(sources()).rappelProspection).toBeNull();
-    expect(rappelProspection(null)).toBeNull();
+    expect(rappelProspection(null, tourneeDuJour(), MAINTENANT)).toBeNull();
   });
-  it("la règle : « à envoyer », canal e-mail ou absent (avant 0021), avec une adresse ; Instagram à part", () => {
+  it("la règle des e-mails prêts : « à envoyer », canal e-mail ou absent (avant 0021), avec une adresse ; Instagram à part", () => {
     expect(attenteEnvoi([
       { statut: "a_envoyer", canal: "email", email: "a@b.fr" }, { statut: "a_envoyer", canal: null, email: "c@d.fr" }, { statut: "a_envoyer", email: "e@f.fr" },
       { statut: "a_envoyer", canal: "email", email: null }, { statut: "envoye", canal: "email", email: "g@h.fr" }, { statut: "erreur", canal: "email", email: "i@j.fr" },
       { statut: "a_envoyer", canal: "instagram", email: null }, { statut: "envoye", canal: "instagram", email: null },
     ])).toEqual({ emails: 3, instagram: 1 });
   });
-  it("le panneau de l'agent montre la même attente, en tête de « Ce qui t'attend »", () => {
-    const d = construireBureaux(sources({ prospection: resumerProspection([prospect({ entreprise: "Plomberie Garonne", statut: "interesse", reponseLe: "2026-11-28T08:00:00Z" }), aEnvoyer(), aEnvoyer({ email: null }), insta()], MAINTENANT) }));
+  it("le panneau de l'agent met l'envoi du jour en tête de « Ce qui t'attend »", () => {
+    const d = donnees([prospect({ entreprise: "Plomberie Garonne", statut: "interesse", reponseLe: "2026-11-28T08:00:00Z" }), ...partis(12), ...prets(28), aEnvoyer({ email: null }), insta()]);
     expect(d.agentsMarketing.prospection.attend.slice(0, 3)).toEqual([
-      ["1 e-mail préparé : ils attendent ton go", "attention"],
+      ["8 e-mails à envoyer aujourd'hui : ils attendent ton go", "attention"],
       ["1 message Instagram à envoyer toi-même, puis « Marquer envoyé »", "attention"],
       ["Plomberie Garonne · Intéressé · à rappeler", "attention"],
     ]);
-    expect(d.rappelProspection?.emails).toBe(1);
+  });
+  it("« Où mettre ton énergie aujourd'hui » : la même attente que la bulle, avec le même texte, seulement quand elle s'affiche", () => {
+    const avec = donnees(prets(28));
+    expect(avec.priorites[0]).toEqual(["marketing", "Pense à valider les e-mails de prospection (20 à envoyer aujourd'hui)", "réseau"]);
+    expect(avec.pieces.bureau.liste[0][0]).toBe("Pense à valider les e-mails de prospection (20 à envoyer aujourd'hui)");
+    // tournée pas passée, ou limite atteinte : rien dans la liste (« Rien ne t'attend » s'il n'y a rien d'autre)
+    expect(donnees(prets(28), journal()).priorites).toEqual([["projets", "Rien ne t'attend : regarde les estimations de la semaine", "à jour"]]);
+    expect(donnees([...partis(20), ...prets(28)]).priorites).toEqual([["projets", "Rien ne t'attend : regarde les estimations de la semaine", "à jour"]]);
   });
   it("la scène : la bulle lit les données par net(), se place au-dessus du robot, ouvre son bureau ; le rebond respecte « moins d'animations »", () => {
     const r = assembler() as { scene: string; css: string };
@@ -241,6 +288,20 @@ describe("la bulle « ❗ » au-dessus de l'Agent Prospection (e-mails qui atten
     expect(r.scene).toMatch(/majPriorites\(\); majSignal\(\);/);
     expect(r.scene).toContain('def.id === "prospection" && RAPPEL_PROSPECTION');
     expect(r.css).toMatch(/@media \(prefers-reduced-motion: reduce\)\{\.signal-pt\{animation:none\}\}/);
+  });
+});
+
+describe("salle Marketing : l'Agent Réseaux dans « Une cabine par agent »", () => {
+  it("« à créer » sans journal ; en service dès sa première tournée, comme son bureau cliquable", () => {
+    expect(ligneReseaux(null)).toEqual(["Agent Réseaux", "Reels et publications", "vide", "à créer"]);
+    expect(ligneReseaux(journal())).toEqual(["Agent Réseaux", "Reels et publications", "vide", "à créer"]);
+    const j = journal(entree({ agent: "reseaux", resume: "Agent Réseaux mis en service", attend: [] }));
+    expect(ligneReseaux(j)).toEqual(["Agent Réseaux", "Agent Réseaux mis en service", "bon", "en service"]);
+    expect(ligneReseaux(journal(entree({ agent: "reseaux", resume: "3 Reels préparés", attend: [["Renommer le TikTok", "attention"]] }))))
+      .toEqual(["Agent Réseaux", "3 Reels préparés", "attention", "t'attend"]);
+    const d = construireBureaux(sources({ prospection: resumerProspection([prospect()], MAINTENANT), journal: j }));
+    expect(d.pieces.marketing.liste[2]).toEqual(["Agent Réseaux", "Agent Réseaux mis en service", "bon", "en service"]);
+    expect(salleMarketing(null, true, null, false, j).liste[2][3]).toBe("en service");
   });
 });
 

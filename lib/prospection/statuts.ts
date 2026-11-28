@@ -118,6 +118,23 @@ export function attenteEnvoi(prospects: readonly { statut: string; canal?: strin
   return { emails, instagram };
 }
 
+/** La limite d'envoi par jour (heure de Paris) : 20 e-mails jusqu'au 5 décembre 2026 inclus, puis 30 à partir du 6 décembre
+ *  (CONSIGNES.md de l'agent, « Volume »). Pour la bulle des bureaux, les relances du jour comptent dans cette limite. */
+export const LIMITE_ENVOIS_DEBUT = 20;
+export const LIMITE_ENVOIS_ENSUITE = 30;
+export const BASCULE_LIMITE_ENVOIS = "2026-12-06";
+/** Le jour de Paris d'un instant, « AAAA-MM-JJ ». */
+export const jourParisIso = (t: Date) => fmtJour.format(t);
+/** La limite du jour `jour` (« AAAA-MM-JJ », heure de Paris). */
+export const limiteEnvoisDuJour = (jour: string) => (jour >= BASCULE_LIMITE_ENVOIS ? LIMITE_ENVOIS_ENSUITE : LIMITE_ENVOIS_DEBUT);
+/** Les e-mails partis aujourd'hui (heure de Paris) : premiers envois (envoye_le) et relances (relance_le) du jour. */
+export function partisAujourdhui(prospects: readonly { envoyeLe: string | null; relanceLe: string | null }[], maintenant: Date): number {
+  const auj = jourParisIso(maintenant), du = (iso: string | null) => !!iso && !isNaN(Date.parse(iso)) && jourParisIso(new Date(iso)) === auj;
+  let n = 0;
+  for (const p of prospects) { if (du(p.envoyeLe)) n++; if (du(p.relanceLe)) n++; }
+  return n;
+}
+
 export type ResumeProspection = {
   total: number;
   parStatut: Record<Statut, number>;
