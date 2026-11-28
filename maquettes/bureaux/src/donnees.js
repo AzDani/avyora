@@ -10,6 +10,27 @@ const APP = document.querySelector(".app"), SOURCE = APP.dataset.source || "";
    plein ; sinon un hologramme « à créer ». Lu dans les données du site (`cabines`) ; la maquette montre la prospection en service.
    `majCabines` est posé par gens.js (le robot), une fois la scène construite. */
 let ACTIFS_CABINES = SOURCE ? {} : { prospection: true }, majCabines = null;
+/* Les trois bureaux de la salle Marketing, cliquables un par un (le robot ou son bureau) : la journée de l'agent (sa dernière
+   tournée), le bilan de la semaine, ce qui t'attend, la prochaine tournée. Sur le site : `agentsMarketing` des données (journal
+   des agents, migration 0021). La maquette montre des EXEMPLES. `ZONES_POSTES` : les volumes invisibles que vise la souris (pieces.js). */
+const POSTES_MARKETING = [
+  { id: "prospection", nom: "Agent Prospection", role: "Trouve des pros du bâtiment, leur écrit depuis contact@getavyora.fr, prépare des messages Instagram que tu envoies toi-même, et te remonte ceux qui répondent.", limite: "Rien ne part sans ton go. Un STOP, et plus jamais de message à cette personne, sur aucun canal." },
+  { id: "seo", nom: "Agent SEO", role: "Suit le classement Google (Search Console) et la santé des pages du site, et te propose quoi améliorer.", limite: "Il ne change rien sur le site sans ton go." },
+  { id: "reseaux", nom: "Agent Réseaux", role: "Préparera les Reels et les publications Instagram et TikTok.", limite: "Il ne publiera rien sans ton go." },
+];
+let POSTES = SOURCE ? {} : {
+  prospection: { etat: "attend", resume: "12 réponses lues · 2 STOP · 20 e-mails préparés · envoyés à 10 h 05", tournee: "aujourd'hui à 8 h 00",
+    faits: [["12 réponses lues dans contact@", "bon"], ["2 STOP enregistrés : plus jamais de message", "vide"], ["20 e-mails préparés · plombiers de Bordeaux", "bon"], ["Envoyés à 10 h 05, après ton go", "bon"], ["5 messages Instagram préparés", "attention"]],
+    chiffres: [["Réponses lues", "12"], ["STOP", "2"], ["E-mails préparés", "20"]],
+    bilan: [["Tournées", "5"], ["E-mails envoyés", "60"], ["Messages Instagram", "12"], ["Réponses", "9"], ["STOP", "3"], ["Rendez-vous", "1"]],
+    attend: [["Plomberie Garonne · Intéressé · à rappeler", "attention"], ["5 messages Instagram à envoyer toi-même, puis « Marquer envoyé »", "attention"]], prochaine: "demain 8 h" },
+  seo: { etat: "travail", resume: "Search Console relevée · 40 pages vérifiées · aucune hors de Google", tournee: "aujourd'hui à 7 h 30",
+    faits: [["Search Console relevée (28 derniers jours)", "bon"], ["40 pages du sitemap vérifiées", "bon"], ["3 requêtes en page 2 : à pousser", "attention"]],
+    chiffres: [["Pages vérifiées", "40"], ["Hors de Google", "0"]], bilan: [["Tournées", "6"], ["Clics · 28 jours", "12"], ["Position moyenne", "38,2"]],
+    attend: [["Lire le rapport SEO et dire go", "attention"]], prochaine: "demain 7 h 30" },
+  reseaux: { etat: "creer", resume: "À créer", tournee: null, faits: [], chiffres: [], bilan: [], attend: [], prochaine: "Quand l'agent sera créé" },
+};
+const ZONES_POSTES = [];
 const net = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));   // tout ce qui vient du site est du texte, jamais du HTML
 /* ───────────────────────── Les pièces et leurs données d'EXEMPLE ───────────────────────── */
 const ETATS = { critique: "À traiter maintenant", attention: "À surveiller", bon: "Tout est à jour", vide: "Pas encore en service" };
@@ -195,6 +216,12 @@ function appliquerDonnees(d) {
     const p = parId[id], v = d.agents[id]; if (!p || !p.agent || !v || !ETATS_AGENT[v.etat]) continue;
     p.agent.etat = v.etat; p.agent.fait = net(v.fait); p.agent.taches = (Array.isArray(v.taches) ? v.taches : []).map((l) => [net(l[0]), net(l[1]), ETATS[l[2]] ? l[2] : "vide", net(l[3])]);
   }
+  if (d && d.agentsMarketing && typeof d.agentsMarketing === "object") for (const def of POSTES_MARKETING) {   // les trois bureaux de la salle Marketing
+    const v = d.agentsMarketing[def.id]; if (!v || typeof v !== "object") { delete POSTES[def.id]; continue; }
+    const lignes = (ls) => (Array.isArray(ls) ? ls : []).slice(0, 12).map((l) => [net(l[0]), ETATS[l[1]] ? l[1] : "vide"]);
+    const paires = (ls) => (Array.isArray(ls) ? ls : []).slice(0, 8).map((k) => [net(k[0]), net(k[1])]);
+    POSTES[def.id] = { etat: ETATS_AGENT[v.etat] ? v.etat : "repos", resume: net(v.resume), tournee: v.tournee ? net(v.tournee) : null, faits: lignes(v.faits), chiffres: paires(v.chiffres), bilan: paires(v.bilan), attend: lignes(v.attend), prochaine: net(v.prochaine) };
+  }
   if (d && d.cabines && typeof d.cabines === "object") { ACTIFS_CABINES = { prospection: d.cabines.prospection === true, seo: d.cabines.seo === true, reseaux: d.cabines.reseaux === true }; if (majCabines) majCabines(ACTIFS_CABINES); }
   if (d && Array.isArray(d.priorites)) { PRIORITES.length = 0; for (const r of d.priorites) if (parId[r[0]]) PRIORITES.push([r[0], net(r[1]), net(r[2])]); }
 }
@@ -212,7 +239,14 @@ if (SOURCE) {
     a.etat = "creer"; a.fait = "Pas encore construit"; a.taches = (a.fixes || (p.id === "marketing" ? a.taches : [])).map((t) => [t[0], t[1], "vide", "à créer"]); }   // (les tâches d'exemple citent des noms inventés : sur le site, on ne garde que les missions générales)
   document.getElementById("retour").hidden = false; const e = document.getElementById("exemple"); e.textContent = "Lecture des données…"; e.className = "exemple";
 } else majReunion();
-function listeTelephone() { document.getElementById("tel-priorites").innerHTML = PRIORITES.map((r, i) => "<li><i>" + (i + 1) + "</i><span>" + r[1] + "</span><b>" + r[2] + "</b></li>").join(""); }
+function listeTelephone() {
+  document.getElementById("tel-priorites").innerHTML = PRIORITES.map((r, i) => "<li><i>" + (i + 1) + "</i><span>" + r[1] + "</span><b>" + r[2] + "</b></li>").join("");
+  const zone = document.getElementById("tel-marketing"); if (!zone) return;                                       // sur un téléphone, les trois bureaux du Marketing en cartes lisibles
+  zone.innerHTML = POSTES_MARKETING.map((def) => { const v = POSTES[def.id] || { etat: "repos", resume: "Pas encore de tournée", tournee: null, attend: [], prochaine: "Pas encore prévue" }, e = ETATS_AGENT[v.etat] || ETATS_AGENT.repos;
+    return '<article class="poste-tel"><header><b>' + def.nom + '</b><span class="puce ' + e[1] + '">' + e[0] + "</span></header><p>" + v.resume + (v.tournee ? "<small>Tournée " + v.tournee + "</small>" : "") + "</p>" +
+      (v.attend.length ? "<ul>" + v.attend.map((l) => '<li><span class="pt c-' + l[1] + '"></span>' + l[0] + "</li>").join("") + "</ul>" : "") + "<small>Prochaine tournée : " + v.prochaine + "</small></article>"; }).join("");
+  document.getElementById("tel-marketing-titre").hidden = false;
+}
 if (!SOURCE) listeTelephone();
 if (TELEPHONE) { document.querySelector(".corps").hidden = true; document.getElementById("telephone").hidden = false; for (const id of ["miami", "ensemble"]) document.getElementById(id).hidden = true; window.__pret = true;
   if (SOURCE) lireDonnees().then(listeTelephone).catch(() => { document.querySelector("#telephone h3").hidden = true; }); }

@@ -1,5 +1,5 @@
 /* ───────────────────────── Caméra : déplacer, tourner, zoomer, voler vers une pièce ───────────────────────── */
-let vol = null, choisie = null, survol = null;
+let vol = null, choisie = null, survol = null, posteChoisi = null, survolPoste = null;   // posteChoisi / survolPoste : un des trois bureaux du Marketing
 const ENSEMBLE = { cible: new THREE.Vector3(2.2, 0, 4.2), az: Math.PI / 4, el: 0.6 };   // (l'étage s'est agrandi vers l'avant et la droite : accueil en porte-à-faux, balcon)
 function tailleEnsemble() { const a = boite.clientWidth / Math.max(1, boite.clientHeight); return Math.max(34.5, 66 / a); }
 function direction(az, el) { return new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)); }
@@ -13,8 +13,10 @@ function voler(cible, taille, az, el, duree) {
   if (calme) { vue.cible.copy(cible); vue.taille = taille; vue.az = az; vue.el = el; vol = null; return; }
   vol = { t0: performance.now(), duree: duree || 1100, c0: vue.cible.clone(), c1: cible.clone(), s0: vue.taille, s1: taille, az0: vue.az, az1: az, el0: vue.el, el1: el };
 }
-function versPiece(p) {
-  const taille = Math.max(13, Math.max(p.x1 - p.x0, p.z1 - p.z0) * 1.45), c = new THREE.Vector3(p.cx, 0, p.cz), a = axes();
+function versPiece(p) { versCentre(p.cx, p.cz, Math.max(13, Math.max(p.x1 - p.x0, p.z1 - p.z0) * 1.45)); }
+function versPoste(id) { const z = ZONES_POSTES.find((q) => q.userData.poste === id); if (z) versCentre(z.userData.x, z.userData.z, 10); else versPiece(parId.marketing); }
+function versCentre(cx, cz, taille) {
+  const c = new THREE.Vector3(cx, 0, cz), a = axes();
   if (boite.clientWidth > 760) c.addScaledVector(a.d, -170 * taille / boite.clientHeight);                      // laisse la place du panneau, à gauche
   else if (a.h.length() > 0.05) c.addScaledVector(a.h.clone().normalize(), -boite.clientHeight * 0.2 * taille / boite.clientHeight / a.h.length());
   voler(c, taille, null, 0.68);
@@ -27,11 +29,12 @@ INTERFACE_ICI
 /* Souris, doigt, molette. Glisser déplace ; clic droit ou Maj + glisser tourne la vue. */
 const rayon = new THREE.Raycaster(), souris = new THREE.Vector2(), doigts = new Map();
 let appui = null, ecart = 0;
-function viser(e) { const r = canvas.getBoundingClientRect(); souris.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); rayon.setFromCamera(souris, camera); const t = rayon.intersectObjects(sols, false)[0]; return t ? t.object.userData.piece : null; }
+/* Ce que vise la souris : un bureau du Marketing (ZONES_POSTES : { piece, poste }) avant le sol d'une pièce ({ piece }) ; null sinon. */
+function viser(e) { const r = canvas.getBoundingClientRect(); souris.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); rayon.setFromCamera(souris, camera); const t = rayon.intersectObjects(ZONES_POSTES.concat(sols), false)[0]; return t ? t.object.userData : null; }
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); appui = { bouge: 0, tourne: e.button === 2 || e.shiftKey }; if (doigts.size === 2) { const [a, b] = [...doigts.values()]; ecart = Math.hypot(a.x - b.x, a.y - b.y); } canvas.classList.add("tire"); });
 canvas.addEventListener("pointermove", (e) => {
-  if (!doigts.has(e.pointerId)) { const p = viser(e); if (p !== survol) { survol = p; canvas.style.cursor = p ? "pointer" : ""; } return; }
+  if (!doigts.has(e.pointerId)) { const v = viser(e), p = v ? v.piece : null, q = (v && v.poste) || null; if (p !== survol || q !== survolPoste) { survol = p; survolPoste = q; canvas.style.cursor = p ? "pointer" : ""; } return; }
   const avant = doigts.get(e.pointerId), dx = e.clientX - avant.x, dy = e.clientY - avant.y; doigts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (doigts.size === 2) { const [a, b] = [...doigts.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (ecart) vue.taille = Math.min(520, Math.max(8, vue.taille * ecart / d)); ecart = d; vol = null; return; }
   if (appui) appui.bouge += Math.abs(dx) + Math.abs(dy); vol = null;
@@ -40,7 +43,7 @@ canvas.addEventListener("pointermove", (e) => {
   vue.cible.addScaledVector(a.d, -dx * k).addScaledVector(a.h.clone().normalize(), dy * k / L);
   vue.cible.x = Math.max(-60, Math.min(60, vue.cible.x)); vue.cible.z = Math.max(-50, Math.min(50, vue.cible.z));
 });
-function lacher(e) { const etait = appui; doigts.delete(e.pointerId); if (doigts.size < 2) ecart = 0; if (!doigts.size) { canvas.classList.remove("tire"); appui = null; if (etait && etait.bouge < 6 && !etait.tourne && e.type === "pointerup") { const p = viser(e); if (p) choisir(p); } } }
+function lacher(e) { const etait = appui; doigts.delete(e.pointerId); if (doigts.size < 2) ecart = 0; if (!doigts.size) { canvas.classList.remove("tire"); appui = null; if (etait && etait.bouge < 6 && !etait.tourne && e.type === "pointerup") { const v = viser(e); if (v) choisir(v.piece, v.poste || null); } } }
 canvas.addEventListener("pointerup", lacher); canvas.addEventListener("pointercancel", lacher);
 canvas.addEventListener("wheel", (e) => { e.preventDefault(); vol = null; vue.taille = Math.min(520, Math.max(8, vue.taille * (e.deltaY > 0 ? 1.1 : 1 / 1.1))); }, { passive: false });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && choisie) choisir(null); });
@@ -76,10 +79,14 @@ function image(t) {
   const loin = vue.taille > 110;
   for (const p of PIECES) {                                                   // le ruban d'une pièce à traiter respire ; la pièce choisie ou survolée s'éclaire
     if (p.etat === "critique" && !calme) p.lisere.material.color.setHex(COULEUR_ETAT.critique).multiplyScalar(0.7 + 0.3 * Math.sin(t / 260));
-    p.matSol.emissive.setHex(p === choisie ? 0x1b1a44 : p === survol ? 0x0f0e2a : 0x000000);
+    p.matSol.emissive.setHex(p === choisie && !posteChoisi ? 0x1b1a44 : p === survol && !survolPoste ? 0x0f0e2a : 0x000000);
     v3.set(p.cx, 2.7, p.cz).project(camera);
     const cache = loin || v3.z > 1; if (p.etq.hidden !== cache) p.etq.hidden = cache;
     if (!cache) { p.etq.style.left = ((v3.x * 0.5 + 0.5) * boite.clientWidth).toFixed(1) + "px"; p.etq.style.top = ((-v3.y * 0.5 + 0.5) * boite.clientHeight).toFixed(1) + "px"; }
+  }
+  for (const z of ZONES_POSTES) {                                             // le bureau choisi ou survolé s'allume au sol, à sa couleur
+    const u = z.userData, o = choisie === u.piece && posteChoisi === u.poste ? 0.5 : survolPoste === u.poste ? 0.3 : 0;
+    if (u.lueur.material.opacity !== o) { u.lueur.material.opacity = o; u.lueur.visible = o > 0; }
   }
   renderer.render(scene, camera);
   if (++images === 40) { window.__pret = true; const i = renderer.info; window.__mesure = "tracés " + i.render.calls + " · triangles " + i.render.triangles; }
@@ -89,10 +96,12 @@ document.getElementById("chargement").hidden = true;
 const fige = () => { if (vol) { vue.cible.copy(vol.c1); vue.taille = vol.s1; vue.az = vol.az1; vue.el = vol.el1; vol = null; } };
 if (ESSAI.get("vue")) {                                                      // une vue d'essai : pas d'arrivée animée
   vue.taille = tailleEnsemble(); const v = ESSAI.get("vue");
-  if (v === "miami") { versMiami(); fige(); } else if (parId[v]) { poser(); choisir(parId[v]); fige(); if (ESSAI.get("nu")) panneau.hidden = true; }
+  if (v === "miami") { versMiami(); fige(); } else if (parId[v]) { poser(); choisir(parId[v], ESSAI.get("poste")); fige(); if (ESSAI.get("nu")) panneau.hidden = true; }
 }
 if (ESSAI.get("cam")) { const c = ESSAI.get("cam").split(",").map(Number); vue.cible.set(c[0], c[1] || 0, c[2]); vue.taille = c[3] || 6; if (c.length > 4) vue.az = c[4]; if (c.length > 5) vue.el = c[5]; vol = null; panneau.hidden = true; }   // ?cam=x,y,z,taille,az,el : un gros plan d'essai
 else if (ESSAI.get("vue")) { }
 else if (calme) { vue.taille = tailleEnsemble(); }
 else { Object.assign(vue, { taille: 380, az: Math.PI / 4 + 1.0, el: 0.15 }); vue.cible.set(0, -26, 0); voler(ENSEMBLE.cible, tailleEnsemble(), ENSEMBLE.az, ENSEMBLE.el, 3600); }   // l'arrivée : on survole Miami, puis on descend sur l'étage
 requestAnimationFrame(image);
+/* Pour les contrôles sans fenêtre : où se trouvent à l'écran les trois bureaux du Marketing (le centre du robot), en pixels de la page. */
+window.__postes = () => { poser(); const r = canvas.getBoundingClientRect(); return ZONES_POSTES.map((z) => { const v = new THREE.Vector3(z.userData.x, 1.0, z.userData.z).project(camera); return { poste: z.userData.poste, x: r.left + (v.x * 0.5 + 0.5) * r.width, y: r.top + (-v.y * 0.5 + 0.5) * r.height }; }); };

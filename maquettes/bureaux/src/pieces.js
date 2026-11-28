@@ -388,7 +388,11 @@ function dessinPlanning(c, W, H) {
       // les deux étiquettes au sol hors du décor fusionné : l'une ou l'autre s'affiche selon l'état de l'agent (majRobots)
       const e = panneauTexte(scene, "À CRÉER", 1.5, 0.3, x, 0.03, z0 + 3.85, 0, "#232640", "#c9cbe0", 0.5); e.rotation.x = -PI / 2;
       const s = panneauTexte(scene, "EN SERVICE", 1.5, 0.3, x, 0.03, z0 + 3.85, 0, "#232640", hex, 0.9); s.rotation.x = -PI / 2; s.visible = false;
-      emprise(x, z0 + 2.6, 0.8, 0.7); CABINES.push({ id: ["prospection", "seo", "reseaux"][i], robot: robot(scene, x, z0 + 2.6, tons[i]), creer: e, service: s }); }
+      emprise(x, z0 + 2.6, 0.8, 0.7); CABINES.push({ id: ["prospection", "seo", "reseaux"][i], robot: robot(scene, x, z0 + 2.6, tons[i]), creer: e, service: s });
+      /* le bureau cliquable : un volume invisible (bureau + robot) que vise la souris, et sa lueur au sol (survol, choix) */
+      const zone = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.3, 3.85), new THREE.MeshBasicMaterial()); zone.visible = false; zone.position.set(x, 1.15, z0 + 2.33);
+      const lueur = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.8), new THREE.MeshBasicMaterial({ color: tons[i], transparent: true, opacity: 0, depthWrite: false })); lueur.rotation.x = -PI / 2; lueur.position.set(x, 0.026, z0 + 2.35); lueur.visible = false; lueur.renderOrder = 2;
+      zone.userData = { piece: p, poste: ["prospection", "seo", "reseaux"][i], x, z: z0 + 2.4, lueur }; scene.add(zone); scene.add(lueur); ZONES_POSTES.push(zone); }
     majRobots(ACTIFS_CABINES);
     { const x = p.x1 - 2.2, z = p.z1 - 2.3;                                                                              // le coin tournage : le fond, l'anneau de lumière, le trépied
       emprise(x - 1.1, z - 1.3, 2.3, 0.2); boiteM(D, 2.2, 2.0, 0.04, 0xf2b8c6, x - 1.1, 1.05, z - 1.3, { fin: "mat" }); for (const sx of [-1.12, 1.12]) cyl(D, 0.025, 2.2, NOIR, x - 1.1 + sx, 1.1, z - 1.3, { fin: "metal", seg: 6 });

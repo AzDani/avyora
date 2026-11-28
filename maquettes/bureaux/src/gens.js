@@ -323,7 +323,7 @@ majCabines = majRobots;
 /* Poser chaque personne assise à la bonne hauteur : celle que le mobilier a notée pour ce siège ; à défaut (siège inconnu),
    un rayon tiré vers le bas trouve le dessus du meuble. */
 function installerAssis() {
-  const rayonBas = new THREE.Raycaster(), bas = new THREE.Vector3(0, -1, 0), d = new THREE.Vector3(), a = new THREE.Vector3(), exclus = new Set(persos.map((p) => p.g).concat(robots.map((r) => r.g)));
+  const rayonBas = new THREE.Raycaster(), bas = new THREE.Vector3(0, -1, 0), d = new THREE.Vector3(), a = new THREE.Vector3(), exclus = new Set(persos.map((p) => p.g).concat(robots.map((r) => r.g), ZONES_POSTES, ZONES_POSTES.map((z) => z.userData.lueur)));
   rayonBas.camera = camera; rayonBas.far = GENS.siegeMax - GENS.siegeMin;
   const decor = scene.children.filter((c) => !exclus.has(c));
   for (const p of persos) {

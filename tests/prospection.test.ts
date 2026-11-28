@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { readFileSync } from "node:fs";
 import * as Ts from "@/lib/prospection/statuts";
-import { STATUTS, datesAPoser, estARelancer, joursEcoules, nomLot, normaliserEmail, resumerProspection, transition, type Prospect } from "@/lib/prospection/statuts";
+import { CIBLES, STATUTS, cibleAutorisee, datesAPoser, estARelancer, joursEcoules, nomLot, normaliserEmail, normaliserInstagram, resumerProspection, transition, type Prospect } from "@/lib/prospection/statuts";
 import { agentMarketing, construireBureaux, salleMarketing, type SourcesBureaux } from "@/lib/bureaux/donnees";
 import * as Script from "../scripts/prospection.mjs";
 
@@ -11,7 +11,7 @@ const MAINTENANT = new Date("2026-11-28T10:00:00Z"); // samedi 28 novembre 2026
 const sources = (s: Partial<SourcesBureaux> = {}): SourcesBureaux => ({ inscrits: [], plans: [], demandes: [], artisans: [], devis: [], avisAModerer: 0, enLigne: null, journee: null, maintenant: MAINTENANT, ...s });
 let n = 0;
 const prospect = (p: Partial<Prospect> = {}): Prospect => ({
-  id: `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`, email: `pro${n}@exemple.fr`, entreprise: `Entreprise ${n}`, contact: null, cible: "artisan", metier: "Plombier",
+  id: `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`, email: `pro${n}@exemple.fr`, canal: "email", instagram: null, entreprise: `Entreprise ${n}`, contact: null, cible: "artisan", metier: "Plombier",
   commune: "Mérignac", ville: "Bordeaux", lot: "2026-11-27", envoyeLe: "2026-11-27T08:00:00Z", relanceLe: null, reponseLe: null, statut: "envoye", note: null, majLe: "2026-11-27T08:00:00Z", ...p,
 });
 
@@ -71,6 +71,9 @@ describe("le script du Mac reprend exactement les mêmes règles", () => {
   it("mêmes statuts, cibles, statuts de réponse, interdits après STOP, délai de relance", () => {
     expect(Script.STATUTS).toEqual([...Ts.STATUTS]);
     expect(Script.CIBLES).toEqual([...Ts.CIBLES]);
+    expect(Script.CANAUX).toEqual([...Ts.CANAUX]);
+    expect(Ts.CANAUX).toEqual(["email", "instagram"]);
+    expect(Ts.CIBLES).toContain("createur");
     expect(Script.STATUTS_REPONSE).toEqual([...Ts.STATUTS_REPONSE]);
     expect(Script.INTERDITS_APRES_STOP).toEqual([...Ts.INTERDITS_APRES_STOP]);
     expect(Script.RELANCE_JOURS).toBe(Ts.RELANCE_JOURS);
@@ -84,6 +87,9 @@ describe("le script du Mac reprend exactement les mêmes règles", () => {
   });
   it("même e-mail normalisé, mêmes jours écoulés", () => {
     for (const e of ["  A@B.FR", "x@y", "a b@c.fr", "ok.pro@artisan-bordeaux.fr", null]) expect(Script.normaliserEmail(e)).toBe(normaliserEmail(e));
+    for (const c of ["@Reno.Chez_Moi", "reno.chez_moi", "https://www.instagram.com/reno.chez_moi/", "instagram.com/reno?igsh=x", "@a b", "@" + "a".repeat(31), "", 12, null])
+      expect(Script.normaliserInstagram(c)).toBe(normaliserInstagram(c));
+    for (const cible of [...CIBLES, "inconnue"]) for (const canal of ["email", "instagram", undefined]) expect(Script.cibleAutorisee(cible, canal)).toEqual(cibleAutorisee(cible, canal));
     for (let j = 0; j < 20; j++) {
       const a = new Date(Date.UTC(2026, 9, 20 + j, 21, 45)), b = new Date(Date.UTC(2026, 10, 3 + j, 6));
       expect(Script.joursEcoules(a, b)).toBe(joursEcoules(a, b));
@@ -104,14 +110,14 @@ describe("l'import du script", () => {
       { email: "e@societe.fr", entreprise: "Société E", cible: "societe", statut: "spam" },
     ], MAINTENANT);
     expect(lignes).toEqual([
-      { email: "contact@plomberie-garonne.fr", entreprise: "Plomberie Garonne", cible: "artisan", ville: "Bordeaux", lot: "2026-11-28", siren: "123456789", statut: "a_envoyer" },
-      { email: "c@societe.fr", entreprise: "Société", cible: "societe", statut: "envoye", envoye_le: "2026-11-27T08:00:00.000Z" },
-      { email: "d@societe.fr", entreprise: "Société D", cible: "societe", statut: "envoye", envoye_le: MAINTENANT.toISOString() },
+      { canal: "email", email: "contact@plomberie-garonne.fr", entreprise: "Plomberie Garonne", cible: "artisan", ville: "Bordeaux", lot: "2026-11-28", siren: "123456789", statut: "a_envoyer" },
+      { canal: "email", email: "c@societe.fr", entreprise: "Société", cible: "societe", statut: "envoye", envoye_le: "2026-11-27T08:00:00.000Z" },
+      { canal: "email", email: "d@societe.fr", entreprise: "Société D", cible: "societe", statut: "envoye", envoye_le: MAINTENANT.toISOString() },
     ]);
     expect(rejetes.map((r: { email: string; raison: string }) => [r.email, r.raison])).toEqual([
       ["contact@plomberie-garonne.fr", "en double dans le fichier"],
       ["pas-un-mail", "adresse e-mail illisible"],
-      ["a@agence.fr", "cible inconnue (artisan, agence, architecte, societe)"],
+      ["a@agence.fr", "cible inconnue (artisan, agence, architecte, societe, createur)"],
       ["b@archi.fr", "SIREN illisible (9 chiffres)"],
       ["e@societe.fr", "statut inconnu : spam"],
     ]);
@@ -130,9 +136,114 @@ describe("l'import du script", () => {
     expect(Script.stats(lignes, MAINTENANT)).toEqual({
       total: 4,
       par_statut: { a_envoyer: 1, envoye: 2, relance: 0, repondu: 0, interesse: 0, rdv: 0, inscrit: 0, refus: 0, stop: 1, erreur: 0 },
-      par_cible: { artisan: 2, agence: 1, architecte: 1, societe: 0 },
+      par_cible: { artisan: 2, agence: 1, architecte: 1, societe: 0, createur: 0 },
+      par_canal: { email: { total: 4, a_envoyer: 1, envoyes_aujourdhui: 1, envoyes_semaine: 2 }, instagram: { total: 0, a_envoyer: 0, envoyes_aujourdhui: 0, envoyes_semaine: 0 } },
       envoyes_aujourdhui: 1, envoyes_semaine: 2, a_relancer: 1,
     });
+  });
+});
+
+describe("la prospection Instagram (migration 0021)", () => {
+  it("le @compte se normalise : @, minuscules, lien instagram.com", () => {
+    expect(normaliserInstagram(" @Reno.Chez_Moi ")).toBe("@reno.chez_moi");
+    expect(normaliserInstagram("https://www.instagram.com/Reno.Chez_Moi/")).toBe("@reno.chez_moi");
+    expect(normaliserInstagram("reno_2026")).toBe("@reno_2026");
+    expect(normaliserInstagram("@reno chez moi")).toBeNull();
+    expect(normaliserInstagram("@" + "a".repeat(31))).toBeNull();
+    expect(normaliserInstagram("jean@exemple.fr")).toBeNull();
+  });
+  it("import : canal instagram, @compte obligatoire, e-mail facultatif ; createur seulement sur Instagram", () => {
+    const { lignes, rejetes } = Script.preparerImport([
+      { canal: "instagram", instagram: "@Reno.Chez_Moi", entreprise: "Reno chez moi", cible: "createur", ville: "Bordeaux" },
+      { canal: "instagram", instagram: "https://instagram.com/plomberie_garonne", email: "Contact@Plomberie-Garonne.fr", entreprise: "Plomberie Garonne", cible: "artisan" },
+      { canal: "instagram", entreprise: "Sans compte", cible: "artisan" },
+      { canal: "instagram", instagram: "@pas un compte", entreprise: "X", cible: "artisan" },
+      { email: "createur@exemple.fr", entreprise: "Créateur par e-mail", cible: "createur" },
+      { canal: "email", instagram: "@seul", entreprise: "E-mail manquant", cible: "artisan" },
+      { canal: "tiktok", email: "t@t.fr", entreprise: "T", cible: "artisan" },
+      { canal: "instagram", instagram: "@reno.chez_moi", entreprise: "Doublon de compte", cible: "createur" },
+    ], MAINTENANT);
+    expect(lignes).toEqual([
+      { canal: "instagram", instagram: "@reno.chez_moi", entreprise: "Reno chez moi", cible: "createur", ville: "Bordeaux", statut: "a_envoyer" },
+      { canal: "instagram", instagram: "@plomberie_garonne", email: "contact@plomberie-garonne.fr", entreprise: "Plomberie Garonne", cible: "artisan", statut: "a_envoyer" },
+    ]);
+    expect(rejetes.map((r: { email: string; raison: string }) => [r.email, r.raison])).toEqual([
+      ["", "@compte Instagram manquant (obligatoire sur le canal instagram)"],
+      ["@pas un compte", "@compte Instagram illisible (lettres, chiffres, point, tiret bas ; 30 caractères)"],
+      ["createur@exemple.fr", "La cible « createur » ne se prospecte que sur Instagram, jamais par e-mail."],
+      ["@seul", "adresse e-mail illisible"],
+      ["t@t.fr", "canal inconnu (email, instagram)"],
+      ["@reno.chez_moi", "en double dans le fichier"],
+    ]);
+  });
+  it("face à la base : un e-mail ou un @compte connu n'est jamais réécrit ; un STOP bloque Instagram aussi", () => {
+    const connus = [
+      { email: "stop@artisan.fr", instagram: null, statut: "stop" },
+      { email: "stop2@artisan.fr", instagram: null, statut: "stop" },
+      { email: "deja@artisan.fr", instagram: null, statut: "envoye" },
+      { email: null, instagram: "@deja.connu", statut: "a_envoyer" },
+      { email: null, instagram: "@a.dit.stop", statut: "stop" },
+    ];
+    const { lignes } = Script.preparerImport([
+      { canal: "instagram", instagram: "@nouveau.compte", email: "stop@artisan.fr", entreprise: "Celui qui a dit STOP", cible: "artisan" },
+      { canal: "instagram", instagram: "@deja.connu", entreprise: "Compte connu", cible: "createur" },
+      { canal: "instagram", instagram: "@autre", email: "deja@artisan.fr", entreprise: "E-mail connu", cible: "artisan" },
+      { canal: "instagram", instagram: "@a.dit.stop", entreprise: "STOP sur Instagram", cible: "createur" },
+      { email: "Stop2@Artisan.fr", entreprise: "STOP par e-mail : déjà connu, jamais réécrit", cible: "artisan" },
+      { canal: "instagram", instagram: "@tout.neuf", entreprise: "Nouveau", cible: "createur" },
+    ], MAINTENANT);
+    const f = Script.filtrerConnus(lignes, connus);
+    expect(f.nouvelles.map((l: { instagram?: string }) => l.instagram)).toEqual(["@tout.neuf"]);
+    expect(f.deja_connus).toEqual(["@deja.connu", "deja@artisan.fr", "stop2@artisan.fr"]);
+    expect(f.rejetes).toEqual([
+      { email: "stop@artisan.fr", raison: "cette personne a répondu STOP : on ne la contacte plus, sur aucun canal" },
+      { email: "@a.dit.stop", raison: "cette personne a répondu STOP : on ne la contacte plus, sur aucun canal" },
+    ]);
+  });
+  it("marquer : par e-mail ou par @compte", () => {
+    expect(Script.identifiant(" Jean@Exemple.FR")).toEqual({ colonne: "email", valeur: "jean@exemple.fr" });
+    expect(Script.identifiant("@Reno.Chez_Moi")).toEqual({ colonne: "instagram", valeur: "@reno.chez_moi" });
+    expect(Script.identifiant("https://instagram.com/reno.chez_moi")).toEqual({ colonne: "instagram", valeur: "@reno.chez_moi" });
+    expect(Script.identifiant("pas un identifiant !")).toBeNull();
+  });
+  it("stats et résumé ventilés par canal", () => {
+    const lignes = [
+      { email: "a@x.fr", canal: "email", statut: "envoye", cible: "artisan", envoye_le: "2026-11-28T08:00:00Z", relance_le: null },
+      { email: null, canal: "instagram", statut: "a_envoyer", cible: "createur", envoye_le: null, relance_le: null },
+      { email: null, canal: "instagram", statut: "envoye", cible: "createur", envoye_le: "2026-11-27T08:00:00Z", relance_le: null },
+    ];
+    expect(Script.stats(lignes, MAINTENANT).par_canal).toEqual({
+      email: { total: 1, a_envoyer: 0, envoyes_aujourdhui: 1, envoyes_semaine: 1 },
+      instagram: { total: 2, a_envoyer: 1, envoyes_aujourdhui: 0, envoyes_semaine: 1 },
+    });
+    const r = resumerProspection([
+      prospect(), prospect({ canal: "instagram", instagram: "@a", email: null, cible: "createur" }),
+      prospect({ canal: "instagram", instagram: "@b", email: null, cible: "createur", statut: "a_envoyer", envoyeLe: null }),
+      prospect({ canal: "instagram", instagram: "@c", email: null, statut: "interesse", reponseLe: "2026-11-28T08:00:00Z" }),
+    ], MAINTENANT);
+    expect(r.parCanal).toEqual({ email: 1, instagram: 3 });
+    expect(r.envoyesParCanal).toEqual({ email: 1, instagram: 2 });
+    expect(r.aEnvoyerParCanal).toEqual({ email: 0, instagram: 1 });
+    expect(r.reponsesParCanal).toEqual({ email: 0, instagram: 1 });
+    expect(r.parCible.createur).toBe(2);
+  });
+  it("la migration 0021 : canal, @compte unique, e-mail facultatif, createur seulement sur Instagram, journal fermé", () => {
+    const sql = readFileSync("supabase/migrations/0021_journal_agents.sql", "utf8");
+    expect(sql).toMatch(/add column if not exists canal text not null default 'email'/);
+    expect(sql).toMatch(/alter column email drop not null/);
+    expect(sql).toMatch(/check \(email is not null or instagram is not null\)/);
+    expect(sql).toMatch(/instagram ~ '\^@\[a-z0-9\._\]\{1,30\}\$'/);
+    expect(sql).toMatch(/create unique index if not exists admin_prospects_instagram_unique on public\.admin_prospects \(instagram\) where instagram is not null/);
+    expect(sql).toMatch(/cible in \('artisan', 'agence', 'architecte', 'societe', 'createur'\)/);
+    expect(sql).toMatch(/check \(cible <> 'createur' or canal = 'instagram'\)/);
+    expect(sql.match(/enable row level security/g)).toHaveLength(1);
+    expect(sql).not.toMatch(/create policy/i);
+  });
+  it("le site n'envoie rien sur Instagram : « Marquer envoyé » ne fait que changer le statut, réservé à l'admin", () => {
+    const action = readFileSync("lib/actions/prospection.ts", "utf8");
+    expect(action).toMatch(/export async function marquerEnvoye/);
+    expect(action).toMatch(/data\.canal !== "instagram"/);
+    expect(action).not.toMatch(/graph\.instagram|graph\.facebook|fetch\(/);
   });
 });
 

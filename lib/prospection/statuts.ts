@@ -3,21 +3,27 @@
  * bureaux 3D, action qui change un statut). Rien ici ne lit la base. Les e-mails partent du Mac de Daniel
  * (scripts/prospection.mjs), jamais du site.
  *
- * scripts/prospection.mjs recopie les petites règles (statuts, transitions, e-mail, délai de relance) car Node ne peut pas
- * importer ce fichier TypeScript : tests/prospection.test.ts vérifie que les deux copies restent identiques.
+ * scripts/prospection.mjs recopie les petites règles (statuts, cibles, canaux, transitions, e-mail, @compte, délai de relance)
+ * car Node ne peut pas importer ce fichier TypeScript : tests/prospection.test.ts vérifie que les deux copies restent identiques.
+ *
+ * Deux canaux (migration 0021) : « email » (les e-mails partent du Mac) et « instagram » (l'agent prépare le message, Daniel
+ * l'envoie lui-même à la main puis coche « envoyé » dans /admin/marketing). Un STOP vaut pour tous les canaux.
  */
 
 export const STATUTS = ["a_envoyer", "envoye", "relance", "repondu", "interesse", "rdv", "inscrit", "refus", "stop", "erreur"] as const;
 export type Statut = (typeof STATUTS)[number];
-export const CIBLES = ["artisan", "agence", "architecte", "societe"] as const;
+export const CIBLES = ["artisan", "agence", "architecte", "societe", "createur"] as const;
 export type Cible = (typeof CIBLES)[number];
+export const CANAUX = ["email", "instagram"] as const;
+export type Canal = (typeof CANAUX)[number];
 
 /** Les mots affichés dans l'admin. */
 export const NOMS_STATUTS: Record<Statut, string> = {
   a_envoyer: "À envoyer", envoye: "Envoyé", relance: "Relancé", repondu: "A répondu", interesse: "Intéressé",
   rdv: "Rendez-vous", inscrit: "Inscrit", refus: "Pas intéressé", stop: "STOP", erreur: "Erreur d'envoi",
 };
-export const NOMS_CIBLES: Record<Cible, string> = { artisan: "Artisan", agence: "Agence", architecte: "Architecte", societe: "Société" };
+export const NOMS_CIBLES: Record<Cible, string> = { artisan: "Artisan", agence: "Agence", architecte: "Architecte", societe: "Société", createur: "Créateur" };
+export const NOMS_CANAUX: Record<Canal, string> = { email: "E-mail", instagram: "Instagram" };
 
 /** Les statuts qui veulent dire « la personne a répondu » : ils posent reponse_le. */
 export const STATUTS_REPONSE: readonly Statut[] = ["repondu", "interesse", "rdv", "inscrit", "refus", "stop"];
@@ -30,6 +36,23 @@ export const RELANCE_JOURS = 7;
 
 export const estStatut = (v: unknown): v is Statut => typeof v === "string" && (STATUTS as readonly string[]).includes(v);
 export const estCible = (v: unknown): v is Cible => typeof v === "string" && (CIBLES as readonly string[]).includes(v);
+export const estCanal = (v: unknown): v is Canal => typeof v === "string" && (CANAUX as readonly string[]).includes(v);
+
+/** « @Reno.Chez_Moi », « reno.chez_moi », « https://www.instagram.com/reno.chez_moi/ » → « @reno.chez_moi » ; null sinon. */
+export function normaliserInstagram(brut: unknown): string | null {
+  if (typeof brut !== "string") return null;
+  let c = brut.trim().toLowerCase();
+  const m = c.match(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\/([^/?#]+)\/?(?:[?#].*)?$/);
+  if (m) c = m[1];
+  if (c.startsWith("@")) c = c.slice(1);
+  return /^[a-z0-9._]{1,30}$/.test(c) ? "@" + c : null;
+}
+
+/** La cible « createur » (particuliers qui racontent leur rénovation) ne se prospecte que sur Instagram, jamais par e-mail. */
+export function cibleAutorisee(cible: unknown, canal: unknown): { ok: true } | { ok: false; raison: string } {
+  if (cible === "createur" && canal !== "instagram") return { ok: false, raison: "La cible « createur » ne se prospecte que sur Instagram, jamais par e-mail." };
+  return { ok: true };
+}
 
 /** « Jean.Dupont@Exemple.FR  » → « jean.dupont@exemple.fr » ; null si ce n'est pas une adresse e-mail. */
 export function normaliserEmail(brut: unknown): string | null {
@@ -71,7 +94,7 @@ export function joursEcoules(debut: Date, fin: Date): number {
 
 /** Un prospect tel que l'admin le lit. */
 export type Prospect = {
-  id: string; email: string; entreprise: string; contact: string | null; cible: Cible; metier: string | null; commune: string | null; ville: string | null;
+  id: string; email: string | null; canal: Canal; instagram: string | null; entreprise: string; contact: string | null; cible: Cible; metier: string | null; commune: string | null; ville: string | null;
   lot: string | null; envoyeLe: string | null; relanceLe: string | null; reponseLe: string | null; statut: Statut; note: string | null; majLe: string;
 };
 
@@ -84,6 +107,13 @@ export type ResumeProspection = {
   total: number;
   parStatut: Record<Statut, number>;
   parCible: Record<Cible, number>;
+  parCanal: Record<Canal, number>;
+  /** Premiers messages envoyés, par canal. */
+  envoyesParCanal: Record<Canal, number>;
+  /** Prêts à partir (statut « à envoyer ») : par e-mail, ils attendent ton go ; sur Instagram, que tu les envoies à la main. */
+  aEnvoyerParCanal: Record<Canal, number>;
+  /** Les personnes qui ont répondu (STOP compris), par canal. */
+  reponsesParCanal: Record<Canal, number>;
   /** E-mails envoyés en tout (un premier envoi par prospect). */
   envoyes: number;
   /** Premiers e-mails envoyés ces 7 derniers jours. */
@@ -101,18 +131,20 @@ const zero = <K extends string>(cles: readonly K[]) => Object.fromEntries(cles.m
 
 /** Le résumé de la prospection, à partir de la liste des prospects. */
 export function resumerProspection(prospects: Prospect[], maintenant: Date): ResumeProspection {
-  const parStatut = zero(STATUTS), parCible = zero(CIBLES), lots = new Map<string, number>();
+  const parStatut = zero(STATUTS), parCible = zero(CIBLES), parCanal = zero(CANAUX), envoyesParCanal = zero(CANAUX), aEnvoyerParCanal = zero(CANAUX), reponsesParCanal = zero(CANAUX), lots = new Map<string, number>();
   let envoyes = 0, envoyes7 = 0, aRelancer = 0;
   for (const p of prospects) {
-    parStatut[p.statut]++; parCible[p.cible]++;
-    if (p.envoyeLe) { envoyes++; if (maintenant.getTime() - new Date(p.envoyeLe).getTime() <= 7 * 864e5) envoyes7++; }
+    parStatut[p.statut]++; parCible[p.cible]++; parCanal[p.canal]++;
+    if (p.statut === "a_envoyer") aEnvoyerParCanal[p.canal]++;
+    if (STATUTS_REPONSE.includes(p.statut)) reponsesParCanal[p.canal]++;
+    if (p.envoyeLe) { envoyes++; envoyesParCanal[p.canal]++; if (maintenant.getTime() - new Date(p.envoyeLe).getTime() <= 7 * 864e5) envoyes7++; }
     if (estARelancer(p, maintenant)) aRelancer++;
     if (p.lot) lots.set(p.lot, (lots.get(p.lot) ?? 0) + 1);
   }
   // Le dernier lot : les lots sont datés (« 2026-11-28 »), le plus grand est le plus récent.
   const lot = [...lots.keys()].sort().at(-1);
   return {
-    total: prospects.length, parStatut, parCible, envoyes, envoyes7,
+    total: prospects.length, parStatut, parCible, parCanal, envoyesParCanal, aEnvoyerParCanal, reponsesParCanal, envoyes, envoyes7,
     reponses: STATUTS_REPONSE.reduce((t, k) => t + parStatut[k], 0),
     aTraiter: STATUTS_A_TRAITER.reduce((t, k) => t + parStatut[k], 0),
     aRelancer,

@@ -10,6 +10,8 @@ import type { MesureServeurs } from "@/lib/bureaux/serveurs";
 import { dateExpiration, dollars, jaugesClaude, joursAvantExpiration, releveVieux, type AppelsMois, type ReleveClaude } from "@/lib/bureaux/claude";
 import { NOMS_STATUTS, nomLot, type ResumeProspection } from "@/lib/prospection/statuts";
 import { position, seoEnService, type ResumeSeo } from "@/lib/seo/resume";
+import { bilanSemaine, jourParis, type AgentJournal, type EntreeJournal, type LigneJournal } from "@/lib/journal/regles.mjs";
+import type { JournalAgents } from "@/lib/data/journal";
 import { MODES_RDV, TYPES_RDV, heureParis, jourDepuisLundi, libelle, lundiParis, montant, parMois, totalMensuel, totalTexte, type Charge, type EntreesStripe, type RendezVous } from "@/lib/admin/gestion";
 
 /**
@@ -61,6 +63,24 @@ export type DonneesBureaux = {
   agents: Partial<Record<IdPiece, AgentBureaux>>;
   /** Les cabines de la salle Marketing : true = l'agent est construit et en service (son robot est plein, plus un hologramme). */
   cabines: { prospection: boolean; seo: boolean; reseaux: boolean };
+  /** Les trois bureaux de la salle Marketing, chacun cliquable dans la scène : la journée, le bilan, ce qui t'attend. */
+  agentsMarketing: Record<AgentJournal, PosteMarketing>;
+};
+/**
+ * Le panneau d'un bureau de la salle Marketing (clic sur le bonhomme ou son bureau) :
+ * - resume / tournee / faits / chiffres : la dernière tournée (son résumé, son heure, ce qu'il a fait, ses chiffres) ;
+ * - bilan : les chiffres de la semaine ; attend : ce qui attend une action de Daniel ; prochaine : la prochaine tournée.
+ * Sans tournée : resume dit « Pas encore de tournée » (« À créer » pour un agent pas encore construit) et tournee est null.
+ */
+export type PosteMarketing = {
+  etat: AgentBureaux["etat"];
+  resume: string;
+  tournee: string | null;
+  faits: LigneJournal[];
+  chiffres: [string, string][];
+  bilan: [string, string][];
+  attend: LigneJournal[];
+  prochaine: string;
 };
 export type AgentBureaux = { etat: "travail" | "attend" | "repos" | "creer"; fait: string; taches: Ligne[] };
 export type RdvBureaux = { j: number; h: string; qui: string; quoi: string; mode: string; sujet: string; confirme: boolean; cr: "envoye" | "a_relire" | null };
@@ -95,6 +115,10 @@ export type SourcesBureaux = {
   seo?: ResumeSeo | null;
   /** La migration 0020 n'est pas appliquée. */
   sansTableSeo?: boolean;
+  /** Le journal des agents (migration 0021) : leurs tournées ; null = illisible ; absent = pas encore lu. */
+  journal?: JournalAgents | null;
+  /** La migration 0021 n'est pas appliquée (la table du journal n'existe pas). */
+  sansTableJournal?: boolean;
   maintenant: Date;
 };
 
@@ -117,7 +141,7 @@ const illisible = (quoi: string, kpis: [string, string][], lien: string | null):
   piece({ etat: "vide", kpis, titre: "Lecture impossible", liste: [[quoi, "La lecture a échoué, la page réessaie dans une minute", "vide", "erreur"]], conseil: "Cette pièce reviendra toute seule dès que la lecture repasse.", lien });
 
 export function construireBureaux(src: SourcesBureaux): DonneesBureaux {
-  const { inscrits, plans, demandes, artisans, devis, avisAModerer, enLigne, journee, serveurs = null, charges = null, entrees = null, rendezVous = null, cleClaude = false, releveClaude = null, appelsClaude = null, sansTablesClaude = false, prospection = null, sansTableProspection = false, seo = null, sansTableSeo = false, maintenant } = src;
+  const { inscrits, plans, demandes, artisans, devis, avisAModerer, enLigne, journee, serveurs = null, charges = null, entrees = null, rendezVous = null, cleClaude = false, releveClaude = null, appelsClaude = null, sansTablesClaude = false, prospection = null, sansTableProspection = false, seo = null, sansTableSeo = false, journal = null, sansTableJournal = false, maintenant } = src;
   const jour = aujourdhuiParis(maintenant);
   const projets = inscrits.flatMap((i) => i.projets);
   const projets7 = projets.filter((p) => depuis([p.createdAt], 7, maintenant) === 1);
@@ -309,6 +333,7 @@ export function construireBureaux(src: SourcesBureaux): DonneesBureaux {
     { piece: "reunion" as const, n: aConfirmer.length, texte: `Confirmer ${aConfirmer.length} rendez-vous`, ou: "Salle de réunion", gain: "ce qui rapporte", retard: 0 },
     { piece: "reunion" as const, n: aRelire.length, texte: `Relire ${aRelire.length} compte${s(aRelire.length)} rendu${s(aRelire.length)} d'appel`, ou: "Salle de réunion", gain: "ce qui rapporte", retard: 0 },
     { piece: "marketing" as const, n: prospection?.aTraiter ?? 0, texte: `Rappeler ${prospection?.aTraiter ?? 0} prospect${s(prospection?.aTraiter ?? 0)} intéressé${s(prospection?.aTraiter ?? 0)}`, ou: "Marketing · Agent Prospection", gain: "réseau", retard: 0 },
+    { piece: "marketing" as const, n: prospection?.aEnvoyerParCanal.instagram ?? 0, texte: `Envoyer ${prospection?.aEnvoyerParCanal.instagram ?? 0} message${s(prospection?.aEnvoyerParCanal.instagram ?? 0)} Instagram`, ou: "Marketing · Agent Prospection", gain: "réseau", retard: 0 },
     { piece: "marketing" as const, n: seo?.sante?.graves ?? 0, texte: `Corriger ${seo?.sante?.graves ?? 0} page${s(seo?.sante?.graves ?? 0)} qui sor${(seo?.sante?.graves ?? 0) > 1 ? "tent" : "t"} de Google`, ou: "Marketing · Agent SEO", gain: "visibilité", retard: 0 },
     { piece: "marketing" as const, n: seo?.rapport?.statut === "nouveau" ? 1 : 0, texte: "Lire le rapport SEO et dire go", ou: "Marketing · Agent SEO", gain: "visibilité", retard: 0 },
     { piece: "attente" as const, n: enAttente.length, texte: `Examiner ${enAttente.length} candidature${s(enAttente.length)} d'artisan${s(enAttente.length)}`, ou: "Salle d'attente artisans", gain: "réseau", retard: candidaturesEnRetard },
@@ -380,7 +405,8 @@ export function construireBureaux(src: SourcesBureaux): DonneesBureaux {
     priorites,
     rdvs,
     agents: { ...agentsBureaux(rendezVous, cleClaude, maintenant), ...(agentProspection ? { marketing: agentProspection } : {}) },
-    cabines: { prospection: !!agentProspection, seo: seoEnService(seo), reseaux: false },
+    cabines: { prospection: !!agentProspection, seo: seoEnService(seo) || !!journal?.derniers.seo, reseaux: !!journal?.derniers.reseaux },
+    agentsMarketing: postesMarketing({ journal, sansTableJournal, prospection, sansTableProspection, seo, maintenant }),
   };
 }
 
@@ -587,5 +613,89 @@ export function agentMarketing(p: ResumeProspection | null): AgentBureaux | null
       ...(stops ? [[`${stops} STOP à respecter`, "Plus jamais d'e-mail à ces adresses", "vide", "respecté"] as Ligne] : []),
       ...(p.dernierLot ? [[`Dernier lot · ${nomLot(p.dernierLot.lot)}`, `${p.dernierLot.nb} prospect${s(p.dernierLot.nb)} dans ce lot`, "vide", "fait"] as Ligne] : []),
     ],
+  };
+}
+
+/* ─── Marketing : les trois bureaux cliquables et le journal des agents (migration 0021) ──────────────────────── */
+
+const fmtHeure = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const fmtDate = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long" });
+/** « aujourd'hui à 10 h 05 », « hier à 8 h 00 », « jeudi 26 novembre à 8 h 00 » (heure de Paris). */
+export function quandTournee(iso: string, maintenant: Date): string {
+  const t = new Date(iso), [h, m] = fmtHeure.format(t).split(":"), heure = `${Number(h)} h ${m}`;
+  const j = jourParis(t), auj = jourParis(maintenant), hier = jourParis(new Date(maintenant.getTime() - JOUR));
+  return `${j === auj ? "aujourd'hui" : j === hier ? "hier" : fmtDate.format(t)} à ${heure}`;
+}
+
+const texteChiffre = (v: string | number) => (typeof v === "number" ? (Number.isInteger(v) ? String(v) : v.toFixed(1).replace(".", ",")) : v);
+/** Les lignes qui attendent Daniel : celles tirées des vraies données d'abord, puis celles de l'agent (sans doublon), 10 au plus. */
+const fusion = (reelles: LigneJournal[], agent: LigneJournal[]) => {
+  const vus = new Set(reelles.map((l) => l[0]));
+  return [...reelles, ...agent.filter((l) => !vus.has(l[0]))].slice(0, 10);
+};
+
+/**
+ * Les trois bureaux de la salle Marketing. La journée vient du journal (la dernière tournée) ; le bilan et « ce qui t'attend »
+ * mêlent le journal et les vrais chiffres (prospects pour l'Agent Prospection, Search Console pour l'Agent SEO).
+ * Migration 0021 absente : la journée le dit ; les vrais chiffres restent affichés.
+ */
+export function postesMarketing(src: {
+  journal: JournalAgents | null; sansTableJournal: boolean; prospection: ResumeProspection | null; sansTableProspection: boolean; seo: ResumeSeo | null; maintenant: Date;
+}): Record<AgentJournal, PosteMarketing> {
+  const { journal, sansTableJournal, prospection: p, sansTableProspection, seo, maintenant } = src;
+  const auj = jourParis(maintenant), il7 = maintenant.getTime() - 7 * JOUR;
+  const dans7 = (iso: string | null) => !!iso && new Date(iso).getTime() >= il7;
+
+  // Prospection et SEO sont construits (leurs scripts existent) : sans tournée, ils disent « Pas encore de tournée ». L'Agent
+  // Réseaux reste « À créer » tant qu'il n'a rien écrit au journal.
+  const poste = (agent: AgentJournal, reel: { attend: LigneJournal[]; bilan: [string, string][]; actif: boolean; construit: boolean }): PosteMarketing => {
+    const e: EntreeJournal | undefined = journal?.derniers[agent];
+    const attend = fusion(reel.attend, e?.attend ?? []);
+    const tournees = journal ? bilanSemaine(journal.semaine, agent) : [];
+    const construit = reel.construit || !!e;
+    const bilan = construit ? [...(journal ? [tournees[0]] : []), ...reel.bilan, ...(agent === "reseaux" ? tournees.slice(1) : [])].slice(0, 6) : [];
+    const etat: PosteMarketing["etat"] = !construit ? "creer" : attend.length ? "attend" : (e && e.jour === auj) || reel.actif ? "travail" : "repos";
+    const sansJournal = !journal
+      ? sansTableJournal ? "Migration 0021 à appliquer : le journal des tournées n'existe pas encore." : "Le journal n'a pas pu être lu, la page réessaie dans une minute."
+      : construit ? "Pas encore de tournée" : "À créer";
+    return {
+      etat,
+      resume: e ? e.resume : sansJournal,
+      tournee: e ? quandTournee(e.le, maintenant) : null,
+      faits: e ? e.faits : [],
+      chiffres: e ? Object.entries(e.chiffres).map(([k, v]): [string, string] => [k, texteChiffre(v)]) : [],
+      bilan,
+      attend,
+      prochaine: e?.prochaine ?? (construit ? (e ? "Pas indiquée" : "Pas encore prévue") : "Quand l'agent sera créé"),
+    };
+  };
+
+  // ── Agent Prospection : les vrais prospects (réponses, relances, lot en attente de go, messages Instagram à envoyer)
+  const attendP: LigneJournal[] = [], bilanP: [string, string][] = [];
+  if (p) {
+    const repondu = p.prospects.filter((x) => x.statut === "repondu" || x.statut === "interesse");
+    for (const x of repondu.slice(0, 3)) attendP.push([`${x.entreprise} · ${NOMS_STATUTS[x.statut]} · à rappeler`, "attention"]);
+    if (repondu.length > 3) attendP.push([`Et ${repondu.length - 3} autre${s(repondu.length - 3)} réponse${s(repondu.length - 3)} à traiter`, "attention"]);
+    if (p.aRelancer) attendP.push([`${p.aRelancer} relance${s(p.aRelancer)} due${s(p.aRelancer)} : 7 jours sans réponse`, "attention"]);
+    const go = p.aEnvoyerParCanal.email, insta = p.aEnvoyerParCanal.instagram;
+    if (go) attendP.push([`${go} e-mail${s(go)} préparé${s(go)} : ils attendent ton go`, "attention"]);
+    if (insta) attendP.push([`${insta} message${s(insta)} Instagram à envoyer toi-même, puis « Marquer envoyé »`, "attention"]);
+    const env = (c: "email" | "instagram") => p.prospects.filter((x) => x.canal === c && dans7(x.envoyeLe)).length;
+    const rep7 = p.prospects.filter((x) => dans7(x.reponseLe)).length, stop7 = p.prospects.filter((x) => x.statut === "stop" && dans7(x.reponseLe)).length;
+    bilanP.push(["E-mails envoyés", String(env("email"))], ["Messages Instagram", String(env("instagram"))], ["Réponses", String(rep7)], ["STOP", String(stop7)], ["Rendez-vous", String(p.parStatut.rdv)]);
+  } else if (sansTableProspection) attendP.push(["Migration 0019 à appliquer : la table des prospects n'existe pas", "vide"]);
+
+  // ── Agent SEO : Search Console et la santé des pages
+  const attendS: LigneJournal[] = [], bilanS: [string, string][] = [];
+  const graves = seo?.sante?.graves ?? 0;
+  if (graves) attendS.push([`Corriger ${graves} page${s(graves)} qui sor${graves > 1 ? "tent" : "t"} de Google`, "critique"]);
+  if (seo?.rapport?.statut === "nouveau") attendS.push(["Lire le rapport SEO et dire go", "attention"]);
+  if (seo?.gsc) bilanS.push(["Clics · 28 jours", String(seo.gsc.actuelle.clics)], ["Position moyenne", position(seo.gsc.actuelle.position)]);
+  if (seo?.sante) bilanS.push(["Pages vérifiées", String(seo.sante.verifiees)], ["Hors de Google", String(graves)]);
+
+  return {
+    prospection: poste("prospection", { attend: attendP, bilan: bilanP, actif: !!p && p.envoyes7 > 0, construit: true }),
+    seo: poste("seo", { attend: attendS, bilan: bilanS, actif: seoEnService(seo) && (seo?.gsc?.jour === auj || seo?.sante?.jour === auj), construit: true }),
+    reseaux: poste("reseaux", { attend: [], bilan: [], actif: false, construit: false }),
   };
 }

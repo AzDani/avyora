@@ -10,6 +10,7 @@ import { entreesStripe, listCharges, listRendezVous } from "@/lib/data/gestion";
 import { appelsDuMois, dernierReleve } from "@/lib/data/claude";
 import { ErreurProspection, lireProspection } from "@/lib/data/prospection";
 import { ErreurSeo, lireSeo } from "@/lib/data/seo";
+import { ErreurJournal, lireJournal } from "@/lib/data/journal";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,8 +27,8 @@ export async function GET() {
     const maintenant = new Date();
     let echecsClaude = 0;
     const pasLu = () => { echecsClaude++; return null; };
-    let sansTableProspection = false, sansTableSeo = false;
-    const [inscrits, plans, demandes, artisans, devis, avisAModerer, enLigne, journee, serveurs, charges, entrees, rendezVous, releveClaude, appelsClaude, prospection, seo] = await Promise.all([
+    let sansTableProspection = false, sansTableSeo = false, sansTableJournal = false;
+    const [inscrits, plans, demandes, artisans, devis, avisAModerer, enLigne, journee, serveurs, charges, entrees, rendezVous, releveClaude, appelsClaude, prospection, seo, journal] = await Promise.all([
       listInscrits(),
       listPlansAdmin().catch(() => null),
       listDemandesAccompagnement().catch(() => null),
@@ -44,8 +45,9 @@ export async function GET() {
       appelsDuMois(maintenant).catch(pasLu),
       lireProspection(maintenant).catch((e) => { sansTableProspection = e instanceof ErreurProspection && e.migrationAbsente; return null; }),
       lireSeo().catch((e) => { sansTableSeo = e instanceof ErreurSeo && e.migrationAbsente; return null; }),
+      lireJournal(maintenant).catch((e) => { sansTableJournal = e instanceof ErreurJournal && e.migrationAbsente; return null; }),
     ]);
-    const donnees = construireBureaux({ inscrits, plans, demandes, artisans, devis, avisAModerer, enLigne, journee, serveurs, charges, entrees, rendezVous, cleClaude: !!process.env.ANTHROPIC_API_KEY, releveClaude, appelsClaude, sansTablesClaude: echecsClaude === 2, prospection, sansTableProspection, seo, sansTableSeo, maintenant });
+    const donnees = construireBureaux({ inscrits, plans, demandes, artisans, devis, avisAModerer, enLigne, journee, serveurs, charges, entrees, rendezVous, cleClaude: !!process.env.ANTHROPIC_API_KEY, releveClaude, appelsClaude, sansTablesClaude: echecsClaude === 2, prospection, sansTableProspection, seo, sansTableSeo, journal, sansTableJournal, maintenant });
     return NextResponse.json(donnees, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     console.error("[admin/bureaux] lecture impossible :", e);

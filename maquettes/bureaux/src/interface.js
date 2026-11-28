@@ -75,12 +75,42 @@ function ficheAgent(p) {
     '<form class="donner"><input type="text" maxlength="80" aria-label="Donner une tâche à ' + a.nom + '" placeholder="' + (absent ? "Agent pas encore créé" : "Donner une tâche à cet agent…") + '"' + (absent ? " disabled" : "") + '><button type="submit"' + (absent ? " disabled" : "") + ">Donner</button></form>" +
     '<p class="limite">' + a.limite + "</p>";
 }
+/* ── La salle Marketing : trois bureaux, un par agent. Dans la fiche de la salle, un bouton par bureau ; le clic sur le robot
+   ou son bureau (ZONES_POSTES, visés par la souris dans fin.js) ouvre directement le panneau de l'agent. ── */
+const COULEURS_POSTES = { prospection: "#4f46e5", seo: "#30a46c", reseaux: "#d9486e" };
+const posteVide = (id) => ({ etat: id === "reseaux" ? "creer" : "repos", resume: id === "reseaux" ? "À créer" : "Pas encore de tournée", tournee: null, faits: [], chiffres: [], bilan: [], attend: [], prochaine: SOURCE ? "Pas encore prévue" : "" });
+function postesHtml() {
+  return '<h3>Les bureaux des agents</h3><ul class="postes">' + POSTES_MARKETING.map((def) => { const v = POSTES[def.id] || posteVide(def.id);
+    return '<li><button type="button" data-poste="' + def.id + '"><i style="background:' + COULEURS_POSTES[def.id] + '"></i><span class="t"><b>' + def.nom + "</b><span>" + v.resume + "</span></span>" + puceAgent(v) + "</button></li>"; }).join("") + "</ul>";
+}
+function rendrePoste(p, id) {
+  const def = POSTES_MARKETING.find((x) => x.id === id) || POSTES_MARKETING[0], v = POSTES[def.id] || posteVide(def.id);
+  const lignesJ = (ls) => '<ul class="liste">' + ls.map((l) => '<li><span class="pt c-' + l[1] + '"></span><div class="t"><b>' + l[0] + "</b></div></li>").join("") + "</ul>";
+  const kpis = (ks) => '<div class="kpis">' + ks.map((k) => '<div class="kpi"><span>' + k[0] + "</span><b>" + k[1] + "</b></div>").join("") + "</div>";
+  panneau.innerHTML = '<header><div><p class="sur">Marketing · bureau de l\'agent</p><h2>' + def.nom + '</h2></div><button type="button" class="fermer" aria-label="Fermer et revenir à la vue d\'ensemble">✕</button></header>' +
+    '<button type="button" class="retour-salle" data-poste="">← Toute la salle Marketing</button>' +
+    '<p class="tournee">' + puceAgent(v) + (v.tournee ? '<span class="quand">Dernière tournée ' + v.tournee + "</span>" : "") + "</p>" +
+    '<section class="journee"><h3>La journée</h3><p class="resume">' + v.resume + "</p>" + (v.faits.length ? lignesJ(v.faits) : "") + (v.chiffres.length ? kpis(v.chiffres) : "") + "</section>" +
+    "<h3>Le bilan · 7 derniers jours</h3>" + (v.bilan.length ? kpis(v.bilan) : '<p class="mission">Pas encore de chiffres.</p>') +
+    '<section class="journee"><h3>Ce qui t\'attend</h3>' + (v.attend.length ? lignesJ(v.attend) : '<p class="mission">Rien ne t\'attend.</p>') + "</section>" +
+    "<h3>Prochaine tournée</h3>" + '<p class="mission">' + (v.prochaine || "Pas encore prévue") + "</p>" +
+    (p.lien ? '<a class="ouvrir" href="' + p.lien + '">Ouvrir dans l\'admin</a>' : "") +
+    "<h3>Sa mission</h3>" + '<p class="mission">' + def.role + '</p><p class="limite">' + def.limite + "</p>";
+  panneau.querySelector(".fermer").onclick = () => choisir(null);
+}
+function ouvrirPoste(id) {
+  const p = parId.marketing; if (!p) return;
+  if (choisie !== p) { choisir(p, id); return; }
+  posteChoisi = id || null; rendre(p); panneau.scrollTop = 0; if (posteChoisi) versPoste(posteChoisi); else versPiece(p);
+}
 function rendre(p) {
+  if (p.id === "marketing" && posteChoisi) { rendrePoste(p, posteChoisi); return; }
   panneau.innerHTML = '<header><div><p class="sur">' + p.sur + "</p><h2>" + p.nom + '</h2></div><button type="button" class="fermer" aria-label="Fermer et revenir à la vue d\'ensemble">✕</button></header>' +
     '<span class="etat ' + p.etat + '"><span class="pt c-' + p.etat + '" style="width:8px;height:8px;border-radius:50%"></span>' + ETATS[p.etat] + (p.euro ? " · " + p.euro + " à aller chercher" : "") + "</span>" +
     ligneAgent(p) +
     '<div class="kpis">' + p.kpis.map((k) => '<div class="kpi"><span>' + k[0] + "</span><b>" + k[1] + "</b></div>").join("") + "</div>" +
     (p.id === "reunion" ? planning() : p.jauges ? jaugesHtml(p) : "<h3>" + p.titre + '</h3><ul class="liste">' + p.liste.map(ligne).join("") + "</ul>") +
+    (p.id === "marketing" ? postesHtml() : "") +
     '<p class="conseil">' + p.conseil + "</p>" + (p.lien ? '<a class="ouvrir" href="' + p.lien + '">Ouvrir dans l\'admin</a>' : "") + ficheAgent(p);
   const redessiner = () => { const haut = panneau.scrollTop; rendre(p); panneau.scrollTop = haut; };
   panneau.querySelectorAll(".onglets button").forEach((b) => { b.onclick = () => { semaineVue = +b.dataset.s; rdvOuvert = null; redessiner(); }; });
@@ -96,14 +126,15 @@ function rendre(p) {
     const haut = panneau.scrollTop; rendre(p); panneau.scrollTop = haut; const champ = panneau.querySelector(".donner input"); if (champ) champ.focus();
   };
 }
-panneau.addEventListener("click", (e) => { const b = e.target.closest("button[data-piece]"); if (b) choisir(parId[b.dataset.piece]); });
+panneau.addEventListener("click", (e) => { const b = e.target.closest("button[data-piece]"); if (b) choisir(parId[b.dataset.piece]);
+  const q = e.target.closest("button[data-poste]"); if (q) ouvrirPoste(q.dataset.poste); });
 
-function choisir(p) {
-  choisie = p;
+function choisir(p, poste) {
+  choisie = p; posteChoisi = p && p.id === "marketing" && POSTES_MARKETING.some((x) => x.id === poste) ? poste : null;
   for (const q of PIECES) { q.bouton.setAttribute("aria-pressed", q === p ? "true" : "false"); q.etq.classList.toggle("choisie", q === p); }
   document.getElementById("priorites").hidden = !!p; document.getElementById("aide").hidden = !!p;
   if (!p) { panneau.hidden = true; versEnsemble(); return; }
-  panneau.hidden = false; rendre(p); panneau.scrollTop = 0; versPiece(p);
+  panneau.hidden = false; rendre(p); panneau.scrollTop = 0; if (posteChoisi) versPoste(posteChoisi); else versPiece(p);
 }
 
 /* ── Sur le site : les données se relisent chaque minute, tant que l'onglet est visible. Les chiffres, les pastilles, les priorités
