@@ -72,7 +72,7 @@ export async function generateMetadata({ params }: { params: Promise<{ projet: s
       : liste
       ? titreCourt(`Prix ${sujet} ${A} — ${liste} m²`, `Prix ${sujet} ${A} : coût moyen`, `Prix ${sujet} ${A}`)
       : titreCourt(`${p.h1.replace(` en ${A}`, "")} — coût moyen ${A}`, `Prix ${sujet} : coût moyen ${A}`, `Prix ${sujet} ${A}`),
-    description: `Combien coûte ${p.nomQuestion ?? p.nom} ? Budget moyen ${euro(f.lo)} à ${euro(f.hi)}, poste par poste.${parSurf} Estimation gratuite en 2 minutes.`,
+    description: `Combien coûte ${p.nomQuestion ?? p.nom} ? Budget moyen ${euro(f.lo)} à ${euro(f.hi)}, poste par poste.${p.descPlus ? ` ${p.descPlus}` : ""}${parSurf} Estimation gratuite en 2 minutes.`,
     path: `/prix-travaux/${p.slug}`,
     titreSocial: p.h1,
     descriptionSociale: `Combien coûte ${p.nomQuestion ?? p.nom} ? Budget détaillé poste par poste.`,

@@ -73,6 +73,8 @@ export interface Projet {
    * agrammatical). Omis = repli sur `titreSansPrefixe(h1)`.
    */
   titreSeo?: string;
+  /** Phrase ajoutée à la meta description (≤ 40 car.) pour une intention proche que la page couvre. */
+  descPlus?: string;
   /**
    * Libellé utilisé UNIQUEMENT comme objet d'une tournure interrogative (« Combien coûte … ? »,
    * « Prix de … »). `nom` sert à des tournures verbales (« Estime … ») où il fonctionne bien, mais
@@ -321,6 +323,7 @@ export const PROJETS: Projet[] = [
     type: "Maison",
     nomQuestion: "un ravalement de façade",
     uniteBase: { tache: "Enduit monocouche (machine)", label: "m² de façade" },
+    descPlus: "Nettoyage de façade compris.",
     base: "un ravalement d'environ 110 m² de façade (nettoyage + enduit)",
     lead:
       "Le ravalement redonne son étanchéité et son allure à la maison. Le prix au m² dépend de la technique (nettoyage simple, enduit, ou isolation par l'extérieur) et de l'état du support.",
