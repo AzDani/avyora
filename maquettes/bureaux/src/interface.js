@@ -68,6 +68,19 @@ const ORDRE_AGENTS = ["attend", "travail", "repos", "creer"];
 const puceAgent = (a) => '<span class="puce ' + ETATS_AGENT[a.etat][1] + '">' + ETATS_AGENT[a.etat][0] + "</span>";
 const ligne = (l) => '<li><div class="t"><b>' + l[0] + "</b><span>" + l[1] + '</span></div><span class="puce ' + l[2] + '">' + l[3] + "</span></li>";
 const propre = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+/* L'Accueil : tous les visiteurs passés aujourd'hui, repliés derrière un bouton (la liste peut être longue). Textes déjà échappés à la lecture. */
+let visiteursOuverts = false;
+function visiteursJourHtml(p) {
+  const vs = p.visiteursJour;
+  if (!vs) return '<h3>Les visiteurs d\'aujourd\'hui</h3><p class="mission">Historique indisponible pour l\'instant.</p>';
+  const tete = '<button type="button" class="deplier" data-visiteurs aria-expanded="' + visiteursOuverts + '"><span>Les visiteurs d\'aujourd\'hui</span><b>' + vs.length + "</b><i aria-hidden=\"true\">" + (visiteursOuverts ? "▴" : "▾") + "</i></button>";
+  if (!visiteursOuverts) return tete;
+  if (!vs.length) return tete + '<p class="mission">Personne depuis minuit (heure de Paris).</p>';
+  return tete + '<ul class="liste visiteurs">' + vs.map((v) => "<li" + (v.lien ? ' class="lien"' : "") + ">" + (v.lien ? '<a href="' + v.lien + '">' : "") +
+    '<div class="t"><b>' + v.qui + "</b><span>" + v.lieu + " · " + v.heures + "</span><span>" + (v.pages || "—") + (v.plus ? " (+" + v.plus + ")" : "") + "</span></div>" +
+    '<span class="puce ' + (v.lien ? "bon" : "vide") + '">' + (v.lien ? "membre" : "visiteur") + "</span>" + (v.lien ? "</a>" : "") + "</li>").join("") + "</ul>" +
+    '<p class="mission">Depuis minuit, heure de Paris. Les visiteurs sans compte restent anonymes.</p>';
+}
 function ligneAgent(p) {
   const a = p.agent, equipe = PIECES.filter((q) => q.agent).length;
   return a ? '<button type="button" class="agent" title="Voir ses tâches">' + LOGO_AGENT + '<span class="qui"><b>' + a.nom + "</b><span>" + a.fait + "</span></span>" + puceAgent(a) + "</button>"
@@ -143,12 +156,14 @@ function rendre(p) {
     '<div class="kpis">' + p.kpis.map((k) => '<div class="kpi"><span>' + k[0] + "</span><b>" + k[1] + "</b></div>").join("") + "</div>" +
     (p.id === "bureau" ? '<h3>Ta liste du jour</h3><div class="liste-jour">' + listeJourHtml(true) + "</div>" : "") +
     (p.id === "reunion" ? planning() : p.jauges ? jaugesHtml(p) : "<h3>" + p.titre + '</h3><ul class="liste">' + p.liste.map(ligne).join("") + "</ul>") +
+    (p.id === "accueil" ? visiteursJourHtml(p) : "") +
     (p.id === "marketing" ? postesHtml() : "") +
     '<p class="conseil">' + p.conseil + "</p>" + (p.lien ? '<a class="ouvrir" href="' + p.lien + '">Ouvrir dans l\'admin</a>' : "") + ficheAgent(p);
   const redessiner = () => { const haut = panneau.scrollTop; rendre(p); panneau.scrollTop = haut; };
   panneau.querySelectorAll(".onglets button").forEach((b) => { b.onclick = () => { semaineVue = +b.dataset.s; rdvOuvert = null; redessiner(); }; });
   panneau.querySelectorAll(".rdv").forEach((b) => { b.onclick = () => { const i = +b.dataset.i; rdvOuvert = rdvOuvert === i ? null : i; redessiner(); }; });
   panneau.querySelectorAll("[data-confirmer]").forEach((b) => { b.onclick = () => { RDVS[+b.dataset.confirmer].confirme = true; majReunion(); pastilles(p); majInsigne(p); redessiner(); }; });   // confirmer : le créneau est tenu, l'agent n'attend plus
+  const dv = panneau.querySelector("[data-visiteurs]"); if (dv) dv.onclick = () => { visiteursOuverts = !visiteursOuverts; redessiner(); };
   panneau.querySelector(".fermer").onclick = () => choisir(null);
   panneau.querySelector("button.agent").onclick = () => panneau.querySelector("#fiche-agent").scrollIntoView({ behavior: calme ? "auto" : "smooth", block: "start" });   // la ligne de l'agent mène à sa fiche de poste, plus bas
   const f = panneau.querySelector(".donner");

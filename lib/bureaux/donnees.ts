@@ -51,7 +51,14 @@ export type PieceBureaux = {
   lien: string | null;
   /** Salles des serveurs et de Claude Code : les jauges, dessinées sur l'écran mural. */
   jauges?: Jauge[];
+  /** Accueil : tous les visiteurs passés aujourd'hui (heure de Paris), du plus récent au plus ancien ; null = historique illisible. */
+  visiteursJour?: VisiteurJourBureaux[] | null;
 };
+
+/** Un visiteur du jour, prêt à afficher : un membre (son pseudo ou son e-mail, lien vers sa fiche) ou « Visiteur sans compte ». */
+export type VisiteurJourBureaux = { qui: string; lien: string | null; lieu: string; heures: string; pages: string; plus: number };
+/** Au-delà, la liste du panneau est coupée (le total reste juste). */
+export const MAX_VISITEURS_JOUR = 150;
 
 export type DonneesBureaux = {
   genereLe: string;
@@ -324,6 +331,7 @@ export function construireBureaux(src: SourcesBureaux): DonneesBureaux {
     gens: enLigne?.total ?? 0,
     lien: "/admin",
   });
+  accueil.visiteursJour = journee ? visiteursDuJour(journee, inscrits) : null;
 
 
 
@@ -437,6 +445,29 @@ export function construireBureaux(src: SourcesBureaux): DonneesBureaux {
 
 const pct = (part: number) => (part > 0 && part < 0.01 ? "< 1 %" : `${Math.round(part * 100)} %`);
 const etatPart = (part: number | null): Etat => (part == null ? "vide" : part >= SEUIL_CRITIQUE ? "critique" : part >= SEUIL_ATTENTION ? "attention" : "bon");
+
+let nomsPays: Intl.DisplayNames | null = null;
+const nomPays = (code?: string) => {
+  if (!code) return "";
+  try { nomsPays ??= new Intl.DisplayNames(["fr"], { type: "region" }); return nomsPays.of(code) ?? code; } catch { return code; }
+};
+
+/** L'historique du jour (lib/presence.ts) mis en lignes pour le panneau de l'Accueil : qui, d'où, à quelle heure, quelles pages. */
+export function visiteursDuJour(journee: Journee, inscrits: AdminInscrit[]): VisiteurJourBureaux[] {
+  const comptes = new Map(inscrits.map((i) => [i.id, i]));
+  return journee.visiteurs.slice(0, MAX_VISITEURS_JOUR).map((v) => {
+    const c = v.userId ? comptes.get(v.userId) : undefined;
+    const a = heureParis(new Date(v.arrivee)), d = heureParis(new Date(v.dernier));
+    return {
+      qui: v.userId ? c?.username || c?.email || "Membre connecté" : "Visiteur sans compte",
+      lien: v.userId ? `/admin/inscrits/${v.userId}` : null,
+      lieu: [v.ville, nomPays(v.pays)].filter(Boolean).join(", ") || "Lieu inconnu",
+      heures: a === d ? a : `${a} → ${d}`,
+      pages: v.pages.slice(-3).map(nomPage).join(" → "),
+      plus: Math.max(0, v.pages.length - 3),
+    };
+  });
+}
 
 /** Les jauges et la pièce « Salle des serveurs ». Ce qui ne se mesure pas encore le dit, sans chiffre inventé. */
 export function salleServeurs(m: MesureServeurs | null, inscrits: AdminInscrit[], maintenant: Date): PieceBureaux {

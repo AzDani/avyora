@@ -42,6 +42,8 @@ const PIECES = [
   { id: "accueil", nom: "Accueil", sur: "Visiteurs en direct", x0: -10, x1: 8, z0: 10, z1: 21, sol: 0xe6c79c, etat: "bon", nb: 7,
     kpis: [["En ce moment", "7"], ["Aujourd'hui", "212"], ["Inscrits du jour", "4"]],
     titre: "Où ils sont", liste: [["Estimation rénovation", "3 visiteurs", "bon", "en direct"], ["Plan 3D", "2 visiteurs", "bon", "en direct"], ["Prix par ville · Bordeaux", "1 visiteur", "bon", "en direct"], ["Accompagnement", "1 visiteur", "attention", "à convertir"]],
+    visiteursJour: [{ qui: "Visiteur sans compte", lien: null, lieu: "Bordeaux, France", heures: "10:42 → 10:51", pages: "Accueil → Estimation rénovation → Inscription", plus: 0 },
+      { qui: "marie.travaux", lien: null, lieu: "Lyon, France", heures: "09:15 → 09:40", pages: "Mes projets → Plan 2D & 3D", plus: 2 }, { qui: "Visiteur sans compte", lien: null, lieu: "Lieu inconnu", heures: "08:03", pages: "Prix par ville · Nantes", plus: 0 }],
     conseil: "Les visiteurs restent anonymes : tu vois les pages, jamais les personnes." },
   { id: "accompagnement", nom: "Bureau Accompagnement", sur: "Ce qui rapporte", x0: 8, x1: 16, z0: -2, z1: 8, sol: 0xd9b48a, etat: "critique", nb: 3, euro: "297 €",
     kpis: [["Rappels à faire", "3"], ["Avis à 99 €", "2"], ["Attente max", "3 j"]],
@@ -229,6 +231,8 @@ function appliquerDonnees(d) {
     p.liste = liste.map((l) => [net(l[0]), net(l[1]), ETATS[l[2]] ? l[2] : "vide", net(l[3])]); p.brut = liste.map((l) => [String(l[0]), String(l[1]), ETATS[l[2]] ? l[2] : "vide", String(l[3])]);
     p.jauges = Array.isArray(v.jauges) ? v.jauges.map((j) => ({ hote: net(j.hote), nom: net(j.nom), texte: net(j.texte), mot: j.mot ? net(j.mot) : null, brut: [String(j.hote), String(j.nom), String(j.texte), j.mot ? String(j.mot) : ""], part: typeof j.part === "number" && isFinite(j.part) ? Math.max(0, j.part) : null })) : p.jauges;
     p.lien = typeof v.lien === "string" && /^\/admin(\/[a-z-]+)*$/.test(v.lien) ? v.lien : null;
+    if (p.id === "accueil") p.visiteursJour = Array.isArray(v.visiteursJour) ? v.visiteursJour.slice(0, 150).map((x) => ({ qui: net(x.qui), lieu: net(x.lieu), heures: net(x.heures), pages: net(x.pages), plus: Math.max(0, +x.plus || 0),
+      lien: typeof x.lien === "string" && /^\/admin\/inscrits\/[0-9a-f-]{36}$/.test(x.lien) ? x.lien : null })) : null;   // les visiteurs du jour (null = historique illisible)
   }
   if (d && Array.isArray(d.rdvs)) { RDVS.length = 0; for (const r of d.rdvs) RDVS.push({ j: +r.j || 0, h: /^\d\d:\d\d$/.test(r.h) ? r.h : "00:00", qui: net(r.qui), quoi: net(r.quoi), mode: net(r.mode), sujet: net(r.sujet), confirme: !!r.confirme, cr: r.cr === "envoye" || r.cr === "a_relire" ? r.cr : "aucun" }); }
   if (d && d.agents && typeof d.agents === "object") for (const id of Object.keys(d.agents)) {          // les agents qui travaillent déjà pour de vrai

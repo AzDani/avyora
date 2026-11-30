@@ -91,6 +91,22 @@ describe("bureaux virtuels : le contenu des pièces", () => {
     expect(d.pieces.accueil.gens).toBe(3);
   });
 
+  it("l'accueil liste les visiteurs du jour : un membre sous son pseudo avec le lien vers sa fiche, les autres anonymes", () => {
+    expect(construireBureaux(sources()).pieces.accueil.visiteursJour).toBeNull();
+    const t = (h: string) => Date.parse(`2026-11-27T${h}:00Z`);
+    const uid = "0b6d6c1e-3c4f-4b8a-9d2e-1f2a3b4c5d6e";
+    const d = construireBureaux(sources({
+      inscrits: [inscrit({ id: uid, username: "marie.travaux" })],
+      journee: { total: 2, membres: 1, visiteurs: [
+        { cle: `u:${uid}`, userId: uid, ville: "Lyon", pays: "FR", arrivee: t("08:15"), dernier: t("08:40"), pages: ["/", "/projets", "/plan", "/estimation", "/compte"] },
+        { cle: "ab12cd34", arrivee: t("07:03"), dernier: t("07:03"), pages: ["/plan"] },
+      ] },
+    }));
+    const [membre, anonyme] = d.pieces.accueil.visiteursJour!;
+    expect(membre).toMatchObject({ qui: "marie.travaux", lien: `/admin/inscrits/${uid}`, lieu: "Lyon, France", heures: "09:15 → 09:40", plus: 2 });
+    expect(anonyme).toMatchObject({ qui: "Visiteur sans compte", lien: null, lieu: "Lieu inconnu", heures: "08:03", pages: "Éditeur de plan", plus: 0 });
+  });
+
   it("une source illisible n'emporte que sa pièce, et rien n'est chiffré dans la comptabilité ni le planning", () => {
     const d = construireBureaux(sources({ artisans: null, plans: null, demandes: null, devis: null }));
     for (const id of ["attente", "atelier", "plan", "accompagnement", "devis"] as const) { expect(d.pieces[id].etat).toBe("vide"); expect(d.pieces[id].liste[0][3]).toBe("erreur"); }

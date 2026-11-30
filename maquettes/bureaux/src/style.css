@@ -234,3 +234,12 @@ button.autres:hover{text-decoration:underline}
 .barre-j i{display:block;height:100%;border-radius:999px}
 .barre-j i.bon{background:#30a46c} .barre-j i.attention{background:#f59e0b} .barre-j i.critique{background:#e5484d}
 .j-texte{font-size:12px;color:var(--discret)}
+
+/* L'Accueil : le bouton qui déplie les visiteurs du jour */
+.deplier{margin-top:16px;width:100%;display:flex;align-items:center;gap:8px;border:1px solid var(--trait);background:var(--surface-2);border-radius:12px;padding:10px 12px;font:inherit;font-size:13.5px;font-weight:600;color:inherit;text-align:left;cursor:pointer}
+.deplier:hover{border-color:var(--discret)}
+.deplier span{flex:1}
+.deplier i{font-style:normal;color:var(--discret)}
+.liste.visiteurs{margin-top:8px}
+.liste.visiteurs li.lien a{width:100%;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;color:inherit;text-decoration:none}
+.liste.visiteurs li.lien a:hover{background:var(--surface-2)}
