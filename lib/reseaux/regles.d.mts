@@ -1,6 +1,6 @@
 /** Types des règles de l'Agent Réseaux (regles.mjs, partagé par le site et le script du Mac). */
 export type TypeContenu = "episode" | "extrait" | "publication" | "carrousel" | "reponse";
-export type Plateforme = "youtube" | "youtube_shorts" | "tiktok" | "instagram_reel" | "instagram_post";
+export type Plateforme = "youtube" | "youtube_shorts" | "tiktok" | "instagram_reel" | "instagram_post" | "linkedin";
 export type StatutContenu = "a_tourner" | "a_monter" | "pret" | "publie" | "abandonne";
 export type CleStat = "vues" | "duree_moyenne_s" | "retention_pct" | "likes" | "commentaires" | "partages" | "enregistrements" | "abonnes_gagnes" | "clics_lien";
 export type StatsPlateforme = Partial<Record<CleStat, number>> & { releve_le?: string };

@@ -190,6 +190,16 @@ describe("valider un contenu (lib/reseaux/regles.mjs, partagé par le script et 
   });
 });
 
+describe("la migration 0025 : LinkedIn", () => {
+  it("ajoute la plateforme linkedin, acceptée par les règles et les chiffres", () => {
+    const sql = readFileSync("supabase/migrations/0025_reseaux_linkedin.sql", "utf8");
+    expect(sql).toMatch(/array\['youtube', 'youtube_shorts', 'tiktok', 'instagram_reel', 'instagram_post', 'linkedin'\]::text\[\] and cardinality\(plateformes\) <= 6/);
+    expect(readFileSync("supabase/migrations/0025_reseaux_linkedin_retour.sql", "utf8")).toMatch(/array_remove\(plateformes, 'linkedin'\)/);
+    expect(validerContenu({ cle: "pub-2026-12-02-linkedin", type: "publication", titre: "Post LinkedIn", plateformes: ["linkedin"] }).contenu?.plateformes).toEqual(["linkedin"]);
+    expect(validerStats({ linkedin: { vues: 1200, commentaires: 14 } }, new Date("2026-12-04T09:00:00Z")).stats?.linkedin).toMatchObject({ vues: 1200, commentaires: 14 });
+  });
+});
+
 describe("la migration 0024", () => {
   it("ajoute courtier et chasseur aux cibles, le type « reponse » et la colonne lien, avec son retour", () => {
     const sql = readFileSync("supabase/migrations/0024_cibles_courtier_reponses.sql", "utf8");

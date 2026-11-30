@@ -16,7 +16,7 @@
  *     "titre": "Extrait · le forfait",           obligatoire, 160 caractères au plus
  *     "episode": "episode-L3",                   la cle de l'épisode parent (dans le fichier ou déjà en base)
  *     "corps": "…",                              le script ou le texte des slides, en markdown
- *     "plateformes": ["youtube_shorts", "tiktok", "instagram_reel"],   youtube | youtube_shorts | tiktok | instagram_reel | instagram_post
+ *     "plateformes": ["youtube_shorts", "tiktok", "instagram_reel"],   youtube | youtube_shorts | tiktok | instagram_reel | instagram_post | linkedin
  *     "prevu_le": "2026-12-01", "heure": "18 h", "fichier": "2026-12-01 · extrait le forfait.mp4",
  *     "legende": "…", "hashtags": "#renovation #travaux #devis", "commentaire_epingle": "…",
  *     "titres_youtube": ["…", "…"],              5 au plus, 100 caractères chacun
