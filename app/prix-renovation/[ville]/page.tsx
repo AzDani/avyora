@@ -272,6 +272,7 @@ export default async function PrixVille({ params }: { params: Promise<{ ville: s
         <Link href={lienTravaux("renovation-salle-de-bain")} className="font-medium text-brand-600 hover:underline">salle de bain</Link>{" "}·{" "}
         <Link href={lienTravaux("renovation-cuisine")} className="font-medium text-brand-600 hover:underline">cuisine</Link>{" "}·{" "}
         <Link href={lienTravaux("refaire-toiture")} className="font-medium text-brand-600 hover:underline">toiture</Link>{" "}·{" "}
+        <Link href={lienTravaux("remplacement-fenetres")} className="font-medium text-brand-600 hover:underline">{`remplacement de fenêtres à ${v.nom}`}</Link>{" "}·{" "}
         <Link href="/prix-travaux" className="font-medium text-brand-600 hover:underline">tous les travaux</Link>.
       </p>
 
