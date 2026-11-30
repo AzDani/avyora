@@ -30,7 +30,7 @@ const RACINE = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TABLE = "admin_prospects";
 
 export const STATUTS = ["a_envoyer", "envoye", "relance", "repondu", "interesse", "rdv", "inscrit", "refus", "stop", "erreur"];
-export const CIBLES = ["artisan", "agence", "architecte", "societe", "createur"];
+export const CIBLES = ["artisan", "agence", "architecte", "societe", "createur", "courtier", "chasseur"];   // courtier, chasseur : migration 0024
 export const CANAUX = ["email", "instagram"];
 export const STATUTS_REPONSE = ["repondu", "interesse", "rdv", "inscrit", "refus", "stop"];
 export const INTERDITS_APRES_STOP = ["a_envoyer", "envoye", "relance"];

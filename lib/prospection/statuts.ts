@@ -12,7 +12,7 @@
 
 export const STATUTS = ["a_envoyer", "envoye", "relance", "repondu", "interesse", "rdv", "inscrit", "refus", "stop", "erreur"] as const;
 export type Statut = (typeof STATUTS)[number];
-export const CIBLES = ["artisan", "agence", "architecte", "societe", "createur"] as const;
+export const CIBLES = ["artisan", "agence", "architecte", "societe", "createur", "courtier", "chasseur"] as const;
 export type Cible = (typeof CIBLES)[number];
 export const CANAUX = ["email", "instagram"] as const;
 export type Canal = (typeof CANAUX)[number];
@@ -22,7 +22,7 @@ export const NOMS_STATUTS: Record<Statut, string> = {
   a_envoyer: "À envoyer", envoye: "Envoyé", relance: "Relancé", repondu: "A répondu", interesse: "Intéressé",
   rdv: "Rendez-vous", inscrit: "Inscrit", refus: "Pas intéressé", stop: "STOP", erreur: "Erreur d'envoi",
 };
-export const NOMS_CIBLES: Record<Cible, string> = { artisan: "Artisan", agence: "Agence", architecte: "Architecte", societe: "Société", createur: "Créateur" };
+export const NOMS_CIBLES: Record<Cible, string> = { artisan: "Artisan", agence: "Agence", architecte: "Architecte", societe: "Société", createur: "Créateur", courtier: "Courtier", chasseur: "Chasseur immo" };
 export const NOMS_CANAUX: Record<Canal, string> = { email: "E-mail", instagram: "Instagram" };
 
 /** Les statuts qui veulent dire « la personne a répondu » : ils posent reponse_le. */

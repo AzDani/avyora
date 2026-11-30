@@ -39,7 +39,7 @@ import { STATUTS, clesParentes, estCle, fusionnerStats, ligneImport, lireContenu
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TABLE = "admin_reseaux_contenus";
-const COLONNES = "cle, type, titre, episode, corps, plateformes, prevu_le, heure, fichier, legende, hashtags, commentaire_epingle, titres_youtube, statut, publie_le, stats, ordre";
+const COLONNES = "cle, type, titre, episode, corps, plateformes, prevu_le, heure, fichier, legende, hashtags, commentaire_epingle, titres_youtube, statut, publie_le, stats, ordre, lien";
 
 const lireJson = (texte) => {
   try { return { o: JSON.parse(texte) }; } catch (e) { return { erreurs: ["JSON illisible : " + (e instanceof Error ? e.message : String(e))] }; }
@@ -127,10 +127,13 @@ async function principal(args) {
   }
   if (cmd === "lister") {
     if (a && !STATUTS.includes(a)) throw new Error(`Statut inconnu : ${a} (${STATUTS.join(", ")})`);
-    let q = (await client()).from(TABLE).select(COLONNES).order("type").order("ordre", { ascending: true, nullsFirst: false }).order("prevu_le", { ascending: true, nullsFirst: false }).limit(1000);
-    if (a) q = q.eq("statut", a);
-    const lignes = (verifier(await q) ?? []).map(lireContenu).filter(Boolean);
-    return sortir(lignes.map((c) => ({ cle: c.cle, type: c.type, titre: c.titre, statut: c.statut, episode: c.episode, prevu_le: c.prevu_le, heure: c.heure, publie_le: c.publie_le, stats: c.stats })));
+    const sb = await client();
+    // avant la migration 0024, la colonne `lien` n'existe pas : on relit sans elle
+    const req = (cols) => { let q = sb.from(TABLE).select(cols).order("type").order("ordre", { ascending: true, nullsFirst: false }).order("prevu_le", { ascending: true, nullsFirst: false }).limit(1000); if (a) q = q.eq("statut", a); return q; };
+    let r = await req(COLONNES);
+    if (r.error && /lien/.test(r.error.message ?? "")) r = await req(COLONNES.replace(", lien", ""));
+    const lignes = (verifier(r) ?? []).map(lireContenu).filter(Boolean);
+    return sortir(lignes.map((c) => ({ cle: c.cle, type: c.type, titre: c.titre, statut: c.statut, episode: c.episode, prevu_le: c.prevu_le, heure: c.heure, publie_le: c.publie_le, stats: c.stats, ...(c.lien ? { lien: c.lien } : {}) })));
   }
   if (cmd === "marquer") {
     if (!estCle(a) || !b) throw new Error(`Usage : node scripts/reseaux.mjs marquer <cle> <${STATUTS.join(" | ")}>`);

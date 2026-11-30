@@ -79,6 +79,7 @@ describe("le script du Mac reprend exactement les mêmes règles", () => {
     expect(Script.CANAUX).toEqual([...Ts.CANAUX]);
     expect(Ts.CANAUX).toEqual(["email", "instagram"]);
     expect(Ts.CIBLES).toContain("createur");
+    expect(Ts.CIBLES).toEqual(expect.arrayContaining(["courtier", "chasseur"]));   // migration 0024
     expect(Script.STATUTS_REPONSE).toEqual([...Ts.STATUTS_REPONSE]);
     expect(Script.INTERDITS_APRES_STOP).toEqual([...Ts.INTERDITS_APRES_STOP]);
     expect(Script.RELANCE_JOURS).toBe(Ts.RELANCE_JOURS);
@@ -122,7 +123,7 @@ describe("l'import du script", () => {
     expect(rejetes.map((r: { email: string; raison: string }) => [r.email, r.raison])).toEqual([
       ["contact@plomberie-garonne.fr", "en double dans le fichier"],
       ["pas-un-mail", "adresse e-mail illisible"],
-      ["a@agence.fr", "cible inconnue (artisan, agence, architecte, societe, createur)"],
+      ["a@agence.fr", "cible inconnue (artisan, agence, architecte, societe, createur, courtier, chasseur)"],
       ["b@archi.fr", "SIREN illisible (9 chiffres)"],
       ["e@societe.fr", "statut inconnu : spam"],
     ]);
@@ -141,7 +142,7 @@ describe("l'import du script", () => {
     expect(Script.stats(lignes, MAINTENANT)).toEqual({
       total: 4,
       par_statut: { a_envoyer: 1, envoye: 2, relance: 0, repondu: 0, interesse: 0, rdv: 0, inscrit: 0, refus: 0, stop: 1, erreur: 0 },
-      par_cible: { artisan: 2, agence: 1, architecte: 1, societe: 0, createur: 0 },
+      par_cible: { artisan: 2, agence: 1, architecte: 1, societe: 0, createur: 0, courtier: 0, chasseur: 0 },
       par_canal: { email: { total: 4, a_envoyer: 1, envoyes_aujourdhui: 1, envoyes_semaine: 2 }, instagram: { total: 0, a_envoyer: 0, envoyes_aujourdhui: 0, envoyes_semaine: 0 } },
       envoyes_aujourdhui: 1, envoyes_semaine: 2, a_relancer: 1,
     });

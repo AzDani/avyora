@@ -47,6 +47,14 @@ export default function VueReseaux({ contenus, migrationAbsente, maintenant = ne
         )}
       </section>
 
+      {o.reponses.length > 0 && (
+        <section aria-labelledby="communautes">
+          <h2 id="communautes" className="mb-1 text-[18px] font-semibold text-ink">Répondre aux communautés</h2>
+          <p className="mb-3 text-[13px] text-muted">Des questions repérées sur les forums et les groupes. Ouvre la question, copie la réponse, publie depuis ton compte, puis « Marquer publié ».</p>
+          <ul className="space-y-3">{o.reponses.map((c) => <li key={c.cle}><CarteReponse c={c} /></li>)}</ul>
+        </section>
+      )}
+
       {o.prets.length > 0 && (
         <section aria-labelledby="prets">
           <h2 id="prets" className="mb-1 text-[18px] font-semibold text-ink">Prêt à publier</h2>
@@ -181,6 +189,24 @@ function CartePublication({ c, jour, enRetard }: { c: Contenu; jour?: string; en
           <div className="border-t border-line px-3 pb-3"><TexteMarkdown texte={c.corps} /></div>
         </details>
       )}
+      {peutMarquerPublie(c.statut) && <div className="mt-3"><MarquerPublie cle={c.cle} titre={c.titre} /></div>}
+    </article>
+  );
+}
+
+/** Une réponse aux communautés : la question (extrait et lien), la réponse à copier. Le site ne publie rien. */
+function CarteReponse({ c }: { c: Contenu }) {
+  return (
+    <article className="rounded-2xl border border-line bg-surface p-4">
+      <h3 className="text-[15.5px] font-semibold text-ink">{c.titre}</h3>
+      {c.legende && <blockquote className="mt-2 border-l-2 border-line pl-3 text-[13.5px] italic leading-relaxed text-muted">{c.legende}</blockquote>}
+      {c.lien && (
+        <a href={c.lien} target="_blank" rel="noopener noreferrer nofollow" className="mt-2 inline-flex min-h-11 items-center text-[14px] font-semibold text-brand-700 underline-offset-2 hover:underline">
+          Ouvrir la question ↗
+        </a>
+      )}
+      {c.corps && <BlocACopier titre="Ta réponse" quoi="la réponse" aCopier={c.corps} texte={c.corps} />}
+      {c.commentaire_epingle && <p className="mt-2 text-[12.5px] text-muted">{c.commentaire_epingle}</p>}
       {peutMarquerPublie(c.statut) && <div className="mt-3"><MarquerPublie cle={c.cle} titre={c.titre} /></div>}
     </article>
   );

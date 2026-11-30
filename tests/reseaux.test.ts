@@ -36,7 +36,7 @@ const MAINTENANT = new Date("2026-11-30T09:00:00Z"); // lundi 30 novembre 2026, 
 const AMORCE = "/Users/dani/Desktop/CLAUDE CODE/avyora-marketing/reseaux/amorce-episodes.json";
 const contenu = (c: Partial<Contenu> = {}): Contenu => ({
   cle: "pub-1", type: "publication", titre: "Une publication", episode: null, corps: null, plateformes: ["tiktok"], prevu_le: null, heure: null, fichier: null,
-  legende: null, hashtags: null, commentaire_epingle: null, titres_youtube: [], statut: "pret", publie_le: null, stats: {}, ordre: null, ...c,
+  legende: null, hashtags: null, commentaire_epingle: null, titres_youtube: [], statut: "pret", publie_le: null, stats: {}, ordre: null, lien: null, ...c,
 });
 
 describe("valider un contenu (lib/reseaux/regles.mjs, partagé par le script et le site)", () => {
@@ -161,6 +161,45 @@ describe("valider un contenu (lib/reseaux/regles.mjs, partagé par le script et 
     expect(o.semaine.map((x) => [x.cle, x.enRetard])).toEqual([["retard", true], ["jeudi-midi", false], ["jeudi", false]]);
     expect(o.prets.map((x) => x.cle)).toEqual(["sans-date"]);
     expect(o.publies.map((x) => x.cle)).toEqual(["deja"]);
+  });
+
+  it("les réponses aux communautés (0024) : leur propre liste, les 14 derniers jours, jamais dans la semaine ni le prêt", () => {
+    const r = (x: Partial<Contenu>) => contenu({ type: "reponse", plateformes: [], ...x });
+    const o = organiser([
+      r({ cle: "rep-recente", prevu_le: "2026-11-30", lien: "https://www.reddit.com/r/vosfinances/comments/abc" }),
+      r({ cle: "rep-semaine-passee", prevu_le: "2026-11-23" }),
+      r({ cle: "rep-trop-vieille", prevu_le: "2026-11-10" }),
+      r({ cle: "rep-sans-date" }),
+      r({ cle: "rep-publiee", prevu_le: "2026-11-30", statut: "publie", publie_le: "2026-11-30T08:00:00Z" }),
+      contenu({ cle: "sans-date" }),
+    ], MAINTENANT);
+    expect(o.reponses.map((x) => x.cle)).toEqual(["rep-recente", "rep-semaine-passee", "rep-sans-date"]);
+    expect(o.prets.map((x) => x.cle)).toEqual(["sans-date"]);
+    expect(o.semaine).toEqual([]);
+    expect(o.publies.map((x) => x.cle)).toEqual(["rep-publiee"]);
+  });
+
+  it("le lien d'une question : https seulement, borné, vidable", () => {
+    const base = { cle: "rep-1", type: "reponse", titre: "Devis salle de bain correct ?" };
+    expect(validerContenu({ ...base, lien: " https://forum.exemple.fr/q/12 " }).contenu?.lien).toBe("https://forum.exemple.fr/q/12");
+    expect(validerContenu({ ...base, lien: null }).contenu?.lien).toBeNull();
+    for (const mauvais of ["http://forum.exemple.fr", "javascript:alert(1)", "https://a b", "https://" + "x".repeat(500), 12])
+      expect(validerContenu({ ...base, lien: mauvais }).erreurs?.[0]).toMatch(/lien illisible/);
+    expect(lireContenu({ ...base, statut: "pret", plateformes: [], titres_youtube: [], stats: {}, lien: "javascript:alert(1)" })?.lien).toBeNull();
+    expect(statutParDefaut("reponse")).toBe("pret");
+  });
+});
+
+describe("la migration 0024", () => {
+  it("ajoute courtier et chasseur aux cibles, le type « reponse » et la colonne lien, avec son retour", () => {
+    const sql = readFileSync("supabase/migrations/0024_cibles_courtier_reponses.sql", "utf8");
+    expect(sql).toMatch(/check \(cible in \('artisan', 'agence', 'architecte', 'societe', 'createur', 'courtier', 'chasseur'\)\)/);
+    expect(sql).toMatch(/check \(type in \('episode', 'extrait', 'publication', 'carrousel', 'reponse'\)\)/);
+    expect(sql).toMatch(/add column if not exists lien text/);
+    expect(sql).not.toMatch(/create policy/i);
+    const retour = readFileSync("supabase/migrations/0024_cibles_courtier_reponses_retour.sql", "utf8");
+    expect(retour).toMatch(/drop column if exists lien/);
+    expect(retour).toMatch(/cible = 'societe'/);
   });
 });
 
