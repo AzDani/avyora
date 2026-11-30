@@ -438,7 +438,9 @@ describe("page /accompagnement-travaux", () => {
     expect(src).toContain('founder: { "@id": `${siteUrl}/#fondateur` }');
     expect(src).toContain('name: "Daniel Leal"');
     const code = src.split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("\n");
-    expect(code).not.toMatch(/alumniOf|sameAs/);
+    expect(code).not.toMatch(/alumniOf/);
+    // sameAs : seulement de vrais profils publics, donnés par Dani (LinkedIn, 30/11/2026)
+    expect(code).toContain('sameAs: ["https://www.linkedin.com/in/daniel-leal-a0683818b/"]');
   });
 });
 

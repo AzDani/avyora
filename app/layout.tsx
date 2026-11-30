@@ -100,8 +100,9 @@ const orgJsonLd = {
     },
     /**
      * Le fondateur, déclaré une fois ici (la page /accompagnement-travaux s'y réfère). Des faits seulement : son nom
-     * (déjà dans les mentions légales), son rôle, son ancien métier. Pas de `sameAs` sans vrai profil public (TODO
-     * Dani : son LinkedIn), pas d'`alumniOf` (réservé aux établissements d'enseignement).
+     * (déjà dans les mentions légales), son rôle, son ancien métier. `sameAs` : ses VRAIS profils publics seulement (LinkedIn
+     * donné par Dani le 30/11/2026 ; YouTube, Instagram, TikTok à ajouter quand il les donne), pas d'`alumniOf` (réservé aux
+     * établissements d'enseignement).
      */
     {
       "@type": "Person",
@@ -110,6 +111,7 @@ const orgJsonLd = {
       jobTitle: "Fondateur d'AVYORA",
       description: "Entrepreneur en rénovation, ancien chef de chantier : 8 ans sur les chantiers",
       worksFor: { "@id": `${siteUrl}/#organization` },
+      sameAs: ["https://www.linkedin.com/in/daniel-leal-a0683818b/"],
     },
     {
       "@type": "WebSite",
