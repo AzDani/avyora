@@ -184,3 +184,14 @@ describe("presence · historique de la journée", () => {
     expect(conf).toContain("48 heures au plus pour l&apos;historique de la journée");
   });
 });
+
+import { dureeVisite } from "@/lib/duree-visite";
+describe("la durée d'une visite du jour", () => {
+  it("se lit comme un humain : moins d'une minute, des minutes, des heures", () => {
+    const t = Date.parse("2026-11-30T10:00:00Z");
+    expect(dureeVisite(t, t + 35_000)).toBe("< 1 min");
+    expect(dureeVisite(t, t + 9 * 60_000 + 50_000)).toBe("9 min");
+    expect(dureeVisite(t, t + 65 * 60_000)).toBe("1 h 05");
+    expect(dureeVisite(t, t - 1000)).toBe("< 1 min");
+  });
+});

@@ -103,8 +103,8 @@ describe("bureaux virtuels : le contenu des pièces", () => {
       ] },
     }));
     const [membre, anonyme] = d.pieces.accueil.visiteursJour!;
-    expect(membre).toMatchObject({ qui: "marie.travaux", lien: `/admin/inscrits/${uid}`, lieu: "Lyon, France", heures: "09:15 → 09:40", plus: 2 });
-    expect(anonyme).toMatchObject({ qui: "Visiteur sans compte", lien: null, lieu: "Lieu inconnu", heures: "08:03", pages: "Éditeur de plan", plus: 0 });
+    expect(membre).toMatchObject({ qui: "marie.travaux", lien: `/admin/inscrits/${uid}`, lieu: "Lyon, France", heures: "09:15 → 09:40", duree: "25 min", plus: 2 });
+    expect(anonyme).toMatchObject({ qui: "Visiteur sans compte", lien: null, lieu: "Lieu inconnu", heures: "08:03", duree: "< 1 min", pages: "Éditeur de plan", plus: 0 });
   });
 
   it("une source illisible n'emporte que sa pièce, et rien n'est chiffré dans la comptabilité ni le planning", () => {

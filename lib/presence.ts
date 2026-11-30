@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { Redis } from "@upstash/redis";
+export { dureeVisite } from "@/lib/duree-visite";
 
 /**
  * Visiteurs en ligne (compteur de l'admin, 22/11/2026), sur le modèle de Vercel Analytics : aucun cookie ajouté,

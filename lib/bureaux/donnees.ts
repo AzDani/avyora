@@ -1,6 +1,6 @@
 import type { AdminInscrit, AdminPlan } from "@/lib/data/admin";
 import type { ArtisanListe, DemandeAdmin } from "@/lib/data/reseau";
-import type { EnLigne, Journee } from "@/lib/presence";
+import { dureeVisite, type EnLigne, type Journee } from "@/lib/presence";
 import { depuis, nomPage, type DemandeAccompagnement } from "@/lib/admin/outils";
 import { joursAvantFinDecennale } from "@/lib/reseau/artisan";
 import { aujourdhuiParis } from "@/lib/reseau/candidature";
@@ -56,7 +56,7 @@ export type PieceBureaux = {
 };
 
 /** Un visiteur du jour, prêt à afficher : un membre (son pseudo ou son e-mail, lien vers sa fiche) ou « Visiteur sans compte ». */
-export type VisiteurJourBureaux = { qui: string; lien: string | null; lieu: string; heures: string; pages: string; plus: number };
+export type VisiteurJourBureaux = { qui: string; lien: string | null; lieu: string; heures: string; duree: string; pages: string; plus: number };
 /** Au-delà, la liste du panneau est coupée (le total reste juste). */
 export const MAX_VISITEURS_JOUR = 150;
 
@@ -463,6 +463,7 @@ export function visiteursDuJour(journee: Journee, inscrits: AdminInscrit[]): Vis
       lien: v.userId ? `/admin/inscrits/${v.userId}` : null,
       lieu: [v.ville, nomPays(v.pays)].filter(Boolean).join(", ") || "Lieu inconnu",
       heures: a === d ? a : `${a} → ${d}`,
+      duree: dureeVisite(v.arrivee, v.dernier),
       pages: v.pages.slice(-3).map(nomPage).join(" → "),
       plus: Math.max(0, v.pages.length - 3),
     };

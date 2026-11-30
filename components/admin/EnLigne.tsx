@@ -1,5 +1,6 @@
 "use client";
 
+import { dureeVisite } from "@/lib/duree-visite";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { nomPage } from "@/lib/admin/outils";
@@ -236,6 +237,7 @@ function Journee({ etat }: { etat: EtatJour }) {
               <span className="min-w-0 truncate text-muted">{lieu(v)}</span>
               <span className="num whitespace-nowrap text-[12px] text-faint">
                 {heureParis(v.arrivee) === heureParis(v.dernier) ? heureParis(v.arrivee) : `${heureParis(v.arrivee)} → ${heureParis(v.dernier)}`}
+                <span className="ml-1.5 font-semibold text-muted">· {dureeVisite(v.arrivee, v.dernier)}</span>
               </span>
               <span className="min-w-0 truncate text-ink" title={v.pages.map(nomPage).join(" → ")}>
                 {v.pages.slice(-3).map(nomPage).join(" → ")}

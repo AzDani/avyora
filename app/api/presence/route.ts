@@ -33,8 +33,9 @@ export async function POST(req: Request) {
       const jour = aujourdhuiParis();
       const signal = { id: userId ? `u:${userId}` : empreinte(ip, ua ?? "", jour, sel), chemin, ...geo(h), ...(userId ? { userId } : {}) };
       // `?j=1` : le navigateur demande aussi la trace de la journée (arrivée sur une page, puis ≈ toutes les 2 min 30).
-      const journee = new URL(req.url).searchParams.get("j") === "1";
-      await Promise.all([signaler(signal), journee ? noterJournee(signal, jour) : null]);
+      // `&fin=1` : l'onglet vient d'être caché ou fermé ; on note l'heure de départ (durée de visite), sans le compter en ligne.
+      const q = new URL(req.url).searchParams, journee = q.get("j") === "1", fin = q.get("fin") === "1";
+      await Promise.all([fin ? null : signaler(signal), journee ? noterJournee(signal, jour) : null]);
     }
   } catch (e) {
     console.warn("[presence] signal perdu :", (e as Error).message);

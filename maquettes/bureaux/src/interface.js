@@ -77,7 +77,7 @@ function visiteursJourHtml(p) {
   if (!visiteursOuverts) return tete;
   if (!vs.length) return tete + '<p class="mission">Personne depuis minuit (heure de Paris).</p>';
   return tete + '<ul class="liste visiteurs">' + vs.map((v) => "<li" + (v.lien ? ' class="lien"' : "") + ">" + (v.lien ? '<a href="' + v.lien + '">' : "") +
-    '<div class="t"><b>' + v.qui + "</b><span>" + v.lieu + " · " + v.heures + "</span><span>" + (v.pages || "—") + (v.plus ? " (+" + v.plus + ")" : "") + "</span></div>" +
+    '<div class="t"><b>' + v.qui + "</b><span>" + v.lieu + " · " + v.heures + (v.duree ? ' · <b class="duree">' + v.duree + "</b>" : "") + "</span><span>" + (v.pages || "—") + (v.plus ? " (+" + v.plus + ")" : "") + "</span></div>" +
     '<span class="puce ' + (v.lien ? "bon" : "vide") + '">' + (v.lien ? "membre" : "visiteur") + "</span>" + (v.lien ? "</a>" : "") + "</li>").join("") + "</ul>" +
     '<p class="mission">Depuis minuit, heure de Paris. Les visiteurs sans compte restent anonymes.</p>';
 }
