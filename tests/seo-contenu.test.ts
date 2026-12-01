@@ -290,7 +290,7 @@ describe("sitemap : lastmod réel, /projets/nouveau retiré", () => {
     const { LEGAL_MAJ } = await import("@/lib/prix-maj");
     const mois = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
     for (const [slug, date] of Object.entries(LEGAL_MAJ)) {
-      const m = lire(`app/(legal)/${slug}/page.tsx`).match(/Dernière mise à jour : [^\n]*?(\d{1,2}) (\p{L}+) (\d{4})/u);
+      const m = lire(`app/(legal)/${slug}/page.tsx`).match(/Dernière mise à jour : [^\n]*?(\d{1,2})(?:er)? (\p{L}+) (\d{4})/u);
       expect(m, slug).not.toBeNull();
       const iso = `${m![3]}-${String(mois.indexOf(m![2]) + 1).padStart(2, "0")}-${m![1].padStart(2, "0")}`;
       expect(iso, slug).toBe(date);
