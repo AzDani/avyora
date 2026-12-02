@@ -97,6 +97,8 @@ const orgJsonLd = {
       email: "contact@getavyora.fr",
       areaServed: "FR",
       founder: { "@id": `${siteUrl}/#fondateur` },
+      /** Profils publics de la marque seulement (page LinkedIn donnée par Dani le 03/12/2026 ; YouTube, Instagram à ajouter quand il les donne). */
+      sameAs: ["https://www.linkedin.com/company/avyora-fr/"],
     },
     /**
      * Le fondateur, déclaré une fois ici (la page /accompagnement-travaux s'y réfère). Des faits seulement : son nom
