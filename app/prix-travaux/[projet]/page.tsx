@@ -562,7 +562,7 @@ export default async function PrixTravaux({ params }: { params: Promise<{ projet
               villes pointent vers leur page /prix-renovation, qui est indexable. */}
           <div className="chips">
             {MATRIX_VILLES.filter((x) => matriceIndexable(x.slug)).map((x) => (
-              <Link key={x.slug} href={`/prix-travaux/${p.slug}/${x.slug}`}>{x.nom}</Link>
+              <Link key={x.slug} href={`/prix-travaux/${p.slug}/${x.slug}`}>{`Prix ${p.titre} à ${x.nom}`}</Link>
             ))}
           </div>
           <div className="chips">
