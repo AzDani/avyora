@@ -8,13 +8,58 @@ import { seoMeta } from "@/lib/seo-og";
  * de mise en relation doit publier (art. L111-7 du Code de la consommation). Aucun chiffre inventé : pas de volume de
  * demandes promis, pas d'avis. En français : le réseau est en France.
  */
+/* SEO (go de Dani le 02/12/2026) : le titre vise ce que tape un artisan (« trouver des chantiers », « trouver des
+   clients »), la description tient sous 160 caractères, et la page tutoie partout comme le reste du site. */
 export const metadata: Metadata = seoMeta({
-  title: "Artisans : rejoignez le Réseau AVYORA",
+  title: "Artisan : trouver des chantiers et des clients",
   description:
-    "Recevez des demandes de devis de clients qui ont déjà estimé leurs travaux. Réseau fermé d'artisans vérifiés (SIRET, décennale, entretien), 3 artisans maximum par demande, gratuit pendant le lancement.",
+    "Artisan, reçois des demandes de devis de clients qui ont déjà chiffré leurs travaux. Réseau d'artisans vérifiés, 3 au plus par demande, gratuit au lancement.",
   path: "/reseau-artisans",
   type: "website",
 });
+
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ?? (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+
+/* FAQ visible ET balisée : les deux viennent de ce tableau, pour que le JSON-LD reste identique au texte affiché.
+   Que des faits déjà écrits sur la page : aucun volume de demandes promis. */
+const FAQ = [
+  { q: "Combien coûte le Réseau AVYORA pour un artisan ?", a: "Rien pendant le lancement : aucun abonnement, aucune commission sur tes travaux. Si cela change un jour, tu seras prévenu 30 jours avant, libre de partir." },
+  { q: "Comment trouver des chantiers avec AVYORA ?", a: "Des particuliers et des investisseurs de ton département estiment leurs travaux sur AVYORA, puis demandent des devis à des artisans vérifiés. Tu reçois les demandes de tes départements et de tes métiers, avec les postes, les quantités et le budget estimé, et tu acceptes ou tu refuses librement." },
+  { q: "À combien d'artisans une demande est-elle envoyée ?", a: "Trois au plus. C'est le client qui choisit ses artisans, et ses coordonnées ne sont jamais revendues. Elles s'affichent quand tu acceptes la demande." },
+  { q: "Quelles sont les conditions pour entrer dans le réseau ?", a: "Un SIRET actif, une assurance décennale en cours couvrant tes métiers, des photos de chantiers réalisés, et un entretien téléphonique avec Daniel, le fondateur, qui valide chaque candidature lui-même. Postuler prend une dizaine de minutes." },
+  { q: "Peut-on payer pour être mieux placé ?", a: "Non. Les artisans sont proposés en commençant par ceux qui ont reçu le moins de demandes, pour répartir équitablement. La note et les avis sont affichés au client mais ne changent pas cet ordre." },
+  { q: "Combien de demandes vais-je recevoir ?", a: "Le réseau démarre : le nombre de demandes dépend des clients de ta zone et de tes métiers, AVYORA ne promet pas de volume. En contrepartie, tu dois répondre à chaque demande reçue sous 5 jours, en l'acceptant ou en la refusant." },
+];
+
+const JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Service",
+      "@id": `${siteUrl}/reseau-artisans#service`,
+      name: "Réseau AVYORA pour les artisans",
+      serviceType: "Mise en relation entre artisans et particuliers",
+      description: "Demandes de devis de clients qui ont déjà chiffré leurs travaux, envoyées à 3 artisans vérifiés au plus. Gratuit pendant le lancement.",
+      url: `${siteUrl}/reseau-artisans`,
+      inLanguage: "fr-FR",
+      provider: { "@id": `${siteUrl}/#organization` },
+      areaServed: { "@type": "Country", name: "France" },
+      audience: { "@type": "BusinessAudience", audienceType: "Artisans et entreprises du bâtiment" },
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Accueil", item: `${siteUrl}/` },
+        { "@type": "ListItem", position: 2, name: "Réseau AVYORA pour les artisans", item: `${siteUrl}/reseau-artisans` },
+      ],
+    },
+  ],
+};
 
 const h2 = "text-[22px] font-semibold tracking-tight text-ink sm:text-[26px]";
 
@@ -35,12 +80,13 @@ const ETAPES = [
 export default function ReseauArtisans() {
   return (
     <div lang="fr" className="space-y-14 py-2 sm:space-y-20">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c") }} />
       {/* Accroche + exemple de demande reçue */}
       <section className="grid items-center gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
         <div>
           <p className="eyebrow">Réseau AVYORA · pour les artisans</p>
           <h1 className="mt-2 text-[32px] font-semibold leading-[1.1] tracking-tight text-ink [text-wrap:balance] sm:text-[44px]">
-            Des clients qui savent ce qu&apos;ils veulent, et combien ça coûte.
+            Trouve des clients qui savent ce qu&apos;ils veulent, et combien ça coûte.
           </h1>
           <p className="mt-4 max-w-[58ch] text-[16px] leading-relaxed text-muted">
             Sur AVYORA, particuliers et investisseurs estiment leurs travaux poste par poste avant de signer. Quand ils
@@ -152,6 +198,22 @@ export default function ReseauArtisans() {
               travaux. Le détail figure dans les <Link href="/conditions-reseau" className="font-semibold text-brand-700 underline">conditions du Réseau AVYORA</Link>.
             </p>
           </div>
+        </div>
+      </section>
+
+      {/* FAQ dépliée (règle du site : le texte balisé doit être visible) */}
+      <section aria-labelledby="faq">
+        <h2 id="faq" className={h2}>Questions fréquentes des artisans</h2>
+        <div className="mt-5 divide-y divide-line rounded-3xl border border-line bg-surface">
+          {FAQ.map((f) => (
+            <details key={f.q} open className="group px-5 py-4 sm:px-6">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 text-[16px] font-semibold text-ink">
+                {f.q}
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" className="shrink-0 text-faint transition-transform group-open:rotate-180"><path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              </summary>
+              <p className="mt-2 text-[15.5px] leading-relaxed text-muted">{f.a}</p>
+            </details>
+          ))}
         </div>
       </section>
 
