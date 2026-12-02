@@ -275,6 +275,10 @@ export default async function PrixVille({ params }: { params: Promise<{ ville: s
         <Link href={lienTravaux("remplacement-fenetres")} className="font-medium text-brand-600 hover:underline">{`remplacement de fenêtres à ${v.nom}`}</Link>{" "}·{" "}
         <Link href="/prix-travaux" className="font-medium text-brand-600 hover:underline">tous les travaux</Link>.
       </p>
+      <p>
+        {`Tu achètes un bien à rénover à ${v.nom} ? `}
+        <Link href="/avis-travaux-avant-achat" className="font-medium text-brand-600 hover:underline">Fais regarder les travaux avant ton offre</Link>.
+      </p>
 
       {/* Deux blocs (lib/villes.ts, villesProches) : « autour de » ne liste que des villes à moins de
           RAYON_PROCHES_KM ; la rotation de maillage, elle, est titrée honnêtement « ailleurs en France ». */}

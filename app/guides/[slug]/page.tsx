@@ -362,6 +362,12 @@ function BodyAppartement() {
         (réseaux vétustes, humidité, amiante avant 1997), la <strong>redistribution</strong> (abattre des cloisons ou un
         mur porteur), et la <strong>région</strong>.
       </p>
+      <p>
+        Tu veux redistribuer les pièces ?{" "}
+        <Link href="/faire-dessiner-plan-maison">Fais dessiner le plan 2D</Link>{" "}de l&apos;existant et du projet, pour
+        comparer les devis sur la même base. Tu n&apos;as pas encore acheté ?{" "}
+        <Link href="/avis-travaux-avant-achat">Fais regarder les travaux avant ton offre</Link>.
+      </p>
 
       <VillesLink />
 
@@ -484,7 +490,9 @@ function BodyMaison() {
         Tout se joue avant l&apos;offre : chiffrer les travaux poste par poste, avec une marge pour les imprévus.{" "}
         <Link href="/accompagnement-achat-revente" className="font-medium text-brand-600 hover:underline">
           Fais-toi accompagner par quelqu&apos;un qui a acheté, rénové et revendu des maisons
-        </Link>{" "}: le premier appel est gratuit.
+        </Link>{" "}: le premier appel est gratuit. Pour une maison que tu achètes pour y vivre,{" "}
+        <Link href="/avis-travaux-avant-achat" className="font-medium text-brand-600 hover:underline">l&apos;avis travaux avant achat</Link>{" "}
+        fait le point sur les travaux en un appel, avant ton offre.
       </p>
 
       <Faq items={faq} />
@@ -570,6 +578,12 @@ function BodyOrdre() {
       <p>
         Tu veux un <Link href="/accompagnement-travaux">plan d&apos;attaque de ton chantier</Link>{" "}adapté à ton
         projet ? Un ancien chef de chantier peut le construire avec toi, le premier appel est gratuit.
+      </p>
+      <p>
+        Tu ne peux pas être sur place pendant les travaux ?{" "}
+        <Link href="/suivi-de-chantier">Le suivi de chantier à distance</Link>{" "}fait le point chaque semaine en visio.
+        Et pour savoir quoi vérifier avant de refermer les murs,{" "}
+        <Link href="/conseil-technique-travaux">demande un conseil technique</Link>.
       </p>
 
       <Cta label="Chiffrer ta rénovation, lot par lot" />
@@ -704,6 +718,12 @@ function BodyDevis() {
         Un doute sur un devis précis ?{" "}
         <Link href="/relecture-devis-travaux">Fais-le relire par quelqu&apos;un qui a écrit des devis</Link>{" "}: le premier appel est
         gratuit.
+      </p>
+      <p>
+        Pas encore de devis ?{" "}
+        <Link href="/estimation-budget-travaux">Fais vérifier ton budget poste par poste</Link>{" "}avant de consulter les
+        artisans. Une fois le devis signé,{" "}
+        <Link href="/suivi-budget-travaux">le suivi de budget</Link>{" "}compare chaque facture à ce qui était prévu.
       </p>
 
       <Faq items={faqDevis()} />
