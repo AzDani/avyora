@@ -758,6 +758,15 @@ export function trouverArtisan(acces: string): PageService {
     h1: "Trouve un artisan vérifié pour tes travaux.",
     intro:
       "Le Réseau AVYORA réunit des artisans vérifiés un par un par Daniel, ancien chef de chantier. Tu choisis jusqu'à 3 artisans de ton département ; ceux qui acceptent ta demande te contactent pour établir leur devis.",
+    pourQui: {
+      titre: "Pour qui",
+      items: [
+        "Tu as des travaux à faire et tu ne connais pas d'artisan dans ta région.",
+        "Tu as déjà été déçu par une entreprise et tu veux des artisans vérifiés avant de les appeler.",
+        "Tu veux des devis comparables, établis sur la même liste de travaux.",
+        "Tu ne veux pas que ton numéro soit envoyé à dix entreprises.",
+      ],
+    },
     liste: {
       titre: "Ce que nous vérifions",
       items: [
@@ -791,6 +800,9 @@ export function trouverArtisan(acces: string): PageService {
     liens: [
       { href: "/reseau-artisans#criteres", label: "Nos critères de référencement" },
       { href: "/relecture-devis-travaux", label: "Faire vérifier un devis reçu" },
+      { href: "/estimation-travaux", label: "Estimer tes travaux avant de demander des devis" },
+      { href: "/guides/verifier-devis-travaux", label: "Ce que doit contenir un devis" },
+      { href: "/suivi-de-chantier", label: "Faire suivre ton chantier à distance" },
       { href: "/reseau-artisans", label: "Tu es artisan ? Rejoins le réseau" },
     ],
     faq: [
@@ -809,6 +821,22 @@ export function trouverArtisan(acces: string): PageService {
       {
         q: "Pourquoi 3 artisans au plus par demande ?",
         a: "Pour que chaque artisan sache qu'il a une vraie chance, et prenne le temps de bien répondre. Une demande envoyée à dix entreprises reçoit des réponses rapides et peu travaillées.",
+      },
+      {
+        q: "Combien de devis demander pour ses travaux ?",
+        a: "Deux ou trois devis suffisent pour comparer, à condition qu'ils portent sur les mêmes travaux. C'est pour cela qu'une demande va à 3 artisans au plus, et que ton estimation AVYORA peut leur servir de base commune : les devis parlent alors des mêmes postes.",
+      },
+      {
+        q: "Que vérifier sur un devis avant de signer ?",
+        a: "Le détail poste par poste avec les quantités et les prix unitaires, ce qui est fourni ou non, le taux de TVA appliqué, les délais et les conditions de paiement. Un poste flou ou un forfait global sans détail mérite une question écrite avant de signer.",
+      },
+      {
+        q: "Mes coordonnées sont-elles transmises aux artisans ?",
+        a: "Seulement à ceux qui acceptent ta demande, et elles ne sont jamais revendues. Les artisans qui refusent ne les voient pas.",
+      },
+      {
+        q: "Combien coûte la demande de devis ?",
+        a: `${acces} Les artisans, eux, ne paient pas pour être mieux placés : le premier affiché est celui qui a reçu le moins de demandes.`.trim(),
       },
       {
         q: "Et s'il n'y a pas d'artisan dans mon département ?",
