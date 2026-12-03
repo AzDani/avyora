@@ -50,5 +50,11 @@ revoke all on public.activity_log from anon, authenticated;
 --    (TRUNCATE, que la RLS ne bloque pas), comme pour reseau_* et stripe_events.
 revoke all on public.admin_charges, public.admin_rendez_vous, public.admin_claude_releves, public.admin_agents_appels,
   public.admin_prospects, public.admin_seo_releves, public.admin_seo_rapports, public.admin_agents_journal,
-  public.admin_routine_ceo, public.admin_reseaux_contenus, public.moteur_prix
+  public.admin_routine_ceo, public.admin_reseaux_contenus
   from anon, authenticated;
+-- moteur_prix (0002) n'existe pas dans toutes les bases : on ne la touche que si elle est là.
+do $$ begin
+  if to_regclass('public.moteur_prix') is not null then
+    execute 'revoke all on public.moteur_prix from anon, authenticated';
+  end if;
+end $$;
