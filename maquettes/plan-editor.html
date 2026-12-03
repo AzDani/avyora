@@ -1351,6 +1351,33 @@ body.v3plein .v3{position:fixed;inset:0;z-index:19}
 .v3msg h4{margin:0 0 6px;font-size:var(--fs-l);font-weight:700;color:var(--ink)}
 .v3msg p{margin:0;font-size:var(--fs-m);color:var(--muted);line-height:1.5}
 .v3msg .btnrow{display:flex;gap:var(--sp-2);margin-top:14px}
+/* D80 · la lumière et la photo de la 3D, la boussole du plan */
+.v3pop{position:absolute;top:calc(var(--sp-3) + var(--h-l) + 10px);right:var(--sp-3);z-index:4;width:312px;max-width:calc(100% - 24px);background:var(--white);border:1px solid var(--line);border-radius:var(--r-m);box-shadow:0 10px 30px rgba(20,18,60,.16);padding:14px;display:grid;gap:12px;font-size:var(--fs-m);color:var(--ink)}
+.v3pop[hidden]{display:none}
+.v3pop h4{margin:0;font-size:var(--fs-m);font-weight:700;color:var(--ink)}
+.v3pop .lig{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.v3pop label{font-weight:600;color:var(--ink2)}
+.v3pop output{font-variant-numeric:tabular-nums;font-size:13px;color:var(--ink);text-align:right}
+.v3pop input[type=range]{width:100%;margin:6px 0 0;accent-color:var(--brand)}
+.v3pop .v3x{display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:var(--r-s);background:transparent;color:var(--ink2);cursor:pointer;padding:0}
+.v3pop .v3x:hover{background:rgba(30,27,75,.06)}
+.v3pop .v3x .ico{width:16px;height:16px}
+.v3seg{display:flex;gap:2px;background:rgba(30,27,75,.06);border-radius:var(--r-s);padding:2px}
+.v3seg button{flex:1;min-height:30px;padding:0 6px;border:0;border-radius:6px;background:transparent;font:inherit;font-size:13px;font-weight:600;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.v3seg button.on{background:var(--white);color:var(--ink);box-shadow:0 1px 2px rgba(20,18,60,.12)}
+.v3seg button:disabled{cursor:default}
+.v3pop button:focus-visible,.v3pop input:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.v3pop .note{margin:0;font-size:12.5px;color:var(--ink2);line-height:1.45}
+.v3pop[data-atelier] .solaire{opacity:.45}
+.v3barre.r7 .v3lum .v3t{display:none}
+.boussole{position:absolute;right:14px;top:44px;z-index:3;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--white);box-shadow:var(--sh-2);display:grid;place-items:center;cursor:pointer;padding:0;color:var(--ink)}
+.boussole[hidden]{display:none}
+.boussole:hover{border-color:var(--brand)}
+.boussole:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.boussole svg{width:34px;height:34px;transition:transform .2s ease}
+.boussolePop{top:96px;right:14px;width:280px}
+body.v3on .boussole,body.v3on .boussolePop{display:none}
+@media (prefers-reduced-motion:reduce){.boussole svg{transition:none}}
 </style>
 
 <div class="top" role="banner">
@@ -1408,7 +1435,7 @@ body.v3plein .v3{position:fixed;inset:0;z-index:19}
     <p id="cvAide" class="sr-only">Au clavier : Alt + flèches (Option + flèches sur Mac) passent d'une pièce, d'un mur, d'une ouverture ou d'un équipement à l'autre ; Entrée ouvre sa fiche ; Maj + F10 ouvre le menu de ses actions ; les flèches déplacent l'élément choisi ; Échap annule le geste en cours, revient à la Sélection, puis désélectionne ; Tab quitte le plan.</p>
     <div id="cvAnnonce" class="sr-only" aria-live="polite" aria-atomic="true"></div>
     <!-- D62 · la barre d'actions de l'élément choisi (près de lui) et le menu du clic droit : après le canvas dans le DOM -->
-    <div class="selbar" id="selbar" role="toolbar" aria-label="Actions sur l'élément choisi" aria-orientation="horizontal" hidden></div>
+    <div class="selbar" id="selbar" role="toolbar" aria-label="Actions sur l'élément choisi" aria-orientation="horizontal" hidden></div><button type="button" id="boussole" class="boussole" onclick="ouvrirBoussole()" aria-label="Orientation de la maison" data-tip="Orientation de la maison" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15.5" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="1.5"/><path d="M20 7.5l4.2 12.5h-8.4z" fill="#1E1B4B"/><path d="M20 32.5l-4.2-12.5h8.4z" fill="#1E1B4B" fill-opacity=".22"/><text x="20" y="5.6" text-anchor="middle" font-size="6.5" font-weight="700" fill="#1E1B4B" font-family="inherit">N</text></svg></button>
     <div class="mpop ctxmenu" id="ctxMenu" role="menu" aria-label="Actions" tabindex="-1" hidden></div>
     <!-- D61 · la tête du plan (après le canvas dans le DOM : l'outil actif reste à moins de 15 Tab du plan) : la bande
          de contexte (niveaux à gauche, vues et légende à droite), puis la barre d'options de l'outil actif -->
@@ -1542,6 +1569,8 @@ const MAC=(()=>{try{return /mac|iphone|ipad|ipod/i.test((navigator.userAgentData
 function toucheMac(s){if(!MAC||s==null)return s;return String(s).replace(/Ctrl[ +](?=[A-Z](?![a-zà-ÿ]))/g,'⌘').replace(/<kbd>Ctrl<\/kbd>/g,'<kbd>⌘</kbd>').replace(/Ctrl \+ /g,'⌘ + ');}
 const ICO_A='<g stroke-linecap="butt" stroke-linejoin="miter">',ICO_Z='</g>',ICO_P='fill="currentColor" stroke="none"';
 const ICONS={
+  soleil:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  photo:'<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
   corbeille:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/>',
   toit:'<path d="M2.5 12 12 4l9.5 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>',
   surface:'<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 12l8-8M4 20 20 4M12 20l8-8" stroke-width="1.25"/>', /* D64 : une pièce hachurée — plus les coins d'« Ajuster » */
@@ -7554,7 +7583,7 @@ function fermerAidePF(){aidePF='fermee';try{localStorage.setItem('avyora-plan-ai
 function ouvrirAidePF(){aidePF='ouverte';draw();renderPanel();}
 /* D70 : un clic dans le plan replie la carte dépliée en pastille (elle laisse passer ce clic : il dessine) */
 cv.addEventListener('pointerdown',()=>{if(estPlanFinal()&&(aidePF==='auto'||aidePF==='ouverte')){const a=document.getElementById('aidePF');if(a&&!a.hidden&&a.dataset.etat==='carte')aidePF='pliee';}},true);
-function render(){majTypePlan();majTypeTop();renderTools();renderLevels();renderOptions();renderPanel();lastHint=null;draw();majAnnuler();document.getElementById('pname').value=state.name;if(v3.ouvert)v3Rafraichir(); /* D71 : la 3D se reconstruit si le plan a changé */}
+function render(){majBoussole();majTypePlan();majTypeTop();renderTools();renderLevels();renderOptions();renderPanel();lastHint=null;draw();majAnnuler();document.getElementById('pname').value=state.name;if(v3.ouvert)v3Rafraichir(); /* D71 : la 3D se reconstruit si le plan a changé */}
 /* D70 · Annuler et Rétablir disent l'historique à chaque écriture du plan (save) : un mur tracé (addWall) n'appelle pas render,
    et le bouton Annuler restait grisé après la première pièce fermée — Rétablir allumé à vide après un nouveau tracé */
 function majAnnuler(){const u=document.getElementById('undoBtn'),r=document.getElementById('redoBtn');if(u)u.disabled=!history.length;if(r)r.disabled=!future.length;}
@@ -9972,6 +10001,36 @@ window.addEventListener('resize',resize);window.addEventListener('resize',()=>ma
    la densité, et la taille réelle de la zone de dessin (poignées du panneau comprises). */
 (function suivreDensite(){try{const m=matchMedia(`(resolution: ${devicePixelRatio}dppx)`);m.addEventListener('change',()=>{resize();suivreDensite();},{once:true});}catch{}})();
 if(window.ResizeObserver){let roT=0;new ResizeObserver(()=>{cancelAnimationFrame(roT);roT=requestAnimationFrame(()=>{const r=cv.parentElement.getBoundingClientRect();if(Math.abs(r.width*devicePixelRatio-cv.width)>1||Math.abs(r.height*devicePixelRatio-cv.height)>1)resize();});}).observe(document.getElementById('stage'));}
+/* ═══ D80 · L'ORIENTATION DE LA MAISON ═══
+   state.nord : l'angle du nord, en degrés, dans le sens des aiguilles d'une montre depuis le haut du plan (absent ou 0 : le
+   nord est en haut). La boussole du plan le montre et le règle ; la vue 3D en tire la course du soleil. Il ne change rien au
+   chiffrage. Un réglage glissé fait un seul pas d'annulation (l'état d'avant est noté au premier mouvement). */
+function nordDe(st){const n=+((st||state)||{}).nord;return isFinite(n)?((Math.round(n)%360)+360)%360:0;}
+function texteNord(n){n=((Math.round(+n||0)%360)+360)%360;return n===0?'Nord en haut du plan':n===90?'Nord à droite du plan':n===180?'Nord en bas du plan':n===270?'Nord à gauche du plan':`Nord à ${n}° du haut du plan`;}
+let nordAvant=null;
+function setNord(v,fin){const n=((Math.round(+v||0)%360)+360)%360;if(nordAvant==null)nordAvant=nordDe();
+  if(fin){const a=nordAvant;nordAvant=null;state.nord=a;if(a!==n){history.push(snapshot());if(history.length>80)history.shift();future=[];state.nord=n;save();}}
+  else state.nord=n;
+  majBoussole();remplirBoussole();
+  const o=document.getElementById('v3NordV'),r=document.getElementById('v3Nord');if(o)o.textContent=texteNord(n);if(r){r.setAttribute('aria-valuetext',texteNord(n));if(+r.value!==n)r.value=n;}
+  if(typeof v3Actif==='function'&&v3Actif()){v3MajSoleil();const t=document.querySelector('#v3LumPop .note');if(t)t.textContent=v3TexteSoleil();}}
+function majBoussole(){const b=document.getElementById('boussole');if(!b)return;const n=nordDe(),s=b.querySelector('svg');if(s)s.style.transform=`rotate(${n}deg)`;
+  b.setAttribute('aria-label','Orientation de la maison : '+texteNord(n));b.dataset.tip=texteNord(n)+' · cliquer pour régler';
+  b.hidden=!state.levels.some(l=>l.walls&&l.walls.length);}
+function ouvrirBoussole(force){let p=document.getElementById('boussolePop');const ouvrir=force!=null?force:!(p&&!p.hidden);
+  if(!ouvrir){if(p)p.hidden=true;return;}
+  if(!p){p=document.createElement('div');p.id='boussolePop';p.className='v3pop boussolePop';p.setAttribute('role','dialog');p.setAttribute('aria-label','Orientation de la maison');
+    p.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();ouvrirBoussole(false);const b=document.getElementById('boussole');if(b)b.focus();}});
+    document.addEventListener('pointerdown',e=>{const q=document.getElementById('boussolePop');if(q&&!q.hidden&&!q.contains(e.target)&&!e.target.closest('#boussole'))q.hidden=true;},true);
+    document.getElementById('stage').appendChild(p);}
+  p.hidden=false;remplirBoussole(true);const x=p.querySelector('.v3seg button.on')||p.querySelector('input');if(x)try{x.focus({preventScroll:true});}catch{}}
+function remplirBoussole(tout){const p=document.getElementById('boussolePop');if(!p||p.hidden)return;const n=nordDe();
+  if(!tout&&p.querySelector('#boussoleR')){const o=document.getElementById('boussoleV'),r=document.getElementById('boussoleR');if(o)o.textContent=texteNord(n);if(r&&+r.value!==n)r.value=n;
+    p.querySelectorAll('.v3seg button').forEach(b=>{const on=+b.dataset.v===n;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});return;}
+  p.innerHTML=`<div class="lig"><h4>Où est le nord ?</h4><button type="button" class="v3x" aria-label="Fermer" onclick="ouvrirBoussole(false)">${ico('x')}</button></div>`
+    +`<div class="v3seg" role="group" aria-label="Le nord est">${[[0,'En haut'],[90,'À droite'],[180,'En bas'],[270,'À gauche']].map(([v,t])=>`<button type="button" data-v="${v}" class="${n===v?'on':''}" aria-pressed="${n===v}" onclick="setNord(${v},true)">${t}</button>`).join('')}</div>`
+    +`<div class="lig"><label for="boussoleR">Réglage fin</label><output id="boussoleV" for="boussoleR">${texteNord(n)}</output></div><input type="range" id="boussoleR" min="0" max="355" step="5" value="${n}" oninput="setNord(this.value)" onchange="setNord(this.value,true)">`
+    +`<p class="note">Sert à la vue 3D : le soleil y suit sa vraie course selon l'heure et la saison. Ne change rien au chiffrage.</p>`;}
 /* ═══════════════════════════ D71 · LA VUE 3D ═══════════════════════════
    UNE seule source : la 3D est GÉNÉRÉE depuis le plan (state), à chaque ouverture et à chaque changement du plan. Aucune
    donnée 3D n'est enregistrée, il n'y a pas de second modèle, et rien ici n'écrit dans state : le niveau, la vue (avant /
@@ -10048,8 +10107,8 @@ function v3Ouvrir(){
 function v3Fermer(){
   if(!v3.ouvert)return;
   if(v3.plein)v3BasculerPlein(false);
-  v3.ouvert=false;cancelAnimationFrame(v3.raf);v3.raf=0;v3.anim=null;v3.trav=null;
-  v3QuitterVisite(true);v3Vider();v3MatsTravaux(0);
+  v3.ouvert=false;v3.lum.pop=false;{const lp=document.getElementById('v3LumPop');if(lp)lp.hidden=true;}cancelAnimationFrame(v3.raf);v3.raf=0;cancelAnimationFrame(v3MajSoleilRaf);v3.anim=null;v3.trav=null;
+  v3QuitterVisite(true);v3Vider();v3RenduLiberer();v3MatsTravaux(0);
   if(v3.el)v3.el.hidden=true;document.body.classList.remove('v3on');v3MajBouton();v3PlierPanneau(false);
   /* D74 : rendu au plan par Échap, le plan ne se croit pas atteint au clavier (pas de message « Plan au clavier ») */
   try{cv.classList.add('souris');cv.focus({preventScroll:true});}catch{}draw();}
@@ -10064,7 +10123,7 @@ function v3PlierPanneau(on){if(isMobile())return;const pref=()=>{try{return loca
 function v3Vider(){v3Surligner(null);if(v3.groupe&&v3.scene){v3.scene.remove(v3.groupe);v3Liberer(v3.groupe);}v3.groupe=null;v3.sig='';v3.obst=[];v3.obstTout=[];v3.registre=null;
   if(v3.renderer)v3.renderer.renderLists.dispose();}
 /* D73 · Échap remonte d'un cran : le plein écran, puis la visite (ou la pièce à choisir), puis le plan */
-function v3Echap(){if(v3.plein)v3BasculerPlein(false);else if(v3.mode==='visite'||v3.choix)v3QuitterVisite();else v3Fermer();}
+function v3Echap(){if(v3.lum.pop){v3BasculerLum(false);return;}if(v3.plein)v3BasculerPlein(false);else if(v3.mode==='visite'||v3.choix)v3QuitterVisite();else v3Fermer();}
 function v3Reessayer(){v3Message('charge');v3Charger().then(v3Demarrer,()=>{if(v3.ouvert)v3Message('reseau');});}
 /* Three.js est là : la scène, la construction, le cadrage. Une erreur ici n'est PAS une erreur de réseau, et ne sort jamais
    de la 3D : la 2D reste utilisable (render() appelle la 3D). */
@@ -10116,7 +10175,7 @@ function v3Barre(){
   const b=document.getElementById('v3Barre');if(!b)return;
   const nv=state.levels,pf=estPlanFinal(),H=v3HMax(),c=Math.min(v3.coupe,H),tel=isMobile(),vis=v3.mode==='visite'||v3.choix,dedans=v3.mode==='visite',etat=v3.etat||'',vide=etat==='vide',sans=!!etat;
   /* refaite seulement si ce qu'elle montre change : la refaire pendant qu'on tire le curseur de coupe le lâcherait */
-  const sg=[nv.map(l=>l.name).join('/'),v3.niveau,v3.vue,pf,H,v3ToitPossible(),v3.mode,v3.choix,v3.plein,tel,etat].join('|');if(sg===v3.sigBarre&&b.firstChild){v3Resserrer();return;}v3.sigBarre=sg;
+  const sg=[nv.map(l=>l.name).join('/'),v3.niveau,v3.vue,pf,H,v3ToitPossible(),v3.mode,v3.choix,v3.plein,tel,etat,v3.lum.pop,v3TexteHeure()].join('|');if(sg===v3.sigBarre&&b.firstChild){v3Resserrer();return;}v3.sigBarre=sg;
   const foc=document.activeElement&&b.contains(document.activeElement)?document.activeElement.id:''; /* D73 : refaite, elle rend le focus au même bouton */
   /* D74 : sans scène (chargement, hors ligne, plan vide, erreur), les commandes restent à leur place mais éteintes — grisées,
      hors du clavier — sauf « Retour au plan » ; un plan vide n'a ni Visite ni coupe */
@@ -10136,20 +10195,21 @@ function v3Barre(){
   const coupe=dedans||vide?'':`<div class="v3grp v3coupe"><label class="v3lbl" for="v3Coupe">Coupe</label><input type="range" id="v3Coupe" min="0.3" max="${H}" step="0.05" value="${c}" aria-label="Hauteur de coupe" aria-valuetext="${v3TexteCoupe(c,H)}" oninput="v3ChoisirCoupe(this.value)"${sans?' disabled':''}><output id="v3CoupeV" for="v3Coupe" class="${c>=H-1e-3?'mot':''}">${v3TexteCoupe(c,H)}</output></div>`;
   /* D72 : la toiture d'une rénovation qui la décrit (un Plan final n'en a pas) — un interrupteur, éteint par défaut */
   const toit=!dedans&&!vide&&v3ToitPossible()?`<div class="v3grp v3toit"><button type="button" id="v3Toit" class="${v3.toit?'on':''}" aria-pressed="${v3.toit}" aria-label="Toiture" onclick="v3ChoisirToit()" data-tip="Toiture : la maison fermée, vue du dehors (dernier niveau, murs entiers)"${off}>${ico('toit')}<span class="v3t">Toiture</span></button></div>`:'';
+  const lum=vide?'':`<div class="v3grp v3lum" role="group" aria-label="Lumière et photo"><button type="button" id="v3Lum" class="${v3.lum.pop?'on':''}" aria-expanded="${v3.lum.pop}" aria-controls="v3LumPop" aria-label="Lumière : ${v3TexteHeure()}" data-tip="Lumière : l'heure, la saison, l'orientation de la maison" onclick="v3BasculerLum()"${off}>${ico('soleil')}<span class="v3t">${v3TexteHeure()}</span></button><button type="button" class="v3ic" id="v3Photo" aria-label="Photo" data-tip="Photo : télécharger une image de cette vue, en haute définition" onclick="v3Photo()"${off}>${ico('photo')}</button></div>`; /* D80 */
   const recentrer=v3.mode==='visite'?'Recentrer : revenir à l\'entrée de la visite':'Recentrer : tout le niveau d\'un coup (double-clic dans le vide)';
   /* D74 : « Recentrer » en toutes lettres quand la 3D est large ; le plein écran à part, seul à l'extrême droite */
   const droite=`<div class="v3grp v3droite"><button type="button" class="v3lab" id="v3Recentrer" onclick="v3Cadrer(true)" aria-label="Recentrer la vue" data-tip="${recentrer}"${off}>${ico('ajuster')}<span class="v3t">Recentrer</span></button></div>`
     +`<div class="v3grp v3pe"><button type="button" class="v3ic${v3.plein?' on':''}" id="v3Plein" aria-pressed="${v3.plein}" aria-label="Plein écran" onclick="v3BasculerPlein()" data-tip="${v3.plein?'Quitter le plein écran (Échap)':'Plein écran : la 3D sur toute la fenêtre'}"${off}>${ico(v3.plein?'quitterPleinEcran':'pleinEcran')}</button></div>`;
-  b.innerHTML=retour+mode+niv+vues+coupe+toit+droite;
+  b.innerHTML=retour+mode+niv+vues+coupe+toit+lum+droite;
   if(foc){const x=document.getElementById(foc);if(x)try{x.focus({preventScroll:true});}catch{}}
   v3Resserrer();}
 /* D73 · la barre se resserre par étapes tant qu'elle déborde de la largeur de la 3D (comme la barre du haut, majBarreHaut).
    D74 : dans l'ordre du jury — « Recentrer » en icône (toujours sous 1 100 px de 3D), la coupe sans son mot, les vues en un
    mot, la toiture en icône, Vue aérienne / Visite en icônes, et « Retour au plan » en dernier ; puis, au téléphone, deux lignes */
 function v3Resserrer(){const b=document.getElementById('v3Barre');if(!b||!v3.el||v3.el.hidden)return;
-  b.classList.remove('r0','r1','r2','r3','r4','r5','r6');const trop=()=>b.scrollWidth>b.clientWidth+1;
+  b.classList.remove('r0','r1','r2','r3','r4','r5','r6','r7');const trop=()=>b.scrollWidth>b.clientWidth+1;
   if(v3.el.clientWidth<1100)b.classList.add('r0');
-  for(const c of ['r0','r4','r2','r5','r3','r1','r6'])if(trop())b.classList.add(c);}
+  for(const c of ['r0','r7','r4','r2','r5','r3','r1','r6'])if(trop())b.classList.add(c);}
 function v3ChoisirNiveau(i){if(i===v3.niveau||!state.levels[i])return;v3Fondu();const y0=v3.altitudes[v3.niveau]||0;v3.niveau=i;if(i!==state.levels.length-1)v3.toit=false;v3Barre();v3Rafraichir();
   const dy=(v3.altitudes[i]||0)-y0;
   if(v3.mode==='visite'&&v3.vis){if(v3.camMaquette&&dy){v3.camMaquette.p.y+=dy;v3.camMaquette.t.y+=dy;}
@@ -10168,7 +10228,9 @@ function v3Init(){
   if(v3.renderer)return true;
   const T=window.THREE;let r;
   try{r=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});}catch(e){v3Message('webgl');return false;}
-  r.setPixelRatio(Math.min(2,window.devicePixelRatio||1));r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
+  /* D80 : un rendu sans carte graphique (SwiftShader, llvmpipe…) passe en qualité légère : ombres et matières plus petites, un pixel par pixel */
+  try{const gl=r.getContext(),x=gl.getExtension('WEBGL_debug_renderer_info');v3.leger=/swiftshader|llvmpipe|softpipe|software|basic render/i.test(x?String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)):'');}catch(e){v3.leger=false;}
+  r.setPixelRatio(v3.leger?1:Math.min(2,window.devicePixelRatio||1));r.shadowMap.enabled=true;r.shadowMap.type=v3.leger?T.PCFShadowMap:T.PCFSoftShadowMap;
   if(T.ColorManagement)T.ColorManagement.legacyMode=false;r.outputEncoding=T.sRGBEncoding; /* les couleurs écrites (#1E1B4B…) sont celles qu'on voit */
   /* D74 : un rendu filmique (ACES) — les blancs ne brûlent plus, les murs à l'ombre gardent leur blanc cassé ; l'encre des coupes
      et le survol n'y passent pas (toneMapped:false) : #1E1B4B reste #1E1B4B */
@@ -10182,7 +10244,7 @@ function v3Init(){
      sans ombre, d'azimuts fixes (le long de l'axe nord-sud du plan, de part et d'autre), donnent aux murs perpendiculaires des
      valeurs différentes, même à l'ombre du soleil */
   const ciel=new T.HemisphereLight(0xffffff,0xd8d4cc,V3_LUM.maquette.ciel);sc.add(ciel);
-  const soleil=new T.DirectionalLight(0xfff3e4,V3_LUM.maquette.soleil);soleil.castShadow=true;soleil.shadow.mapSize.set(2048,2048);soleil.shadow.bias=-0.0005;soleil.shadow.normalBias=0.02;
+  const soleil=new T.DirectionalLight(0xfff3e4,V3_LUM.maquette.soleil);soleil.castShadow=true;{const q=v3.leger?1024:isMobile()?2048:4096;soleil.shadow.mapSize.set(q,q);}soleil.shadow.bias=-0.0005;soleil.shadow.normalBias=0.02;
   sc.add(soleil);sc.add(soleil.target);
   const appoint=V3_LUM.appointDir.map(([az,el])=>{const L=new T.DirectionalLight(0xf4f6ff,0);const a=az*Math.PI/180,e=el*Math.PI/180;L.position.set(Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e));sc.add(L);return L;});
   const sol0=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShadowMaterial({opacity:0.13}));sol0.rotation.x=-Math.PI/2;sol0.position.y=-0.002;sol0.receiveShadow=true;sol0.userData={kind:'terrain'};sc.add(sol0);
@@ -10191,7 +10253,7 @@ function v3Init(){
   const ctl=new T.OrbitControls(cam,c);ctl.enableDamping=true;ctl.dampingFactor=0.12;ctl.screenSpacePanning=true;ctl.maxPolarAngle=V3_POLAIRE;ctl.rotateSpeed=0.7;ctl.minDistance=0.8;ctl.maxDistance=220;
   ctl.addEventListener('change',()=>{v3.aRendre=true;v3Profondeur();if(v3.mode==='maquette')v3Soleil();}); /* D74 : le soleil suit la caméra */
   ctl.addEventListener('start',()=>{if(v3.anim&&v3.mode==='maquette')v3FinAnim();}); /* la main reprend la caméra : la transition s'achève */
-  Object.assign(v3,{renderer:r,scene:sc,cam,ctl,soleil,ciel,sol0,appoint});v3Lumiere();
+  Object.assign(v3,{renderer:r,scene:sc,cam,ctl,soleil,ciel,sol0,appoint});v3RenduInit();v3Lumiere();
   v3Pointeurs(c); /* D73 : choisir une pièce, regarder et aller en visite */
   try{if(navigator.keyboard&&navigator.keyboard.getLayoutMap)navigator.keyboard.getLayoutMap().then(m=>{const l=['KeyW','KeyA','KeyS','KeyD'].map(k=>String(m.get(k)||'').toUpperCase()).join('');if(/^[A-Z]{4}$/.test(l)){v3.zqsd=l;v3MajAide();}}).catch(()=>{});}catch{} /* l'aide dit les lettres du clavier branché (ZQSD, WASD…) */
   if(window.ResizeObserver)new ResizeObserver(()=>v3Taille()).observe(v3.el);else window.addEventListener('resize',v3Taille);
@@ -10250,6 +10312,7 @@ function v3Rendre(){if(v3.renderer)v3.renderer.render(v3.scene,v3.cam);}
 function v3Signature(){return [JSON.stringify(state.levels),workflowDe(state),v3.niveau,v3.vue,v3.coupe,v3.toit,JSON.stringify(state.toiture||null),(state.chantier||CHANTIER_DEF).finition,v3.mode==='visite'].join('|');} /* D72 : la toiture et la finition (la matière des menuiseries) aussi */
 function v3Rafraichir(){
   if(!v3.ouvert||!v3.renderer)return;
+  if(v3.nordVu!==v3Nord()){v3.nordVu=v3Nord();v3MajSoleil();} /* D80 : l'orientation a changé (Ctrl Z compris) : le soleil suit */
   if(estPlanFinal()&&v3.vue!=='existant')v3.vue='existant';
   if(!state.levels[v3.niveau])v3.niveau=Math.max(0,state.levels.length-1);
   if(v3.toit&&!v3ToitPossible()){v3.toit=false;v3MajToit();} /* D72 : la toiture n'est plus décrite (ou le plan est devenu un Plan final) : l'interrupteur s'éteint */
@@ -10265,11 +10328,12 @@ function v3Rafraichir(){
 function v3EpPlancher(i){const lv=state.levels[i];if(!lv)return V3_PLANCHER;const it=lv.items.find(x=>x.type==='escalier'&&x.link!==false&&itemActive(x,v3.vue)&&x.stair&&x.stair.plancher!=null);
   const p=it?+it.stair.plancher:NaN;return p>=0&&p<1.5?p:V3_PLANCHER;}
 function v3Altitudes(){const Y=[];let y=0;state.levels.forEach((lv,i)=>{Y[i]=y;y+=(lv.height||2.5)+v3EpPlancher(i);});return Y;}
-function v3Liberer(o){o.traverse(x=>{if(x.geometry)x.geometry.dispose();});}
+function v3Liberer(o){o.traverse(x=>{if(x.geometry)x.geometry.dispose();});} /* D80 : les matières à ombre des sols vivent dans v3.ao (v3MatAO), libérées avec un tour de retard */
 function v3Construire(){
   const T=window.THREE;
   v3Surligner(null); /* la pièce survolée partage la géométrie de son sol, libérée plus bas */
   if(v3.groupe){v3.scene.remove(v3.groupe);v3Liberer(v3.groupe);}
+  v3.aoGen=(v3.aoGen||0)+1;
   const g=new T.Group();g.name='plan';
   v3.altitudes=v3Altitudes();v3.registre={murs:[],trous:[],sols:[],raccords:0,doublages:0,menuiseries:[],equipements:[],escaliers:[],toit:null,obstacles:[],plafonds:[],retours:[],dalles:[],gardecorps:[],iteToit:[]};
   const vis=v3.mode==='visite';
@@ -10283,7 +10347,8 @@ function v3Construire(){
      voit l'étage — pas le vide, ni le fond */
   if(vis&&state.levels[v3.niveau+1]){const j=v3.niveau+1,lj=state.levels[j],Hj=lj.height||2.5;g.add(v3ConstruireNiveau(lj,j,v3.altitudes[j],Hj,Hj,1.0,-V3_JOINT));}
   if(v3.toitF){const tg=v3Toiture();if(tg)g.add(tg);} /* D72 : la toiture, sur la maison fermée */
-  v3.scene.add(g);v3.groupe=g;v3Obstacles();v3Ombres();}
+  v3.baies=[];if(vis)v3LumieresBaies(g);
+  v3.scene.add(g);v3.groupe=g;v3AOPurger();v3Obstacles();v3Ombres();v3EnvForce();v3MajBaies();v3Boussole3D();}
 function v3Faces(lv,m){if(m===mode()&&facesCache[lv.id])return facesCache[lv.id];const f=detectFaces(lv,m);pairRoomFaces(lv,f,false);return f;}
 /* les trous d'un mur dans une vue : abscisse le long de u (comme cutAtOpenings), hauteurs de l'allège au linteau. D74 : `dbl`
    (le doublage) — une menuiserie extérieure posée en applique porte sur le nu du mur par son recouvrement (lap, comme drawOpening) :
@@ -10336,6 +10401,7 @@ function v3ConstruireNiveau(lv,i,y0,H,haut,coupe,bas){
     v3.registre.equipements.push({id:it.id,type:it.type,niveau:i,boite:v3Emprise(seaux,mk)});});
   /* D74 : le plancher (son épaisseur, sa trémie) et le garde-corps de la trémie, à l'étage */
   if(i>0){v3DalleSous(B,lv,i,m,faces);v3GardeCorps(B,lv,i,m,y0,coupe);}
+  v3Plinthes(B,lv,m,faces,y0,i); /* D80 */
   v3Maillages(seaux,grp,i);
   v3Sols(lv,i,m,faces,y0,grp);
   if(v3.mode==='visite'&&i===v3.niveau)v3Plafonds(lv,i,m,faces,y0,H,grp); /* D73 */
@@ -10451,6 +10517,7 @@ function v3Mat(k){if(v3.mats[k])return v3.mats[k];const T=window.THREE;let M;
   else if(V3_MATS[k]&&V3_MATS[k].motif)M=new T.MeshStandardMaterial({map:v3TextureToit(k.slice(5)),roughness:V3_MATS[k].r,metalness:V3_MATS[k].m||0}); /* D72 : la couverture, en texture dessinée */
   else if(V3_MATS[k]){const d=V3_MATS[k];M=new T.MeshStandardMaterial({color:d.c,roughness:d.r,metalness:d.m||0});if(d.verre){M.transparent=true;M.opacity=d.verre;M.depthWrite=false;}} /* D72 : menuiseries, équipements, toiture */
   else M=new T.MeshStandardMaterial({color:V3_COUL.mur,roughness:0.92,metalness:0});
+  if(/^(mur|cloison|doublage)$/.test(k))v3AOMur(M); /* D80 */
   return v3.mats[k]=M;}
 /* ── les sols : un par pièce (polyInt), teinte et motif selon le revêtement de la vue ── */
 function v3SolDe(r,m){
@@ -10462,24 +10529,79 @@ function v3GenreSol(f,ext){f=String(f||'').toLowerCase();
   if(/parquet/.test(f))return 'bois';if(/stratifi/.test(f))return 'stratifie';if(/tomette/.test(f))return 'tomettes';if(/carrelage/.test(f))return 'carrelage';
   if(/béton|beton|dalle|chape/.test(f))return 'beton';if(/vinyle|pvc/.test(f))return 'vinyle';if(/moquette/.test(f))return 'moquette';if(/lino/.test(f))return 'lino';if(/terre|brut/.test(f))return 'terre';
   return ext?'terrasse':'defaut';}
-const V3_SOLS={bois:{c:'#BC9A78',taille:1.2,lames:8,r:0.72,contraste:14},stratifie:{c:'#CDB08A',taille:1.2,lames:6,r:0.6},terrasse:{c:'#A79A86',taille:1.2,lames:8,r:0.9},
-  carrelage:{c:'#D3CFC7',taille:1.2,dalles:2,joint:'#ADA79C',r:0.45},tomettes:{c:'#B9673F',taille:1,dalles:5,joint:'#E3D5C3',r:0.8},
-  beton:{c:'#C9C8C3',taille:2,r:0.82},vinyle:{c:'#DCD5C9',taille:1.2,lames:6,r:0.55,doux:1},moquette:{c:'#B6B9C6',taille:1,r:1},lino:{c:'#D8D0C1',taille:1,r:0.6},
-  terre:{c:'#A08C70',taille:2,r:1},defaut:{c:'#D9DADF',taille:1,r:0.9}}; /* D74 : « À définir » n'est plus un blanc qui brûle */
+/* D80 · les matières des sols, dessinées : la couleur, le relief (une carte de normales tirée des hauteurs : joints creux,
+   bords des lames) et la brillance (le carrelage brille, les joints non). `taille` : les mètres couverts par un motif. `motif` :
+   lames (parquet, stratifié, vinyle, terrasse), dalles (carrelage, tomettes), uni (béton, moquette, lino, terre, à définir). */
+const V3_SOLS={
+  bois:{c:'#B08C6E',taille:1.12,motif:'lames',lames:8,lmin:0.42,lmax:1.0,contraste:9,grain:1,noeuds:1,jw:2,r:0.5,a1:0.05,a2:0.02,relief:3,env:0.9},
+  stratifie:{c:'#C6A378',taille:1.14,motif:'lames',lames:6,lmin:0.98,lmax:1.0,contraste:6,grain:0.7,jw:1.5,r:0.4,a1:0.03,a2:0.015,relief:2.2,env:1},
+  vinyle:{c:'#CDBFA9',taille:1.14,motif:'lames',lames:6,lmin:0.98,lmax:1.0,contraste:4,grain:0.45,jw:1.2,r:0.48,a1:0.03,a2:0.012,relief:1.6,env:0.9},
+  terrasse:{c:'#9A8975',taille:1.16,motif:'lames',lames:8,lmin:1,lmax:1,contraste:10,grain:0.9,jw:7,joint:'#3A332C',r:0.85,a1:0.06,a2:0.03,relief:4,env:0.5},
+  carrelage:{c:'#D6D1C8',taille:1.2,motif:'dalles',dalles:2,jw:3,joint:'#B3AB9F',vari:0.05,r:0.24,a1:0.035,a2:0.012,relief:3,env:1.15},
+  tomettes:{c:'#B4623A',taille:1,motif:'dalles',dalles:5,jw:4,joint:'#D8C9B2',vari:0.22,r:0.7,a1:0.08,a2:0.03,relief:3,env:0.6},
+  beton:{c:'#BCB8B0',taille:3,motif:'uni',r:0.42,rv:0.32,a1:0.13,a2:0.02,relief:0.8,env:1},
+  moquette:{c:'#9DA2B0',taille:1,motif:'uni',r:1,a1:0.05,a2:0.14,relief:5,env:0.2},
+  lino:{c:'#D6CEBF',taille:1.5,motif:'uni',r:0.55,a1:0.04,a2:0.06,relief:0.5,env:0.8},
+  terre:{c:'#9C876B',taille:2,motif:'uni',r:1,a1:0.18,a2:0.08,relief:3,env:0.3},
+  defaut:{c:'#D9DADF',taille:2,motif:'uni',r:0.9,a1:0.07,a2:0.03,relief:1,env:0.6}};
 function v3Hasard(n){let x=n*9301+49297;return ()=>{x=(x*9301+49297)%233280;return x/233280;};}
-function v3Texture(genre){
-  const d=V3_SOLS[genre]||V3_SOLS.defaut,N=256,c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d'),h=v3Hasard(genre.length*7+3);
-  const teinte=(hex,k)=>{const v=parseInt(hex.slice(1),16);const f=x=>Math.max(0,Math.min(255,Math.round(x+k)));return `rgb(${f(v>>16)},${f((v>>8)&255)},${f(v&255)})`;};
-  g.fillStyle=d.c;g.fillRect(0,0,N,N);
-  if(d.lames){const L=N/d.lames;for(let i=0;i<d.lames;i++){let x0=-h()*N;const l=N*(0.55+h()*0.5);
-      for(let x=x0;x<N;x+=l){g.fillStyle=teinte(d.c,(h()-0.5)*(d.doux?8:d.contraste||22));g.fillRect(x,i*L,l,L);g.fillStyle=teinte(d.c,-38);g.fillRect(x,i*L,1,L);}
-      g.fillStyle=teinte(d.c,-30);g.fillRect(0,i*L,N,1);}}
-  else if(d.dalles){const L=N/d.dalles;for(let i=0;i<d.dalles;i++)for(let j=0;j<d.dalles;j++){g.fillStyle=teinte(d.c,(h()-0.5)*(genre==='tomettes'?26:6));g.fillRect(i*L,j*L,L,L);}
-    g.fillStyle=d.joint;for(let i=0;i<d.dalles;i++){g.fillRect(i*L,0,2,N);g.fillRect(0,i*L,N,2);}}
-  if(genre==='beton'||genre==='moquette'||genre==='terre'||genre==='lino'){const im=g.getImageData(0,0,N,N),p=im.data,a=genre==='moquette'?16:genre==='terre'?22:9;for(let k=0;k<p.length;k+=4){const e=(h()-0.5)*a;p[k]+=e;p[k+1]+=e;p[k+2]+=e;}g.putImageData(im,0,0);}
-  const T=window.THREE,tx=new T.CanvasTexture(c);tx.wrapS=tx.wrapT=T.RepeatWrapping;tx.encoding=T.sRGBEncoding;tx.anisotropy=Math.min(8,v3.renderer.capabilities.getMaxAnisotropy());return tx;}
-function v3MatSol(genre){const k='sol:'+genre;if(v3.mats[k])return v3.mats[k];const T=window.THREE,d=V3_SOLS[genre]||V3_SOLS.defaut;
-  const M=new T.MeshStandardMaterial({map:v3Texture(genre),roughness:d.r,metalness:0});M.userData.taille=d.taille;return v3.mats[k]=M;}
+/* un bruit de valeurs lissé, qui se répète : p cases sur n pixels, oct octaves */
+function v3Bruit(n,p,oct,seed){const h=v3Hasard(seed),out=new Float32Array(n*n);let amp=1,tot=0;
+  for(let o=0;o<oct;o++){const Q=p<<o,G=new Float32Array(Q*Q);for(let k=0;k<G.length;k++)G[k]=h();
+    for(let y=0;y<n;y++){const fy=y/n*Q,iy=Math.floor(fy),ty=fy-iy,sy=ty*ty*(3-2*ty),ya=(iy%Q)*Q,yb=((iy+1)%Q)*Q;
+      for(let x=0;x<n;x++){const fx=x/n*Q,ix=Math.floor(fx),tx=fx-ix,sx=tx*tx*(3-2*tx),xa=ix%Q,xb=(ix+1)%Q;
+        const a=G[ya+xa]+(G[ya+xb]-G[ya+xa])*sx,b=G[yb+xa]+(G[yb+xb]-G[yb+xa])*sx;out[y*n+x]+=(a+(b-a)*sy)*amp;}}
+    tot+=amp;amp*=0.5;}
+  for(let k=0;k<out.length;k++)out[k]/=tot;return out;}
+function v3Hex(hex){const v=parseInt(String(hex).replace('#',''),16)||0;return [v>>16,(v>>8)&255,v&255];}
+/* la matière d'un genre de sol (et d'une teinte choisie) : trois textures de N pixels, qui se répètent */
+function v3Matiere(genre,teinte){
+  const d=V3_SOLS[genre]||V3_SOLS.defaut,N=v3.leger?256:isMobile()?512:1024,k=N/1024,h=v3Hasard(genre.length*131+7),base=v3Hex(teinte||d.c);
+  const mk=()=>{const c=document.createElement('canvas');c.width=c.height=N;return c;},cC=mk(),cH=mk(),cR=mk(),C=cC.getContext('2d'),Hh=cH.getContext('2d'),R=cR.getContext('2d');
+  const coul=(f,w)=>`rgb(${Math.max(0,Math.min(255,Math.round(base[0]*f*(1+w))))},${Math.max(0,Math.min(255,Math.round(base[1]*f)))},${Math.max(0,Math.min(255,Math.round(base[2]*f*(1-w))))})`;
+  const gris=v=>{const x=Math.max(0,Math.min(255,Math.round(v)));return `rgb(${x},${x},${x})`;};
+  C.fillStyle=coul(1,0);C.fillRect(0,0,N,N);Hh.fillStyle=gris(200);Hh.fillRect(0,0,N,N);R.fillStyle=gris(d.r*255);R.fillRect(0,0,N,N);
+  const trois=(x,l,fn)=>{fn(x);if(x<0)fn(x+N);if(x+l>N)fn(x-N);};
+  if(d.motif==='lames'){const L=N/d.lames,jw=Math.max(1,d.jw*k),fonce=d.joint?null:coul(0.55,0.02);
+    for(let i=0;i<d.lames;i++){const y=i*L;let x=-h()*N;
+      while(x<N){const l=N*(d.lmin+h()*(d.lmax-d.lmin)),f=1+(h()-0.5)*d.contraste/50,w=(h()-0.5)*0.05,seed=h();
+        trois(x,l,X=>{C.save();C.beginPath();C.rect(X,y,l,L);C.clip();C.fillStyle=coul(f,w);C.fillRect(X,y,l,L);
+          const hg=v3Hasard(Math.floor(seed*1e5));const ng=Math.round((10+hg()*12)*d.grain);
+          for(let g=0;g<ng;g++){const yy=y+hg()*L,amp=(0.6+hg()*2.2)*k,fr=0.004+hg()*0.012,ph=hg()*6.3;C.strokeStyle=`rgba(${Math.round(base[0]*0.45)},${Math.round(base[1]*0.38)},${Math.round(base[2]*0.3)},${(0.05+hg()*0.12)*d.grain})`;C.lineWidth=(0.6+hg()*1.4)*k;
+            C.beginPath();for(let s=0;s<=l;s+=6*k){const yv=yy+Math.sin((X+s)*fr+ph)*amp;s?C.lineTo(X+s,yv):C.moveTo(X+s,yv);}C.stroke();}
+          if(d.noeuds&&hg()<0.22){const cx=X+hg()*l,cy=y+L*(0.3+hg()*0.4),rx=(6+hg()*10)*k,ry=rx*(0.35+hg()*0.2);C.fillStyle=coul(0.62,0.05);C.beginPath();C.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);C.fill();
+            C.strokeStyle=coul(0.72,0.04);C.lineWidth=1.2*k;for(let q=1;q<4;q++){C.beginPath();C.ellipse(cx,cy,rx+q*4*k,ry+q*2.2*k,0,0,Math.PI*2);C.stroke();}}
+          C.restore();
+          Hh.fillStyle=gris(205+(h()-0.5)*14);Hh.fillRect(X,y,l,L);
+          R.fillStyle=gris((d.r+(h()-0.5)*0.08)*255);R.fillRect(X,y,l,L);
+          /* le bout de la lame : un joint, et son chanfrein */
+          C.fillStyle=d.joint||fonce;C.fillRect(X,y,jw,L);Hh.fillStyle=gris(70);Hh.fillRect(X,y,jw,L);Hh.fillStyle=gris(150);Hh.fillRect(X+jw,y,jw,L);R.fillStyle=gris(240);R.fillRect(X,y,jw,L);});
+        x+=l;}
+      C.fillStyle=d.joint||fonce;C.fillRect(0,y,N,jw);Hh.fillStyle=gris(70);Hh.fillRect(0,y,N,jw);Hh.fillStyle=gris(150);Hh.fillRect(0,y+jw,N,jw);R.fillStyle=gris(240);R.fillRect(0,y,N,jw);}}
+  else if(d.motif==='dalles'){const n=d.dalles,L=N/n,jw=Math.max(1,d.jw*k);
+    for(let i=0;i<n;i++)for(let j=0;j<n;j++){const f=1+(h()-0.5)*d.vari*2,w=(h()-0.5)*d.vari*0.4;C.fillStyle=coul(f,w);C.fillRect(i*L,j*L,L,L);Hh.fillStyle=gris(205);Hh.fillRect(i*L,j*L,L,L);
+      R.fillStyle=gris((d.r+(h()-0.5)*0.06)*255);R.fillRect(i*L,j*L,L,L);}
+    const jt=d.joint,b2=jw/2;
+    for(let i=0;i<=n;i++){const p=i*L;[[C,jt],[Hh,gris(60)],[R,gris(235)]].forEach(([g,c])=>{g.fillStyle=c;g.fillRect(p-b2,0,jw,N);g.fillRect(0,p-b2,N,jw);});
+      Hh.fillStyle=gris(150);Hh.fillRect(p+b2,0,1.5*k+1,N);Hh.fillRect(0,p+b2,N,1.5*k+1);Hh.fillRect(p-b2-1.5*k-1,0,1.5*k+1,N);Hh.fillRect(0,p-b2-1.5*k-1,N,1.5*k+1);}}
+  /* le bruit : des nuances larges (a1), un grain fin (a2), et la brillance qui varie (rv) */
+  const n1=v3Bruit(N,genre==='beton'?3:4,4,genre.length*17+3),cd=C.getImageData(0,0,N,N),hd=Hh.getImageData(0,0,N,N),rd=R.getImageData(0,0,N,N),P=cd.data,HD=hd.data,RD=rd.data,hb=v3Hasard(genre.length*7+11);
+  for(let q=0,px=0;q<P.length;q+=4,px++){const b=(n1[px]-0.5)*2,fin=hb()-0.5,m=1+b*d.a1+fin*d.a2*2;P[q]*=m;P[q+1]*=m;P[q+2]*=m;
+    HD[q]=HD[q+1]=HD[q+2]=Math.max(0,Math.min(255,HD[q]+b*12+fin*(d.relief>=4?40:10)));
+    if(d.rv)RD[q]=RD[q+1]=RD[q+2]=Math.max(0,Math.min(255,RD[q]+b*d.rv*255));}
+  C.putImageData(cd,0,0);R.putImageData(rd,0,0);
+  /* le relief : les normales, tirées des hauteurs (voisins, en boucle) */
+  const nm=new Uint8Array(N*N*4),s=d.relief/40,at=(x,y)=>HD[(((y+N)%N)*N+((x+N)%N))<<2];
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){let nx=(at(x-1,y)-at(x+1,y))*s,ny=(at(x,y-1)-at(x,y+1))*s;const l=Math.hypot(nx,ny,1);const o=(y*N+x)<<2;nm[o]=(nx/l*0.5+0.5)*255;nm[o+1]=(ny/l*0.5+0.5)*255;nm[o+2]=(1/l*0.5+0.5)*255;nm[o+3]=255;}
+  const T=window.THREE,an=Math.min(8,v3.renderer.capabilities.getMaxAnisotropy());
+  const map=new T.CanvasTexture(cC);map.flipY=false;map.encoding=T.sRGBEncoding;
+  const rough=new T.CanvasTexture(cR);rough.flipY=false;
+  const normal=new T.DataTexture(nm,N,N,T.RGBAFormat);normal.magFilter=T.LinearFilter;normal.minFilter=T.LinearMipmapLinearFilter;normal.generateMipmaps=true;normal.needsUpdate=true;
+  [map,rough,normal].forEach(t=>{t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=an;});
+  return {map,rough,normal};}
+function v3MatSol(genre,teinte){const k='sol:'+genre+(teinte?':'+teinte:'');if(v3.mats[k])return v3.mats[k];const T=window.THREE,d=V3_SOLS[genre]||V3_SOLS.defaut,X=v3Matiere(genre,teinte);
+  const M=v3.leger?new T.MeshStandardMaterial({map:X.map,roughness:d.r!=null?d.r:0.8,metalness:0}) /* sans carte graphique : la couleur seule */
+    :new T.MeshStandardMaterial({map:X.map,normalMap:X.normal,normalScale:new T.Vector2(0.7,0.7),roughnessMap:X.rough,roughness:1,metalness:0});M.userData.taille=d.taille;M.userData.envBase=d.env!=null?d.env:1;return v3.mats[k]=M;}
 /* les trémies : l'escalier du niveau du dessous (tremies) perce le plancher de celui-ci */
 function v3Tremies(lv,i,m){const below=state.levels[i-1];if(!below)return [];const out=[];
   below.items.forEach(it=>{if(it.type!=='escalier'||it.link===false||!itemActive(it,m))return;const G=stairGeom(it,below),c=Math.cos(it.rot||0),s=Math.sin(it.rot||0),W=(x,y)=>v(it.x+c*x-s*y,it.y+s*x+c*y);
@@ -10492,7 +10614,7 @@ function v3Sols(lv,i,m,faces,y0,grp){
     const P=(f.polyInt&&f.polyInt.length>2?f.polyInt:f.poly);
     const cours=faces.filter(g=>g!==f&&g.poly.every(p=>pointIn(p,f.poly)||f.poly.some(q=>same(p,q)))&&g.poly.some(p=>pointIn(p,f.poly))).map(g=>g.poly),trT=v3TremiesDe(tremies,P);
     const parts=trT.length?v3Retirer(P,trT).map(Q=>[Q,cours.filter(h=>h.every(p=>pointIn(p,Q)))]):[[P,cours]],trous=cours.concat(trT);
-    const genre=v3GenreSol(typ,RT[r.type].ext),M=v3MatSol(genre),geo=v3PlancherGeo(parts,y0+(i?0.012:0.003),M.userData.taille);if(!geo)return; /* à l'étage, le sol passe 12 mm au-dessus du haut des murs du dessous (pas de scintillement) */
+    const genre=v3GenreSol(typ,RT[r.type].ext),M0=v3MatSol(genre,v3TeinteSol(r)),geo=v3PlancherGeo(parts,y0+(i?0.012:0.003),M0.userData.taille,v3SensPiece(P));if(!geo)return;const M=v3MatAO(M0,P,geo); /* D80 : les lames le long du grand côté, l'ombre au pied des murs */ /* à l'étage, le sol passe 12 mm au-dessus du haut des murs du dessous (pas de scintillement) */
     const nom=roomName(r),me=new T.Mesh(geo,M);me.receiveShadow=true;me.userData={kind:'sol',roomId:r.id,niveau:i,sol:typ,genre,nom};grp.add(me);
     v3.registre.sols.push({roomId:r.id,niveau:i,sol:typ,genre,aire:parts.reduce((s,[Q,H])=>s+Math.abs(polyArea(Q))-H.reduce((s2,t)=>s2+Math.abs(polyArea(t)),0),0),trous:trous.length,
       nom,type:r.type,x:f.label.x,y:f.label.y,poly:P,trousP:trous});me.userData.poly=P;});} /* D73 : le nom et le repère de la pièce (la visite y entre) ; D74 : son contour (le point libre, le survol) */
@@ -10515,11 +10637,11 @@ function v3Plafonds(lv,i,m,faces,y0,H,grp){const T=window.THREE,up=state.levels[
     const me=new T.Mesh(geo,v3.mats.plafond);me.castShadow=true;me.userData={kind:'plafond',roomId:r.id,niveau:i};grp.add(me);v3.registre.plafonds.push({roomId:r.id,niveau:i,y:y0+hp});});}
 function v3Plancher(P,trous,y,taille){return v3PlancherGeo([[P,trous]],y,taille);}
 /* D74 : plusieurs morceaux (une pièce moins sa trémie) dans une seule géométrie */
-function v3PlancherGeo(parts,y,taille){const T=window.THREE,V=p=>new T.Vector2(p.x,p.y),s={pos:[],nor:[]},uv=[];
+function v3PlancherGeo(parts,y,taille,a){const ca=Math.cos(a||0),sa=Math.sin(a||0);const T=window.THREE,V=p=>new T.Vector2(p.x,p.y),s={pos:[],nor:[]},uv=[];
   parts.forEach(([P,trous])=>{const C=P.map(V),Hs=(trous||[]).map(t=>t.map(V));if(C.length<3)return;
     const tris=T.ShapeUtils.triangulateShape(C,Hs),pts=C.concat(...Hs); /* les indices lisent le contour puis les trous, tels que triangulateShape les a gardés */
     tris.forEach(([a,b,c])=>{const n0=s.pos.length;v3Tri(s,[pts[a].x,y,pts[a].y],[pts[b].x,y,pts[b].y],[pts[c].x,y,pts[c].y],[0,1,0]);
-      for(let k=n0;k<s.pos.length;k+=3)uv.push(s.pos[k]/taille,s.pos[k+2]/taille);});});
+      for(let k=n0;k<s.pos.length;k+=3)uv.push((s.pos[k]*ca+s.pos[k+2]*sa)/taille,(-s.pos[k]*sa+s.pos[k+2]*ca)/taille);});});
   if(!s.pos.length)return null;
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(s.pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(s.nor,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeBoundingSphere();return geo;}
 /* ═══ D72 · les détails : menuiseries, équipements, escalier, structure, toiture ═══
@@ -10541,17 +10663,18 @@ const V3_MATS={
   'eq:couette':{c:'#AEB3D0',r:0.95},'eq:anthracite':{c:'#34363F',r:0.5,m:0.05},'rep:blanc':{c:'#F2F3F5',r:0.35},'rep:noir':{c:'#34363F',r:0.5,m:0.05},'eq:gris':{c:'#C8CBD2',r:0.55},'eq:verre':{c:'#C4DCE4',r:0.05,m:0.1,verre:0.3},
   'esc:bois':{c:'#B48E66',r:0.65},'esc:beton':{c:'#C6C4BE',r:0.85},'esc:metal':{c:'#6B7080',r:0.5,m:0.1},
   'str:acier':{c:'#6B7080',r:0.5,m:0.1},'str:bois':{c:'#A47A53',r:0.7},'str:beton':{c:'#C0BEB8',r:0.85},
-  'plancher':{c:'#D6D2CA',r:0.9},'gc:acier':{c:'#5B6070',r:0.5,m:0.1},
+  'plancher':{c:'#D6D2CA',r:0.9},'plinthe':{c:'#F4F3EF',r:0.45},'gc:acier':{c:'#5B6070',r:0.5,m:0.1},
   'toit:tuile':{c:'#B3664B',r:0.85,motif:3.2},'toit:ardoise':{c:'#4C515D',r:0.7,motif:2.4},'toit:zinc':{c:'#8B919A',r:0.5,m:0.1,motif:2},'toit:plat':{c:'#8F8D89',r:0.9,motif:2},
   'toit:rive':{c:'#E2DFD8',r:0.9},'toit:pignon':{c:V3_COUL.mur,r:0.92},'toit:velux':{c:'#3D414C',r:0.42,m:0.35},'toit:verre':{c:'#C4DCE4',r:0.05,m:0.1,verre:0.3}};
 const v3EstVerre=k=>!!(V3_MATS[k]&&V3_MATS[k].verre);
 /* le genre d'un maillage, d'après sa matière : ce que les rayons des contrôles reconnaissent */
-function v3Genre(k){return /^men:/.test(k)?'menuiserie':/^eq:/.test(k)?'equipement':/^rep:/.test(k)?'repere':/^esc:/.test(k)?'escalier':/^str:/.test(k)?'structure':/^toit:/.test(k)?'toit':/^doublage/.test(k)?'doublage':/^plancher/.test(k)?'plancher':/^gc:/.test(k)?'gardecorps':'mur';} /* D74 : le plancher de l'étage, le garde-corps */
+function v3Genre(k){return /^plinthe/.test(k)?'plinthe':/^men:/.test(k)?'menuiserie':/^eq:/.test(k)?'equipement':/^rep:/.test(k)?'repere':/^esc:/.test(k)?'escalier':/^str:/.test(k)?'structure':/^toit:/.test(k)?'toit':/^doublage/.test(k)?'doublage':/^plancher/.test(k)?'plancher':/^gc:/.test(k)?'gardecorps':'mur';} /* D74 : le plancher de l'étage, le garde-corps */
 /* les maillages d'un groupe de seaux : un par matière ; le verre ne porte ni ne reçoit d'ombre */
 function v3Maillages(seaux,grp,i,genre){const T=window.THREE;
   Object.keys(seaux).forEach(k=>{const s=seaux[k];if(!s.pos.length)return;const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(s.pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(s.nor,3));
     if(s.uv&&s.uv.length*3===s.pos.length*2)geo.setAttribute('uv',new T.Float32BufferAttribute(s.uv,2));geo.computeBoundingSphere();
+    if(/^(mur|cloison|doublage)(~\w+)?$/.test(k))v3HauteurMur(geo,i); /* D80 : l'ombre au pied des murs */
     const verre=v3EstVerre(k),me=new T.Mesh(geo,v3Mat(k));me.castShadow=!/Coupe$/.test(k)&&!verre;me.receiveShadow=!verre;if(verre)me.renderOrder=2;
     me.userData={kind:genre||v3Genre(k),cle:k,niveau:i};grp.add(me);});}
 /* ── les briques : un contour orienté, un solide, un pavé, un prisme, un profil ── */
@@ -10931,9 +11054,10 @@ function v3Ombres(){const T=window.THREE,b=v3Boite(),c=b.getCenter(new T.Vector3
 /* D74 · le soleil suit la caméra (vue aérienne) : haut (50°), 30° à gauche de l'œil — les faces vues sont toujours éclairées, les
    ombres partent derrière, de quelque côté qu'on tourne. En visite, il reste où la vue aérienne l'a laissé (il n'entre que par
    les baies). La carte d'ombre suit (le cadre d'ombre est une boîte de rayon R autour du centre) */
-function v3Soleil(){if(!v3.soleil||!v3.ombre||!v3.cam)return;const T=window.THREE,{c,R}=v3.ombre;
-  if(v3.mode==='maquette'&&!v3.anim||!v3.soleilAz){const t=v3.ctl?v3.ctl.target:c,o=v3.cam.position.clone().sub(t);v3.soleilAz=Math.atan2(o.x,o.z)-30*Math.PI/180;}
-  const az=v3.soleilAz,el=V3_LUM.soleilEl*Math.PI/180,dir=new T.Vector3(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el));
+function v3Soleil(){if(!v3.soleil||!v3.ombre||!v3.cam)return;const T=window.THREE,{c,R}=v3.ombre;let dir;
+  if(v3.lum&&v3.lum.reel){const s=v3SoleilVrai();dir=new T.Vector3(s.x,Math.max(0.03,s.y),s.z).normalize();} /* D80 : le soleil du lieu, de l'heure et de la saison */
+  else{if(v3.mode==='maquette'&&!v3.anim||!v3.soleilAz){const t=v3.ctl?v3.ctl.target:c,o=v3.cam.position.clone().sub(t);v3.soleilAz=Math.atan2(o.x,o.z)-30*Math.PI/180;}
+    const az=v3.soleilAz,el=V3_LUM.soleilEl*Math.PI/180;dir=new T.Vector3(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el));}
   v3.soleil.position.copy(c).addScaledVector(dir,R*3);v3.soleil.target.position.copy(c);v3.soleil.target.updateMatrixWorld();v3.aRendre=true;}
 /* D74 · le cadrage : la boîte du niveau (ses 8 coins projetés) tient dans la zone utile — la scène moins la barre d'outils (et 12 px),
    6 % de marge de chaque côté ; trois-quarts, l'orientation du plan. On ajuste la distance et on recentre en quelques passes. */
@@ -11069,9 +11193,162 @@ function v3Sonde(x,z,yaw,tout,meubles){const dx=-Math.sin(yaw),dz=-Math.cos(yaw)
   return {d:best,tx,tz};}
 /* la lumière : la visite est plus claire que la vue aérienne (on y est à l'ombre des murs) ; D74 : l'appoint y est plus fort, le
    soleil n'entre plus que par les baies (les plafonds portent ombre) */
-function v3Lumiere(){if(!v3.ciel)return;const L=v3.mode==='visite'?V3_LUM.visite:V3_LUM.maquette;v3.ciel.intensity=L.ciel;v3.soleil.intensity=L.soleil;(v3.appoint||[]).forEach((x,k)=>{x.intensity=L.appoint[k]||0;});v3.aRendre=true;}
+/* ═══ D80 · LE RENDU ARCHI (03/12/2026) ═══
+   La lumière d'un vrai jour : un ciel dessiné qui sert aussi de carte d'environnement (les reflets des sols, des vitres, des
+   métaux), le soleil à sa vraie place selon l'orientation de la maison (state.nord, réglée par la boussole du plan), l'heure et
+   la saison, des sols en matières dessinées (le relief des joints, le grain du bois, la brillance du carrelage), des plinthes
+   et l'ombre douce au pied des murs. La lumière d'atelier de D74 (le soleil suit la caméra) reste au choix. Le module n'écrit
+   toujours rien dans le plan : l'orientation se règle par setNord, côté 2D. */
+const V3_LAT=46.5; /* la latitude moyenne de la France */
+const V3_SAISONS={hiver:{nom:'Hiver',decl:-23.44,midi:13},mi:{nom:'Mi-saison',decl:0,midi:13},ete:{nom:'Été',decl:23.44,midi:14}};
+const V3_LUMR={maquette:{ciel:0.32,soleil:2.3,appoint:[0.05,0.05],env:0.8},visite:{ciel:0.4,soleil:2.4,appoint:[0.08,0.08],env:0.4,baie:1.15},atelier:{env:0}} /* l'atelier = la lumière D74 telle quelle, sans reflet du ciel */;
+v3.lum={reel:true,h:15,saison:'mi',pop:false};
+function v3Nord(){try{return nordDe();}catch(e){return 0;}}
+/* la direction du soleil (vers lui) dans le repère de la 3D : x = x du plan, z = y du plan ; el et az (depuis le nord, vers l'est) */
+function v3SoleilVrai(){const S=V3_SAISONS[v3.lum.saison]||V3_SAISONS.mi,r=Math.PI/180,phi=V3_LAT*r,d=S.decl*r,H=(v3.lum.h-S.midi)*15*r;
+  const el=Math.asin(Math.max(-1,Math.min(1,Math.sin(phi)*Math.sin(d)+Math.cos(phi)*Math.cos(d)*Math.cos(H))));
+  const az=Math.atan2(Math.sin(H),Math.cos(H)*Math.sin(phi)-Math.tan(d)*Math.cos(phi))+Math.PI;
+  const t=v3Nord()*r,N=[Math.sin(t),-Math.cos(t)],E=[Math.cos(t),Math.sin(t)],ce=Math.cos(el),ca=Math.cos(az),sa=Math.sin(az);
+  return {el,az,x:(N[0]*ca+E[0]*sa)*ce,y:Math.sin(el),z:(N[1]*ca+E[1]*sa)*ce};}
+function v3TexteHeure(){if(!v3.lum.reel)return 'Atelier';const h=v3.lum.h,H=Math.floor(h),m=Math.round((h-H)*60);return `${H} h ${String(m).padStart(2,'0')}`;}
+function v3TexteSoleil(){const s=v3SoleilVrai(),el=Math.round(s.el*180/Math.PI);
+  if(el<=0)return 'À cette heure, le soleil est couché : la maison n\'a plus que la lumière du ciel.';
+  const D=['nord','nord-est','est','sud-est','sud','sud-ouest','ouest','nord-ouest'],az=((s.az*180/Math.PI)%360+360)%360;
+  return `Soleil à ${el}° au-dessus de l'horizon, côté ${D[Math.round(az/45)%8]} (latitude moyenne de la France).`;}
+/* ── le ciel du moment : un dégradé (zénith, horizon), le halo du soleil, la terre en dessous ; image équirectangulaire ── */
+function v3Ciel(){const T=window.THREE,W=512,H=256,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+  const s=v3.lum.reel?v3SoleilVrai():{x:0.45,y:0.77,z:0.45,el:0.88},el=s.el*180/Math.PI,jour=Math.max(0,Math.min(1,(el+5)/15)),chaud=1-Math.max(0,Math.min(1,(el-3)/25));
+  const mix=(a,b,t)=>a.map((x,i)=>Math.round(x+(b[i]-x)*t)),rgb=a=>`rgb(${a[0]},${a[1]},${a[2]})`;
+  const zen=mix([16,22,44],[86,136,200],jour),hor=mix(mix([46,50,78],[214,227,240],jour),[244,206,160],chaud*jour*0.75);
+  const terreH=mix([26,28,26],[196,192,180],jour),terreB=mix([14,16,14],[150,148,136],jour); /* la terre : un sol clair et neutre (c'est elle qui éclaire les plafonds) */
+  let gr=g.createLinearGradient(0,0,0,H/2);gr.addColorStop(0,rgb(zen));gr.addColorStop(0.65,rgb(mix(zen,hor,0.55)));gr.addColorStop(1,rgb(hor));g.fillStyle=gr;g.fillRect(0,0,W,H/2);
+  gr=g.createLinearGradient(0,H/2,0,H);gr.addColorStop(0,rgb(terreH));gr.addColorStop(1,rgb(terreB));g.fillStyle=gr;g.fillRect(0,H/2,W,H/2);
+  if(el>-3){const u=(Math.atan2(s.z,s.x)/(2*Math.PI)+0.5)*W,vv=(0.5-Math.asin(Math.max(-1,Math.min(1,s.y)))/Math.PI)*H;
+    for(const dx of [-W,0,W]){const rg=g.createRadialGradient(u+dx,vv,0,u+dx,vv,H*0.42);
+      rg.addColorStop(0,`rgba(255,${Math.round(252-50*chaud)},${Math.round(240-100*chaud)},${(0.95*jour).toFixed(3)})`);
+      rg.addColorStop(0.05,`rgba(255,244,222,${(0.55*jour).toFixed(3)})`);rg.addColorStop(1,'rgba(255,244,222,0)');g.fillStyle=rg;g.fillRect(0,0,W,H/2+2);}}
+  const tx=new T.CanvasTexture(c);tx.mapping=T.EquirectangularReflectionMapping;tx.encoding=T.sRGBEncoding;return tx;}
+function v3RenduInit(){v3MajCiel();}
+/* D80 : le générateur d'environnement ne vit que 3D ouverte (ses plans de flou sont des géométries) ; la rose des vents non plus */
+function v3RenduLiberer(){if(v3.pmrem){v3.pmrem.dispose();v3.pmrem=null;}if(v3.rose){if(v3.scene)v3.scene.remove(v3.rose);v3.rose.geometry.dispose();if(v3.rose.material.map)v3.rose.material.map.dispose();v3.rose.material.dispose();v3.rose=null;}}
+function v3MajCiel(){if(!v3.renderer)return;if(!v3.pmrem&&!v3.leger)v3.pmrem=new window.THREE.PMREMGenerator(v3.renderer);const tx=v3Ciel(),env=v3.leger?null:v3.pmrem.fromEquirectangular(tx).texture; /* sans carte graphique : pas de reflet du ciel (le plus coûteux image par image) */
+  if(v3.cielTex)v3.cielTex.dispose();if(v3.env)v3.env.dispose();v3.cielTex=tx;v3.env=env;v3.scene.environment=env;v3Fond();v3.aRendre=true;}
+/* le fond : le ciel en visite (il se voit par les fenêtres), le fond clair de la maquette en vue aérienne */
+function v3Fond(){if(!v3.scene)return;const T=window.THREE,vis=v3.mode==='visite';
+  v3.scene.background=vis&&v3.cielTex?v3.cielTex:(v3.fondCoul||(v3.fondCoul=new T.Color(V3_COUL.fond)));if(v3.rose)v3.rose.visible=!vis;}
+/* la part du ciel dans l'éclairage de chaque matière : moins en visite (le ciel n'est pas masqué par les murs dans ce calcul) */
+function v3EnvForce(){if(!v3.scene)return;const k=v3.envK!=null?v3.envK:V3_LUMR.maquette.env,vu=new Set();
+  v3.scene.traverse(o=>{const M=o.material;if(!M||vu.has(M)||!M.isMeshStandardMaterial)return;vu.add(M);M.envMapIntensity=(M.userData.envBase!=null?M.userData.envBase:1)*k;});}
+let v3MajSoleilRaf=0;
+function v3MajSoleil(){if(!v3.renderer)return;cancelAnimationFrame(v3MajSoleilRaf);v3MajSoleilRaf=requestAnimationFrame(()=>{if(!v3.renderer||!v3.ouvert)return;v3MajCiel();v3Soleil();v3Lumiere();v3Boussole3D();});}
+function v3Lumiere(){if(!v3.ciel)return;const vis=v3.mode==='visite';
+  if(v3.lum.reel){const L=vis?V3_LUMR.visite:V3_LUMR.maquette,s=v3SoleilVrai(),el=s.el*180/Math.PI,k=Math.max(0,Math.min(1,el/10)),ch=Math.max(0,Math.min(1,(el-2)/28)),jour=Math.max(0.12,Math.min(1,(el+6)/16));
+    v3.soleil.intensity=L.soleil*k;v3.soleil.color.setRGB(1,0.6+0.36*ch,0.36+0.56*ch);v3.ciel.intensity=L.ciel*jour;(v3.appoint||[]).forEach((x,i)=>{x.intensity=(L.appoint[i]||0)*jour;});v3.envK=L.env;}
+  else{const L=vis?V3_LUM.visite:V3_LUM.maquette;v3.soleil.color.setHex(0xfff3e4);v3.ciel.intensity=L.ciel;v3.soleil.intensity=L.soleil;(v3.appoint||[]).forEach((x,k)=>{x.intensity=L.appoint[k]||0;});v3.envK=V3_LUMR.atelier.env;}
+  v3Fond();v3EnvForce();v3MajBaies();v3.aRendre=true;}
+/* ── D80 · l'ombre au pied et en haut des murs : chaque sommet porte sa hauteur au-dessus du sol du niveau et sous son plafond ── */
+function v3HauteurMur(geo,i){const T=window.THREE,p=geo.attributes.position.array,y0=v3.altitudes[i]||0,lv=state.levels[i],H=(lv&&lv.height)||2.5,a=new Float32Array(p.length/3*2);
+  for(let k=0,j=0;k<p.length;k+=3,j+=2){const h=p[k+1]-y0;a[j]=h;a[j+1]=h>H+0.02?9:H-h;}geo.setAttribute('aHaut',new T.BufferAttribute(a,2));}
+function v3AOMur(M){M.onBeforeCompile=sh=>{
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 aHaut;\nvarying vec2 vHaut;').replace('#include <begin_vertex>','#include <begin_vertex>\nvHaut=aHaut;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vHaut;').replace('#include <aomap_fragment>','#include <aomap_fragment>\n{float aoB=mix(0.5,1.0,smoothstep(0.0,0.55,vHaut.x));float aoH=mix(0.8,1.0,smoothstep(0.0,0.4,vHaut.y));float ao=aoB*aoH;reflectedLight.indirectDiffuse*=ao;reflectedLight.directDiffuse*=mix(1.0,ao,0.3);}');};
+  M.customProgramCacheKey=()=>'v3AOMur';}
+/* ── D80 · le jour qui entre par chaque fenêtre (visite) : une lumière douce tournée vers la pièce, posée dans la baie, qui
+   n'éclaire pas le mur de la fenêtre (elle regarde la pièce) et faiblit avec la distance ; sa force suit la taille de la baie ── */
+/* D80 : un nombre FIXE de lumières de baie (V3_BAIES), posées sur les fenêtres les plus proches du visiteur et déplacées quand il
+   marche : leur nombre ne change jamais, donc les programmes graphiques ne sont jamais recompilés en chemin. Sans carte
+   graphique (v3.leger), aucune : elles coûtent trop cher image par image. */
+const V3_BAIES=4;
+function v3LumieresBaies(g){const T=window.THREE,i=v3.niveau,lv=state.levels[i],m=v3.vue;v3.baiesCand=[];v3.baiesOu=null;if(!lv||v3.leger)return;const y0=v3.altitudes[i]||0,faces=v3Faces(lv,m);
+  const dans=p=>faces.some(f=>f.room&&RT[f.room.type]&&!RT[f.room.type].ext&&pointIn(p,f.poly));
+  lv.openings.forEach(o=>{const d=OPENINGS[o.type];if(!d||d.cat!=='fenetre'||!opDrawn(o,m))return;const w=lv.walls.find(x=>x.id===o.wallId);if(!w||isVirtual(w)||!wallDrawn(w,m))return;
+    const u=norm(sub(w.b,w.a)),n=perp(u),t=wallT(w),c=add(add(w.a,mul(sub(w.b,w.a),o.t)),wallOff(w));
+    const sg=dans(add(c,mul(n,t/2+0.4)))?1:dans(add(c,mul(n,-(t/2+0.4))))?-1:0;if(!sg)return;
+    const z0=Math.max(0,allegeOf(o)||0),hh=o.h||d.h,ww=o.w||d.w;
+    v3.baiesCand.push({P:add(c,mul(n,sg*(t/2+0.05))),Q:add(c,mul(n,sg*3.5)),y:y0+z0+hh*0.72,ys:y0+0.15,aire:ww*hh});});
+  if(!v3.baiesCand.length)return;
+  for(let k=0;k<V3_BAIES;k++){const L=new T.SpotLight(0xdfe8ff,0,7.5,Math.PI*0.42,1,1.5);L.castShadow=false;L.userData={kind:'lumiere',aire:0,vide:true};g.add(L);g.add(L.target);v3.baies.push(L);}
+  v3PlacerBaies(true);}
+function v3PlacerBaies(force){if(!v3.baies||!v3.baies.length||!v3.baiesCand)return;const V=v3.vis,x=V?V.x:0,z=V?V.z:0;
+  if(!force&&v3.baiesOu&&Math.hypot(x-v3.baiesOu.x,z-v3.baiesOu.z)<0.5)return;v3.baiesOu={x,z};
+  const C=v3.baiesCand.slice().sort((a,b)=>Math.hypot(a.P.x-x,a.P.y-z)-Math.hypot(b.P.x-x,b.P.y-z));
+  v3.baies.forEach((L,k)=>{const c=C[k];if(!c){L.userData.vide=true;return;}L.position.set(c.P.x,c.y,c.P.y);L.target.position.set(c.Q.x,c.ys,c.Q.y);L.target.updateMatrixWorld();L.userData.aire=c.aire;L.userData.vide=false;});
+  v3MajBaies();v3.aRendre=true;}
+function v3MajBaies(){if(!v3.baies||!v3.baies.length)return;const T=window.THREE;let jour=1,ch=1;
+  if(v3.lum.reel){const el=v3SoleilVrai().el*180/Math.PI;jour=Math.max(0.05,Math.min(1,(el+5)/15));ch=Math.max(0,Math.min(1,(el-2)/28));}
+  const ciel=new T.Color(0xdfe8ff),sol=new T.Color().setRGB(1,0.6+0.36*ch,0.36+0.56*ch);ciel.lerp(sol,0.35);
+  v3.baies.forEach(L=>{L.intensity=L.userData.vide?0:V3_LUMR.visite.baie*Math.max(0.35,Math.min(1.5,L.userData.aire/2.6))*jour;L.color.copy(ciel);});}
+/* ── la rose des vents posée au sol, au coin de la maison (vue aérienne) ── */
+function v3Boussole3D(){if(!v3.scene||!v3.ombre)return;const T=window.THREE;
+  if(!v3.rose){const S=320,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d');g.translate(S/2,S/2);
+    g.strokeStyle='rgba(30,27,75,.5)';g.lineWidth=5;g.beginPath();g.arc(0,0,96,0,Math.PI*2);g.stroke();
+    g.fillStyle='#1E1B4B';g.beginPath();g.moveTo(0,-88);g.lineTo(24,8);g.lineTo(0,-6);g.lineTo(-24,8);g.closePath();g.fill();
+    g.fillStyle='rgba(30,27,75,.3)';g.beginPath();g.moveTo(0,88);g.lineTo(20,-2);g.lineTo(0,10);g.lineTo(-20,-2);g.closePath();g.fill();
+    g.font='700 52px Geist, system-ui, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('N',0,-128);
+    const tx=new T.CanvasTexture(c);tx.encoding=T.sRGBEncoding;
+    v3.rose=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false,toneMapped:false}));v3.rose.userData={kind:'boussole'};v3.rose.renderOrder=1;v3.scene.add(v3.rose);}
+  const b=v3Boite(),R=v3.ombre.R,sz=Math.max(1.3,Math.min(2.4,R*0.2));v3.rose.scale.set(sz,sz,1);
+  v3.rose.position.set(b.min.x-sz*0.9,0.006,(b.min.z+b.max.z)/2);v3.rose.rotation.set(-Math.PI/2,0,-v3Nord()*Math.PI/180);v3.rose.visible=v3.mode!=='visite';v3.aRendre=true;}
+/* ── la photo : la vue telle qu'elle est, en haute définition, téléchargée en PNG ── */
+function v3Photo(){if(!v3.renderer||!v3.ouvert||v3.etat)return;const r=v3.renderer,c=r.domElement,w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
+  const pr=r.getPixelRatio(),k=Math.min(3,Math.max(2,2560/w));let url='';
+  try{r.setPixelRatio(k);r.setSize(w,h,false);r.render(v3.scene,v3.cam);url=c.toDataURL('image/png');}catch(e){url='';}
+  r.setPixelRatio(pr);r.setSize(w,h,false);v3.aRendre=true;
+  if(!url){toast('La photo n\'a pas pu être prise sur ce navigateur.');return;}
+  const nom=String(state.name||'plan').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'plan';
+  const a=document.createElement('a');a.href=url;a.download=`${nom}-3d.png`;document.body.appendChild(a);a.click();a.remove();
+  toast('Photo de la vue 3D enregistrée dans tes téléchargements.',true);}
+/* ── le réglage de la lumière : un panneau sous la barre ── */
+function v3BasculerLum(f){v3.lum.pop=f!=null?!!f:!v3.lum.pop;v3PopLum();v3Barre();if(v3.lum.pop){const x=document.querySelector('#v3LumPop .v3seg button.on');if(x)try{x.focus({preventScroll:true});}catch{}}}
+function v3PopLum(){if(!v3.el)return;let p=document.getElementById('v3LumPop');
+  if(!v3.lum.pop){if(p)p.hidden=true;return;}
+  if(!p){p=document.createElement('div');p.id='v3LumPop';p.className='v3pop';p.setAttribute('role','dialog');p.setAttribute('aria-label','Lumière de la vue 3D');
+    p.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();v3BasculerLum(false);const b=document.getElementById('v3Lum');if(b)b.focus();}});v3.el.appendChild(p);}
+  const L=v3.lum,nd=v3Nord();p.hidden=false;if(L.reel)delete p.dataset.atelier;else p.dataset.atelier='';
+  p.innerHTML=`<div class="lig"><h4>Lumière</h4><button type="button" class="v3x" aria-label="Fermer le réglage de la lumière" onclick="v3BasculerLum(false)">${ico('x')}</button></div>`
+    +`<div class="v3seg" role="group" aria-label="Type de lumière">${[[1,'Soleil réel'],[0,'Lumière d\'atelier']].map(([v,t])=>`<button type="button" class="${!!v===L.reel?'on':''}" aria-pressed="${!!v===L.reel}" onclick="v3RegleLum('reel',${v})">${t}</button>`).join('')}</div>`
+    +`<div class="solaire"><div class="lig"><label for="v3Heure">Heure</label><output id="v3HeureV" for="v3Heure">${v3TexteHeure()}</output></div><input type="range" id="v3Heure" min="6" max="21" step="0.25" value="${L.h}" aria-valuetext="${v3TexteHeure()}" oninput="v3RegleLum('h',this.value)"${L.reel?'':' disabled'}></div>`
+    +`<div class="solaire v3seg" role="group" aria-label="Saison">${Object.entries(V3_SAISONS).map(([k,x])=>`<button type="button" class="${L.saison===k?'on':''}" aria-pressed="${L.saison===k}" onclick="v3RegleLum('saison','${k}')"${L.reel?'':' disabled'}>${x.nom}</button>`).join('')}</div>`
+    +`<div class="solaire"><div class="lig"><label for="v3Nord">Orientation de la maison</label><output id="v3NordV" for="v3Nord">${texteNord(nd)}</output></div><input type="range" id="v3Nord" min="0" max="355" step="5" value="${nd}" aria-valuetext="${texteNord(nd)}" oninput="setNord(this.value)" onchange="setNord(this.value,true)"${L.reel?'':' disabled'}></div>`
+    +`<p class="note">${L.reel?v3TexteSoleil():'La lumière d\'atelier suit la caméra : les faces que tu regardes sont toujours éclairées.'}</p>`;}
+function v3RegleLum(k,v){const L=v3.lum;
+  if(k==='h'){L.h=Math.max(6,Math.min(21,+v||15));const o=document.getElementById('v3HeureV'),i=document.getElementById('v3Heure'),n=document.querySelector('#v3LumPop .note');
+    if(o)o.textContent=v3TexteHeure();if(i)i.setAttribute('aria-valuetext',v3TexteHeure());if(n)n.textContent=v3TexteSoleil();}
+  else if(k==='saison'){L.saison=V3_SAISONS[v]?v:'mi';v3PopLum();}
+  else if(k==='reel'){L.reel=!!+v;v3PopLum();}
+  v3MajSoleil();v3Barre();}
+/* ── les plinthes : 7 cm sur le pourtour de chaque pièce (son contour intérieur), coupées aux portes et aux baies ── */
+function v3Plinthes(B,lv,m,faces,y0,i){const HP=0.07,EP=0.012,yb=y0+(i?0.012:0.003);
+  const portes=[];lv.openings.forEach(o=>{if(!opDrawn(o,m))return;const d=OPENINGS[o.type];if(!d||(allegeOf(o)||0)>0.12)return;const w=lv.walls.find(x=>x.id===o.wallId);if(!w)return;
+    const u=norm(sub(w.b,w.a)),c=add(w.a,mul(sub(w.b,w.a),o.t)),hw=(o.w||d.w)/2;portes.push({a:sub(c,mul(u,hw)),b:add(c,mul(u,hw)),u,t:wallT(w)});});
+  faces.forEach(f=>{const r=f.room;if(!r||!RT[r.type]||RT[r.type].ext)return;const P=v3Direct((f.polyInt&&f.polyInt.length>2?f.polyInt:f.poly).map(p=>[p.x,p.y]));if(P.length<3)return;
+    for(let k=0;k<P.length;k++){const a=P[k],b=P[(k+1)%P.length],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);if(L<0.05)continue;
+      const ux=dx/L,uy=dy/L,nx=-uy,ny=ux;let R=[[0,L]];
+      portes.forEach(p=>{if(Math.abs(ux*p.u.y-uy*p.u.x)>0.05)return;const d0=(p.a.x-a[0])*nx+(p.a.y-a[1])*ny;if(Math.abs(d0)>p.t/2+0.35)return;
+        const s0=(p.a.x-a[0])*ux+(p.a.y-a[1])*uy,s1=(p.b.x-a[0])*ux+(p.b.y-a[1])*uy;R=v3Moins(R,Math.min(s0,s1),Math.max(s0,s1));});
+      R.forEach(([s0,s1])=>{if(s1-s0<0.03)return;const A={x:a[0]+ux*s0,y:a[1]+uy*s0},Q={x:a[0]+ux*s1,y:a[1]+uy*s1};
+        v3Prisme(B,[A,Q,{x:Q.x+nx*EP,y:Q.y+ny*EP},{x:A.x+nx*EP,y:A.y+ny*EP}],yb,yb+HP,'plinthe',false,false);});}});}
+/* ── l'ombre douce au pied des murs, sur le sol de chaque pièce (une carte d'occultation dessinée d'après son contour) ── */
+/* D80 : la matière d'un sol avec son ombre au pied des murs, gardée d'une construction à l'autre (clé : la matière + le contour
+   de la pièce). Jeter puis refaire ces matières à chaque construction relâchait leur programme graphique, recompilé à chaque fois
+   (une demi-seconde sans carte graphique). Une matière qui n'a servi ni à cette construction ni à la précédente est libérée. */
+function v3MatAO(M0,P,geo){const T=window.THREE;let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;P.forEach(p=>{x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y);});
+  const w=x1-x0,h=y1-y0;if(!(w>0.3&&h>0.3))return M0;
+  const pos=geo.attributes.position.array,uv2=new Float32Array(pos.length/3*2);for(let k=0,j=0;k<pos.length;k+=3,j+=2){uv2[j]=(pos[k]-x0)/w;uv2[j+1]=(pos[k+2]-y0)/h;}geo.setAttribute('uv2',new T.BufferAttribute(uv2,2));
+  if(!v3.ao)v3.ao=new Map();const cle=M0.uuid+'|'+P.map(p=>p.x.toFixed(3)+','+p.y.toFixed(3)).join(';');let e=v3.ao.get(cle);
+  if(!e){const S=Math.round(Math.min(256,Math.max(64,Math.max(w,h)*40))),cw=Math.max(16,Math.round(S*w/Math.max(w,h))),ch=Math.max(16,Math.round(S*h/Math.max(w,h)));
+    const c=document.createElement('canvas');c.width=cw;c.height=ch;const g=c.getContext('2d'),X=p=>(p.x-x0)/w*cw,Y=p=>(p.y-y0)/h*ch,ppm=cw/w;
+    g.fillStyle='#fff';g.fillRect(0,0,cw,ch);g.save();g.beginPath();P.forEach((p,k)=>k?g.lineTo(X(p),Y(p)):g.moveTo(X(p),Y(p)));g.closePath();g.clip();g.lineJoin='round';
+    for(let k=8;k>=1;k--){g.strokeStyle='rgba(0,0,0,0.07)';g.lineWidth=k*0.065*ppm*2;g.stroke();}g.restore();
+    const tx=new T.CanvasTexture(c);tx.flipY=false;const M=M0.clone();M.aoMap=tx;M.aoMapIntensity=1;M.userData=Object.assign({},M0.userData);
+    e={M,tx,gen:0};v3.ao.set(cle,e);}
+  e.gen=v3.aoGen||0;return e.M;}
+function v3AOPurger(){if(!v3.ao)return;const g=v3.aoGen||0;v3.ao.forEach((e,k)=>{if(e.gen<g-1){e.tx.dispose();e.M.dispose();v3.ao.delete(k);}});}
+/* le sens des lames d'une pièce : le long de son plus grand côté */
+function v3SensPiece(P){let best=0,a=0;for(let k=0;k<P.length;k++){const p=P[k],q=P[(k+1)%P.length],L=Math.hypot(q.x-p.x,q.y-p.y);if(L>best){best=L;a=Math.atan2(q.y-p.y,q.x-p.x);}}return a;}
+function v3TeinteSol(r){return r&&typeof r.solTeinte==='string'&&/^#[0-9a-f]{6}$/i.test(r.solTeinte)?r.solTeinte:null;}
 /* la caméra suit le visiteur : ses yeux à 1,60 m du sol du niveau */
-function v3Regard(){const V=v3.vis;if(!V||!v3.cam)return;v3.cam.position.set(V.x,(v3.altitudes[v3.niveau]||0)+V3_YEUX,V.z);v3.cam.rotation.set(V.pitch,V.yaw,0,'YXZ');v3.cam.updateMatrixWorld();v3.aRendre=true;}
+function v3Regard(){const V=v3.vis;if(!V||!v3.cam)return;v3.cam.position.set(V.x,(v3.altitudes[v3.niveau]||0)+V3_YEUX,V.z);v3.cam.rotation.set(V.pitch,V.yaw,0,'YXZ');v3.cam.updateMatrixWorld();v3.aRendre=true;v3PlacerBaies();}
 /* une image de la visite : les touches enfoncées, ou le chemin vers le point cliqué */
 function v3Marcher(dt){const V=v3.vis;if(!V)return false;const K=v3.touches,k=c=>K.has(c);let bouge=false;
   const av=(k('KeyW')||k('ArrowUp')?1:0)-(k('KeyS')||k('ArrowDown')?1:0),lat=(k('KeyD')?1:0)-(k('KeyA')?1:0),rot=(k('ArrowLeft')?1:0)-(k('ArrowRight')?1:0);

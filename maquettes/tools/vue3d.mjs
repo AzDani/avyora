@@ -72,7 +72,7 @@ import puppeteer from "puppeteer-core";
 import fs from "fs";
 const SP = process.argv[2];
 if (!SP) { console.error("usage : node maquettes/tools/vue3d.mjs <dossier maquettes>"); process.exit(2); }
-setTimeout(() => { console.log("vue3d : délai dépassé (240 s)"); process.exit(3); }, 240000);
+setTimeout(() => { console.log("vue3d : délai dépassé (360 s)"); process.exit(3); }, 360000); /* D80 : 182 → 191 contrôles */
 const b = await puppeteer.launch({ executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true, protocolTimeout: 60000,
   args: ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const errs = [], t = {}, wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -218,7 +218,7 @@ function MESURES() {
   t["source · Three.js épinglé (version exacte) sur jsDelivr /npm/, autorisé par la CSP de l'artefact"] = !!m && /^https:\/\/cdn\.jsdelivr\.net\/npm\/three@\d+\.\d+\.\d+\/$/.test(m[1]) && !!fic && /build\/three\.min\.js/.test(fic[1]) && /OrbitControls\.js/.test(fic[1]);
   const a = SRC.indexOf("═══ D71 · LA VUE 3D"), z = SRC.indexOf("const planCharge=load();"), mod = a > 0 && z > a ? SRC.slice(a, z) : "";
   t["source · le module 3D est là, avant le démarrage de la page"] = mod.length > 5000;
-  const ecrit = mod.match(/\bstate(\.[\w$]+|\[[^\]]+\])+\s*=(?!=)|\bstate\s*=(?!=)|history\.push|\bsave\(|afterChange\(|\bcommit\(|syncRooms\(|pairRoomFaces\([^)]*true/g);
+  const ecrit = mod.match(/\bstate(\.[\w$]+|\[[^\]]+\])+\s*=(?!=)|\bstate\s*=(?!=)|history\.push|(?<![.\w$])save\(|afterChange\(|\bcommit\(|syncRooms\(|pairRoomFaces\([^)]*true/g);
   t[`source · le module 3D n'écrit jamais l'état du plan (ni affectation, ni historique, ni enregistrement)${ecrit ? " — " + ecrit.join(", ") : ""}`] = !ecrit;
   t["source · aucune balise <script src> ajoutée à la page (Three.js n'est demandé qu'à l'ouverture)"] = !/<script[^>]+src=/i.test(SRC);
 }
@@ -265,9 +265,9 @@ let reseau = true;
       r["ouverture · la 3D couvre la zone du plan ; colonne d'outils et barre du haut restent ; D74 : le panneau de droite (qui décrivait le niveau de la 2D) se replie, sans toucher la préférence gardée"] = !document.getElementById("v3").hidden && document.getElementById("stage").contains(document.getElementById("v3")) && getComputedStyle(document.getElementById("v3")).position === "absolute" && document.getElementById("tools").getClientRects().length > 0 && !document.getElementById("panel").getClientRects().length && document.querySelector(".body").classList.contains("panelPlie") && localStorage.getItem("avyora-plan-plie") === null;
       r["ouverture · le bouton dit « Retour au plan », enfoncé ; niveaux et vues de la 2D masqués pendant la 3D"] = document.getElementById("v3Btn").getAttribute("aria-pressed") === "true" && /Retour au plan/.test(document.getElementById("v3Btn").dataset.tip) && !document.querySelector("#modes button")?.getClientRects().length;
       r["rénovation · « Après travaux » par défaut, même quand la 2D est en vue Travaux"] = E.vue === "final" && mode() === "projet";
-      const B = [...document.querySelectorAll("#v3Barre button")].map((x) => x.getAttribute("aria-label") || x.textContent.trim());
+      const B = [...document.querySelectorAll("#v3Barre button")].map((x) => (x.getAttribute("aria-label") || x.textContent.trim()).replace(/^Lumière : .*/, "Lumière")); /* D80 : le bouton Lumière porte l'heure */
       /* D73 : la barre de T3 — Maquette / Visite, Recentrer et Plein écran s'y ajoutent ; la liste reste exacte, dans l'ordre */
-      r[`rénovation · la barre : Retour au plan, Vue aérienne / Visite, Avant travaux / Après travaux (LEX), la coupe, Recentrer, Plein écran — pas de niveaux pour un plan d'un niveau (${B.join(" · ")})`] = JSON.stringify(B) === JSON.stringify(["Retour au plan", "Vue aérienne", "Visite", LEX.vue.existant, LEX.vue.final, "Recentrer la vue", "Plein écran"]) && !!document.getElementById("v3Coupe");
+      r[`rénovation · la barre : Retour au plan, Vue aérienne / Visite, Avant travaux / Après travaux (LEX), la coupe, Recentrer, Plein écran — pas de niveaux pour un plan d'un niveau (${B.join(" · ")})`] = JSON.stringify(B) === JSON.stringify(["Retour au plan", "Vue aérienne", "Visite", LEX.vue.existant, LEX.vue.final, "Lumière", "Photo", "Recentrer la vue", "Plein écran"]) && !!document.getElementById("v3Coupe");
       const murs = lv.walls.filter((w) => !isVirtual(w) && wallDrawn(w, "final")), trous = lv.openings.filter((o) => opDrawn(o, "final") && murs.some((w) => w.id === o.wallId)), faces = facesFor(lv, "final").filter((f) => f.room);
       r[`construction · un corps par mur (${E.murs.length}/${murs.length}), un trou par ouverture (${E.trous.length}/${trous.length}), un sol par pièce (${E.sols.length}/${faces.length})`] = E.murs.length === murs.length && E.trous.length === trous.length && E.sols.length === faces.length;
       r["construction · les sols portent le revêtement de la vue (parquet en bois, carrelage en dalles)"] = E.sols.some((s) => s.genre === "bois") && E.sols.some((s) => s.genre === "carrelage");
@@ -375,8 +375,8 @@ if (reseau) {
   const avant = await p.evaluate((S) => { (0, eval)("(" + S + ")")(); closeModal(); sel = null; render(); return { json: JSON.stringify(state), emp: empreinte(state), cur: state.cur }; }, SCENE_PF);
   await p.evaluate(() => cv.focus()); await p.keyboard.press("3"); await attendre3D(p);
   Object.assign(t, await p.evaluate(() => { const r = {}, E = v3Etat();
-    const B = [...document.querySelectorAll("#v3Barre button")].map((x) => x.getAttribute("aria-label") || x.textContent.trim());
-    r[`Plan final · la vue est le plan tel quel ; la barre : Retour au plan, Vue aérienne / Visite, les niveaux, la coupe, Recentrer, Plein écran — ni avant ni après (${B.join(" · ")})`] = E.vue === "existant" && JSON.stringify(B) === JSON.stringify(["Retour au plan", "Vue aérienne", "Visite", "RDC", "Étage", "Recentrer la vue", "Plein écran"]) && !!document.getElementById("v3Coupe");
+    const B = [...document.querySelectorAll("#v3Barre button")].map((x) => (x.getAttribute("aria-label") || x.textContent.trim()).replace(/^Lumière : .*/, "Lumière")); /* D80 : le bouton Lumière porte l'heure */
+    r[`Plan final · la vue est le plan tel quel ; la barre : Retour au plan, Vue aérienne / Visite, les niveaux, la coupe, Recentrer, Plein écran — ni avant ni après (${B.join(" · ")})`] = E.vue === "existant" && JSON.stringify(B) === JSON.stringify(["Retour au plan", "Vue aérienne", "Visite", "RDC", "Étage", "Lumière", "Photo", "Recentrer la vue", "Plein écran"]) && !!document.getElementById("v3Coupe");
     const lire = () => { const el = document.getElementById("v3"); return [el.innerText, ...[...el.querySelectorAll("[data-tip],[title],[aria-label]")].flatMap((x) => ["data-tip", "title", "aria-label"].map((a) => x.getAttribute(a)).filter(Boolean)), document.getElementById("v3Btn").dataset.tip, document.getElementById("v3Btn").getAttribute("aria-label")].join("\n"); };
     const txt = lire(), mots = [/travaux/i, /(?<!\p{L})existant/iu, /toiture/i, /chantier/i, /budget/i, /démoli/i, /à créer/i, /avant/i, /après/i].filter((re) => re.test(txt));
     r[`Plan final · aucun mot du chantier dans la 3D${mots.length ? " — " + mots.join(" ") : ""}`] = !mots.length;
@@ -687,8 +687,8 @@ if (reseau) {
   t["niveaux · Échap : la maquette, sur l'étage"] = await p.evaluate(() => v3.mode === "maquette" && v3.niveau === 1 && v3.ouvert);
   /* l'ordre du clavier : la scène, puis la barre de gauche à droite ; Entrée et Espace y agissent */
   await p.focus("canvas.v3cv"); const ordre = [];
-  for (let k = 0; k < 12; k++) { await p.keyboard.press("Tab"); const id = await p.evaluate(() => { const a = document.activeElement; return a && a.closest("#v3") ? (a.getAttribute("aria-label") || a.textContent.trim()) : null; }); if (!id) break; ordre.push(id); }
-  t[`clavier · Tab parcourt la barre dans l'ordre (${ordre.join(" › ")})`] = JSON.stringify(ordre) === JSON.stringify(["Retour au plan", "Vue aérienne", "Visite", "RDC", "Étage", "Hauteur de coupe", "Recentrer la vue", "Plein écran"]);
+  for (let k = 0; k < 12; k++) { await p.keyboard.press("Tab"); const id = await p.evaluate(() => { const a = document.activeElement; return a && a.closest("#v3") ? (a.getAttribute("aria-label") || a.textContent.trim()) : null; }); if (!id) break; ordre.push(id.replace(/^Lumière : .*/, "Lumière")); }
+  t[`clavier · Tab parcourt la barre dans l'ordre (${ordre.join(" › ")})`] = JSON.stringify(ordre) === JSON.stringify(["Retour au plan", "Vue aérienne", "Visite", "RDC", "Étage", "Hauteur de coupe", "Lumière", "Photo", "Recentrer la vue", "Plein écran"]);
   await p.focus('#v3Barre [aria-label="Niveau montré"] button:nth-child(1)'); await p.keyboard.press("Space"); await wait(150);
   const sp = await p.evaluate(() => ({ niv: v3.niveau, focus: document.activeElement && document.activeElement.textContent.trim() }));
   const c0 = await p.evaluate(() => v3.coupe);
@@ -737,7 +737,8 @@ if (reseau) {
     else mesures.push({ k, o, f });
   }
   const a = mesures[2], z = mesures[19], ouv = mesures.map((x) => x.o.m.geometries), fer = mesures.map((x) => x.f.m.geometries);
-  t[`mémoire · fermée, la 3D ne garde aucune géométrie (${[...new Set(fer)].join("/")} : le sol des ombres), et la scène est vide`] = fer.every((g) => g <= 1) && mesures.every((x) => x.f.groupe === null);
+  /* D80 : le ciel de la visite (vu par les fenêtres) est dessiné par Three.js dans SA boîte, créée une fois et gardée : 2 au plus, et stable */
+  t[`mémoire · fermée, la 3D ne garde aucune géométrie (${[...new Set(fer)].join("/")} : le sol des ombres, et la boîte du ciel une fois la visite vue), et la scène est vide`] = fer.every((g) => g <= 2) && fer[19] === Math.max(...fer.slice(1, 4)) && mesures.every((x) => x.f.groupe === null);
   t[`mémoire · vingt ouvertures : un seul moteur et un seul canvas ; textures et programmes n'augmentent plus (${a.f.m.textures} → ${z.f.m.textures} textures, ${a.f.m.programmes} → ${z.f.m.programmes} programmes)`] = mesures.every((x) => x.o.meme && x.o.cv === 1) && z.f.m.textures <= a.f.m.textures && z.f.m.programmes <= a.f.m.programmes + 1;
   t[`mémoire · le tas JavaScript ne grossit pas d'une ouverture à l'autre (${(a.tas / 1e6).toFixed(1)} → ${(z.tas / 1e6).toFixed(1)} Mo de la 3e à la 20e) ; les écouteurs non plus (${a.ec} → ${z.ec})`] = z.tas - a.tas < 3e6 && z.ec === a.ec;
   await p.close();
@@ -810,7 +811,8 @@ if (reseau) {
   const dc2 = await p.evaluate((P0) => ({ d: v3.cam.position.distanceTo(new THREE.Vector3(...P0.p)), dt: v3.ctl.target.distanceTo(new THREE.Vector3(...P0.t)), mode: v3.mode }), P0);
   t[`caméra (D74) · un double-clic dans le vide recentre la vue, en glissant (à ${dc2.d.toFixed(3)} m du cadrage)`] = !!vide && dc.anim && dc.mode === "maquette" && dc2.d < 0.02 && dc2.dt < 0.02 && dc2.mode === "maquette";
   /* le soleil suit la caméra ; la façade vue de face reste claire de tous les côtés ; l'encre reste l'encre */
-  Object.assign(t, await p.evaluate(() => { const r = {}, T = THREE, lv = L(); v3ChoisirCoupe(1.2); v3Rafraichir();
+  /* D80 : ces règles D74 sont celles de la « Lumière d'atelier » ; le soleil réel (par défaut) a ses contrôles plus bas */
+  Object.assign(t, await p.evaluate(() => { const r = {}, T = THREE, lv = L(); v3.lum.reel = false; v3Lumiere(); v3ChoisirCoupe(1.2); v3Rafraichir();
     const w0 = lv.walls.find((w) => !isVirtual(w) && w.type !== "cloison" && wallDrawn(w, v3.vue)), M = add(mul(add(w0.a, w0.b), 0.5), wallOff(w0)), enc = __pix([M.x, 1.2, M.y]);
     r[`lumière (D74) · la coupe reste à l'encre exacte #1E1B4B sous le rendu filmique (${enc && enc.join(",")})`] = !!enc && Math.abs(enc[0] - 0x1E) <= 2 && Math.abs(enc[1] - 0x1B) <= 2 && Math.abs(enc[2] - 0x4B) <= 2 && v3.renderer.toneMapping === T.ACESFilmicToneMapping;
     v3ChoisirCoupe(9); v3Rafraichir();
@@ -833,7 +835,7 @@ if (reseau) {
     let brule = 0; for (let i = 0; i < buf.length; i += 4) { const l = 0.2126 * buf[i] + 0.7152 * buf[i + 1] + 0.0722 * buf[i + 2]; if (l > 247.5) brule++; }
     r[`lumière (D74) · en visite (séjour), les murs restent blancs (${dirs.map(Math.round).join(" / ")} : 225 au moins) et deux murs perpendiculaires diffèrent (${paires.map(Math.round).join(" / ")} : 8 au moins)`] = dirs.length >= 3 && dirs.every((l) => l >= 225) && paires.length >= 2 && paires.every((d) => d >= 8);
     r[`lumière (D74) · le plafond a son ton, distinct des murs (${lp && Math.round(lp)} contre ${Math.round(Math.min(...dirs))}–${Math.round(Math.max(...dirs))}) ; aucune surface ne brûle (${(brule / (W * H) * 100).toFixed(2)} % au-delà de 247)`] = lp != null && dirs.every((l) => Math.abs(l - lp) >= 6) && brule / (W * H) < 0.005 && px.noirs < 0.01;
-    v3QuitterVisite(); v3FinAnim(); return r; }));
+    v3QuitterVisite(); v3FinAnim(); v3.lum.reel = true; v3Lumiere(); return r; }));
   /* matières et repères */
   Object.assign(t, await p.evaluate(() => { const r = {};
     r["matières (D74) · aucun métal très métallique (sortait noir sans environnement) : chrome, poignées, inox, alu, acier ≤ 0,1"] = ["eq:chrome", "men:poignee", "eq:inox", "men:alu", "str:acier", "esc:metal", "eq:bac"].every((k) => (V3_MATS[k].m || 0) <= 0.1);
@@ -1027,6 +1029,38 @@ if (reseau) {
   await p.evaluate(() => { closeModal(); state = blankState(); render(); loadTemplate("maison", WORKFLOW_FINAL); }); await wait(150);
   const a2 = await p.evaluate(() => ({ b: [...document.querySelectorAll("#toast .tact")].some((x) => /Voir en 3D/.test(x.textContent)) }));
   t["annonce (D74) · une fois, au chargement d'un plan type, le message propose « Voir en 3D » — pas la fois suivante"] = a1.b && !a2.b;
+  await p.close();
+}
+
+if (reseau) {
+  /* D80 · le rendu archi : le soleil réel (latitude moyenne de la France), l'orientation de la maison, la fenêtre Lumière, la photo,
+     un nombre fixe de lumières de baie (pas de recompilation en marchant), la qualité légère sans carte graphique */
+  const p = await onglet();
+  await p.evaluate(() => { closeModal(); loadSample(); closeModal(); render(); v3Ouvrir(); }); await attendre3D(p);
+  Object.assign(t, await p.evaluate(() => { const r = {}, deg = 180 / Math.PI, S = (h, sa, n) => { v3.lum.h = h; v3.lum.saison = sa; state.nord = n; return v3SoleilVrai(); };
+    const n0 = state.nord, h0 = v3.lum.h, s0 = v3.lum.saison;
+    const midi = S(13, "mi", 0), midiD = S(13, "mi", 90), matin = S(8, "mi", 0), soir = S(18, "mi", 0), hiver = S(13, "hiver", 0), ete = S(14, "ete", 0);
+    state.nord = n0; v3.lum.h = h0; v3.lum.saison = s0; v3Lumiere();
+    r[`soleil (D80) · par défaut le soleil réel ; à midi solaire, mi-saison, nord en haut : plein sud (en bas du plan), à ${(midi.el * deg).toFixed(1)}° (43,5 attendu)`] = v3.lum.reel === true && midi.z > 0.7 && Math.abs(midi.x) < 0.02 && Math.abs(midi.el * deg - 43.5) < 0.5;
+    r[`soleil (D80) · le nord à droite du plan : le sud passe à gauche (x ${midiD.x.toFixed(2)})`] = midiD.x < -0.7 && Math.abs(midiD.z) < 0.02;
+    r["soleil (D80) · le matin à l'est (à droite, nord en haut), le soir à l'ouest"] = matin.x > 0.3 && soir.x < -0.3;
+    r[`soleil (D80) · plus haut l'été (${(ete.el * deg).toFixed(0)}°) qu'en hiver (${(hiver.el * deg).toFixed(0)}°)`] = ete.el * deg > 60 && hiver.el * deg < 25;
+    const lum = document.getElementById("v3Lum"), ph = document.getElementById("v3Photo"), g = lum && lum.closest(".v3grp");
+    r["barre (D80) · Lumière (l'heure lisible) et Photo, dans un groupe nommé"] = !!lum && !!ph && /^Lumière : \d+ h \d\d$/.test(lum.getAttribute("aria-label")) && ph.getAttribute("aria-label") === "Photo" && g.getAttribute("role") === "group" && !!g.getAttribute("aria-label");
+    return r; }));
+  await p.click("#v3Lum"); await wait(150);
+  const pop = await p.evaluate(() => { const q = document.getElementById("v3LumPop"); return { vu: !!q && !q.hidden, exp: document.getElementById("v3Lum").getAttribute("aria-expanded"), champs: q ? [...q.querySelectorAll("input[type=range]")].length : 0 }; });
+  await p.keyboard.press("Escape"); await wait(120);
+  const ap = await p.evaluate(() => ({ cache: document.getElementById("v3LumPop").hidden, ouvert: v3.ouvert }));
+  t[`lumière (D80) · la fenêtre s'ouvre (heure et orientation : ${pop.champs} réglettes), Échap la ferme sans quitter la 3D`] = pop.vu && pop.exp === "true" && pop.champs === 2 && ap.cache && ap.ouvert;
+  Object.assign(t, await p.evaluate(() => { const r = {}, h0 = history.length, n0 = nordDe(), az0 = v3.soleil.position.clone().sub(v3.soleil.target.position).normalize();
+    setNord(40); setNord(80); setNord(90, true); v3Soleil(); /* v3MajSoleil attend l'image suivante */
+    const az1 = v3.soleil.position.clone().sub(v3.soleil.target.position).normalize(), pas = history.length - h0;
+    r[`orientation (D80) · glisser la boussole fait UN pas d'annulation (${pas}) et tourne le soleil de la 3D (${(az0.angleTo(az1) * 180 / Math.PI).toFixed(0)}°)`] = pas === 1 && nordDe() === 90 && az0.angleTo(az1) > 0.5;
+    undo(); r["orientation (D80) · Ctrl Z rend l'orientation d'avant"] = nordDe() === n0;
+    v3EntrerVisite(v3PlusGrande(0).roomId); v3FinAnim(); let n = 0; v3.scene.traverse((x) => { if (x.isSpotLight) n++; });
+    r[`baies (D80) · en visite, un nombre fixe de lumières de baie (${n}) — aucune sans carte graphique (rendu léger : ${v3.leger})`] = n === (v3.leger ? 0 : V3_BAIES);
+    v3QuitterVisite(); v3FinAnim(); return r; }));
   await p.close();
 }
 
