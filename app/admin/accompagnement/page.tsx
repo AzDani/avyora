@@ -2,6 +2,8 @@ import Link from "next/link";
 import { listDemandesAccompagnement } from "@/lib/data/admin";
 import EnTeteAdmin from "@/components/admin/EnTeteAdmin";
 import DemandeCarte from "@/components/admin/DemandeCarte";
+import { notFound } from "next/navigation";
+import { getAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +19,7 @@ type Vue = (typeof VUES)[number][0];
  * elles sont toutes ici, avec les gestes pour rappeler et « Marquer traitée ».
  */
 export default async function AdminAccompagnement({ searchParams }: { searchParams: Promise<{ vue?: string | string[] }> }) {
+  if (!(await getAdmin())) notFound(); // 2e serrure : le layout ne rejoue pas sur une requête RSC partielle
   const brut = (await searchParams).vue;
   const vue: Vue = VUES.some(([v]) => v === brut) ? (brut as Vue) : "a-traiter";
   const toutes = await listDemandesAccompagnement();

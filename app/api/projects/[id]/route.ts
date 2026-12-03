@@ -1,14 +1,16 @@
 import { NextResponse } from "next/server";
 import { setArchived, updateProjet, renameProjet, getProjet, type Projet } from "@/lib/data/projects";
 import { getUser } from "@/lib/auth";
+import { verifierLimite } from "@/lib/ratelimit";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { valider, jsonBody, projetPatchSchema } from "@/lib/validation";
+import { refusOrigine, valider, jsonBody, projetPatchSchema } from "@/lib/validation";
 import { fusionnerReponses, nomApresModification } from "@/lib/estimateur/maj-projet";
 
 /** Session et projet lisible ; renvoie le projet enregistré (le PATCH d'estimation en a besoin). */
 async function garde(id: string): Promise<{ res: NextResponse } | { projet: Projet }> {
   const user = await getUser();
   if (!user) return { res: NextResponse.json({ error: "Authentification requise" }, { status: 401 }) };
+  if (!(await verifierLimite("api", user.id))) return { res: NextResponse.json({ error: "Trop de requêtes. Réessaie dans un instant." }, { status: 429 }) };
   const projet = await getProjet(id);
   if (!projet) return { res: NextResponse.json({ error: "Projet introuvable" }, { status: 404 }) };
   return { projet };
@@ -18,6 +20,8 @@ export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const horsSite = refusOrigine(req); // CSRF
+  if (horsSite) return horsSite;
   const { id } = await params;
   const g = await garde(id);
   if ("res" in g) return g.res;
@@ -55,12 +59,15 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const horsSite = refusOrigine(req); // CSRF
+  if (horsSite) return horsSite;
   const { id } = await params;
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Authentification requise" }, { status: 401 });
+  if (!(await verifierLimite("api", user.id))) return NextResponse.json({ error: "Trop de requêtes. Réessaie dans un instant." }, { status: 429 });
 
   // Vérif de propriété via le service-role (source fiable de owner_id), puis suppression via le
   // même client → contourne tout souci de contexte RLS sur le DELETE. Les enfants tombent par

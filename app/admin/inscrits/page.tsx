@@ -2,10 +2,13 @@ import { listInscrits, typePrincipal, labelTues } from "@/lib/data/admin";
 import { afficherPortable } from "@/lib/telephone";
 import InscritsTable, { type InscritRow } from "@/components/admin/InscritsTable";
 import EnTeteAdmin from "@/components/admin/EnTeteAdmin";
+import { notFound } from "next/navigation";
+import { getAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminInscrits({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
+  if (!(await getAdmin())) notFound(); // 2e serrure : le layout ne rejoue pas sur une requête RSC partielle
   const q = (await searchParams).q;
   const recherche = (Array.isArray(q) ? q[0] : q ?? "").slice(0, 80);
   const inscrits = await listInscrits();

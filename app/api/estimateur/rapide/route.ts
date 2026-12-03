@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getUser, estPro } from "@/lib/auth";
 import { verifierLimite, clientIp } from "@/lib/ratelimit";
 import { calculRapideNeuf, calculRapideReno, entreeRapideSchema } from "@/lib/estimateur/rapide-serveur";
+import { refusOrigine } from "@/lib/validation";
 
 /**
  * L'estimation RAPIDE (rénovation et neuf), calculée ici et non plus dans le navigateur (27/11/2026) : le formulaire
@@ -12,6 +13,8 @@ import { calculRapideNeuf, calculRapideReno, entreeRapideSchema } from "@/lib/es
  * Entrées validées (zod, bornes du formulaire) ; plafond `rapide` (240 / min) par compte, sinon par IP.
  */
 export async function POST(req: Request) {
+  const horsSite = refusOrigine(req); // CSRF
+  if (horsSite) return horsSite;
   const user = await getUser();
   if (!(await verifierLimite("rapide", user ? `u:${user.id}` : `ip:${await clientIp()}`))) {
     return NextResponse.json({ error: "Trop de requêtes. Réessaie dans un instant." }, { status: 429 });

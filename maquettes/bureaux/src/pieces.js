@@ -5,8 +5,9 @@ boiteM(decor, 47.2, 0.6, 34.2, 0xdedad2, 0, -0.52, 0.5, { mat: matDalle, sansOmb
 boiteM(decor, 47.6, 0.35, 34.6, 0xf3f1ec, 0, -0.95, 0.5, { sansOmbre: true });
 
 /* L'accueil avance de 4 m au-dessus du vide (porte-à-faux), tenu par deux bracons d'acier ; son nez de dalle porte le bandeau AVYORA.
-   Le balcon du bureau de Dani fait pareil sur le côté : 5 m dans le vide, plancher bois, garde-corps en verre. */
-const PAF = { x0: -10.7, x1: 8.4, z0: 17.5, z1: 21.7 }, AILE = { x0: 8.4, x1: 23.6, z0: 17.5, z1: 20.6 }, BALCON = { x0: 23.5, x1: 28.6, z0: -1.7, z1: 7.7 };
+   Le balcon du bureau de Dani fait pareil sur le côté : 5 m dans le vide, plancher bois, garde-corps en verre.
+   L'aile gauche (03/12/2026) prolonge l'étage derrière le palier des ascenseurs, comme l'aile droite : la salle Sécurité. */
+const PAF = { x0: -10.7, x1: 8.4, z0: 17.5, z1: 21.7 }, AILE = { x0: 8.4, x1: 23.6, z0: 17.5, z1: 20.6 }, AILE_G = { x0: -23.6, x1: -10.7, z0: 17.5, z1: 20.6 }, BALCON = { x0: 23.5, x1: 28.6, z0: -1.7, z1: 7.7 };
 (function porteAFaux() {
   const cx = (PAF.x0 + PAF.x1) / 2, cz = (PAF.z0 + PAF.z1) / 2, L = PAF.x1 - PAF.x0, P = PAF.z1 - PAF.z0;
   boiteM(decor, L, 0.6, P, 0xdedad2, cx, -0.52, cz, { mat: matDalle, sansOmbre: true, recoit: true });
@@ -19,6 +20,10 @@ const PAF = { x0: -10.7, x1: 8.4, z0: 17.5, z1: 21.7 }, AILE = { x0: 8.4, x1: 23
   { const ax = (AILE.x0 + AILE.x1) / 2, az = (AILE.z0 + AILE.z1) / 2;
     boiteM(decor, AILE.x1 - AILE.x0, 0.6, AILE.z1 - AILE.z0, 0xdedad2, ax, -0.52, az, { mat: matDalle, sansOmbre: true, recoit: true });
     boiteM(decor, AILE.x1 - AILE.x0, 0.38, AILE.z1 - AILE.z0 + 0.15, 0xf3f1ec, ax, -0.98, az + 0.07, { sansOmbre: true }); }
+  // l'aile gauche, même principe (la tour descend dessous, voir ville.js)
+  { const ax = (AILE_G.x0 + AILE_G.x1) / 2, az = (AILE_G.z0 + AILE_G.z1) / 2;
+    boiteM(decor, AILE_G.x1 - AILE_G.x0, 0.6, AILE_G.z1 - AILE_G.z0, 0xdedad2, ax, -0.52, az, { mat: matDalle, sansOmbre: true, recoit: true });
+    boiteM(decor, AILE_G.x1 - AILE_G.x0 + 0.4, 0.38, AILE_G.z1 - AILE_G.z0 + 0.15, 0xf3f1ec, ax - 0.2, -0.98, az + 0.07, { sansOmbre: true }); }
   // le balcon
   const bx = (BALCON.x0 + BALCON.x1) / 2, bz = (BALCON.z0 + BALCON.z1) / 2, bl = BALCON.x1 - BALCON.x0, bp = BALCON.z1 - BALCON.z0;
   const deck = texParquet(170, 124, 84, 71); deck.repeat.set(2, 4);
@@ -35,11 +40,12 @@ function garde(x0, z0, x1, z1, h) {
 }
 (function murRideau() {                                                     // la façade vitrée : haute au fond et à gauche, garde-corps devant et à droite (interrompus par l'accueil et le balcon)
   const X0 = -23, X1 = 23, Z0 = -16, Z1 = 17;
-  garde(X0, Z0, X1, Z0, 3.3); garde(X0, Z0, X0, Z1, 3.3);
-  garde(X0, Z1, -10, Z1, 1.25); garde(AILE.x0 + 0.2, AILE.z1 - 0.05, X1, AILE.z1 - 0.05, 1.25);   // devant : à gauche de l'accueil, et au bout de l'aile droite
+  const ZG = AILE_G.z1 - 0.05;                                               // le bout de l'aile gauche (salle Sécurité)
+  garde(X0, Z0, X1, Z0, 3.3); garde(X0, Z0, X0, ZG, 3.3);
+  garde(X0, ZG, -10, ZG, 1.25); garde(AILE.x0 + 0.2, AILE.z1 - 0.05, X1, AILE.z1 - 0.05, 1.25);   // devant : au bout de l'aile gauche (jusqu'à l'accueil), et au bout de l'aile droite
   garde(X1, Z0, X1, BALCON.z0, 1.25); garde(X1, BALCON.z1, X1, AILE.z1 - 0.05, 1.25);
   garde(BALCON.x0, BALCON.z0, BALCON.x1, BALCON.z0, 1.2); garde(BALCON.x0, BALCON.z1, BALCON.x1, BALCON.z1, 1.2); garde(BALCON.x1, BALCON.z0, BALCON.x1, BALCON.z1, 1.2);
-  for (const [x, z] of [[X0, Z0], [X1, Z0], [X0, Z1], [0, Z0], [X0, 0.5]]) cyl(decor, 0.42, 3.4, 0xf3f1ec, x + (x < 0 ? 0.6 : -0.6) * (x !== 0), 1.5, z + (z < 0 ? 0.6 : z > 10 ? -0.6 : 0), { rough: 0.6 });
+  for (const [x, z] of [[X0, Z0], [X1, Z0], [X0, AILE_G.z1], [0, Z0], [X0, 0.5]]) cyl(decor, 0.42, 3.4, 0xf3f1ec, x + (x < 0 ? 0.6 : -0.6) * (x !== 0), 1.5, z + (z < 0 ? 0.6 : z > 10 ? -0.6 : 0), { rough: 0.6 });
 })();
 
 /* Les pièces : le sol, le ruban lumineux d'état, les cloisons vitrées */
@@ -47,6 +53,7 @@ const SOLS = {
   accueil: () => texMarbre(5), accompagnement: () => texParquet(128, 84, 52, 12), projets: () => texParquet(188, 132, 80, 8), plan: () => texBeton("#dfe3ea", 14),
   attente: () => texParquet(200, 154, 104, 21), atelier: () => texBeton("#b9b3a8", 9), devis: () => texParquet(160, 110, 70, 30), bureau: () => texMoquette(92, 82, 170, 4),
   marketing: () => texMoquette(84, 96, 128, 6), caisse: () => texMarbre(17), reunion: () => texParquet(150, 104, 66, 41), serveurs: () => texBeton("#c9ccd4", 33), claude: () => texMoquette(150, 120, 104, 8), archives: () => texBeton("#a9a59c", 19),
+  securite: () => texBeton("#454a56", 37),                                   // une résine sombre et sobre
 };
 const sols = [], COULEUR_ETAT = { critique: 0xff4d52, attention: 0xffab1a, bon: 0x2fd08a, vide: 0x9a9fc0 };
 const faits = new Set();
@@ -69,7 +76,7 @@ function cloison(x0, z0, x1, z1, portes) {
 const PORTES = {
   marketing: { z1: [[-15]] }, projets: { z1: [[-1]] }, plan: { z1: [[10]] }, archives: { z1: [[18]] },
   attente: { z1: [[-18]] }, atelier: { z1: [[-8]] }, devis: { z1: [[3]] }, accompagnement: { z1: [[12]] }, bureau: { z1: [[19]], x1: [[3, 1.8]] },
-  accueil: { z0: "sans", x0: [[13.6, 4.6]], x1: [[13.2, 1.8], [17.7, 1.5]] }, caisse: { x0: "sans", x1: [[13.4, 1.2]] }, reunion: { x0: "sans", x1: [[18.2, 1.2]] }, serveurs: { x0: [[11.0, 1.2]] }, claude: { x0: [[16.6, 1.2]] },   // (les quatre pièces de l'aile droite donnent sur le couloir d'accès, entre x = 14 et 15,6)   // (la salle de réunion s'ouvre par le mur de l'accueil et s'adosse à celui de la comptabilité)
+  accueil: { z0: "sans", x0: [[13.6, 4.6]], x1: [[13.2, 1.8], [17.7, 1.5]] }, caisse: { x0: "sans", x1: [[13.4, 1.2]] }, reunion: { x0: "sans", x1: [[18.2, 1.2]] }, serveurs: { x0: [[11.0, 1.2]] }, claude: { x0: [[16.6, 1.2]] }, securite: { x1: "sans", z0: [[-11.5, 1.2]] },   // (la salle Sécurité s'ouvre sur le palier des ascenseurs, et s'adosse au mur de l'accueil)   // (les quatre pièces de l'aile droite donnent sur le couloir d'accès, entre x = 14 et 15,6)   // (la salle de réunion s'ouvre par le mur de l'accueil et s'adosse à celui de la comptabilité)
 };
 for (const p of PIECES) {
   const w = p.x1 - p.x0, d = p.z1 - p.z0, cx = (p.x0 + p.x1) / 2, cz = (p.z0 + p.z1) / 2;
@@ -136,6 +143,62 @@ function dessinPlanning(c, W, H) {
         c.fillStyle = "#ffffff"; c.font = "600 21px Geist, system-ui, sans-serif"; c.fillText(r.h, x + 24, y + 21); const ici = heureIci(r); if (ici) { const w = c.measureText(r.h).width; c.fillStyle = "#d9d2ff"; c.font = "500 19px Geist, system-ui, sans-serif"; c.fillText("· " + ici.h, x + 32 + w, y + 21); c.fillStyle = "#ffffff"; } c.font = "500 19px Geist, system-ui, sans-serif"; c.fillText(r.qui.length > 13 ? r.qui.slice(0, 12) + "…" : r.qui, x + 24, y + 45); });
     }
   }
+}
+
+/* Le grand écran de la salle Sécurité : le bouclier à la couleur du jour (CALME, À SURVEILLER, ALERTE), les trois chiffres de la pièce.
+   Tiré de parId.securite (les vraies données sur le site, l'exemple sinon), redessiné à chaque relecture (majEcranSecurite). */
+const ETAT_SECU = { bon: ["#30a46c", "CALME"], attention: ["#f59e0b", "À SURVEILLER"], critique: ["#e5484d", "ALERTE"], vide: ["#7b7f98", "JOURNAL ILLISIBLE"] };
+const texteBrut = (t) => String(t).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");   // (les kpis sont déjà échappés pour le HTML ; la toile, elle, écrit du texte)
+function bouclier(c, x, y, w, h) {                                           // le contour du bouclier : x, y = le centre ; w = la demi-largeur
+  c.beginPath(); c.moveTo(x, y - h / 2); c.lineTo(x + w, y - h / 2 + h * 0.13); c.lineTo(x + w, y - h * 0.04);
+  c.bezierCurveTo(x + w, y + h * 0.26, x + w * 0.55, y + h * 0.42, x, y + h / 2); c.bezierCurveTo(x - w * 0.55, y + h * 0.42, x - w, y + h * 0.26, x - w, y - h * 0.04);
+  c.lineTo(x - w, y - h / 2 + h * 0.13); c.closePath();
+}
+function dessinSecurite(c, W, H) {
+  const p = parId.securite, [ton, mot] = ETAT_SECU[p.etat] || ETAT_SECU.vide;
+  c.fillStyle = "#0b0f1e"; c.fillRect(0, 0, W, H); c.textBaseline = "middle";
+  c.fillStyle = "#ffffff"; c.font = "600 36px Geist, system-ui, sans-serif"; c.textAlign = "left"; c.fillText("SÉCURITÉ", 40, 50);
+  c.fillStyle = "#a9aed0"; c.font = "500 22px Geist, system-ui, sans-serif"; c.textAlign = "right"; c.fillText("Agent Sentinelle · dernières 24 h", W - 40, 50);
+  // le bouclier, et son signe : coché si tout est calme, « ! » sinon, « ? » si le journal n'a pas pu être lu
+  const bx = 190, by = 300; const g = c.createLinearGradient(0, by - 150, 0, by + 150); g.addColorStop(0, ton); g.addColorStop(1, "#0b0f1e");
+  bouclier(c, bx, by, 118, 300); c.fillStyle = g; c.fill(); c.lineWidth = 8; c.strokeStyle = ton; c.stroke();
+  bouclier(c, bx, by, 92, 246); c.lineWidth = 3; c.strokeStyle = "rgba(255,255,255,.35)"; c.stroke();
+  c.strokeStyle = "#ffffff"; c.fillStyle = "#ffffff"; c.lineCap = "round"; c.lineJoin = "round";
+  if (p.etat === "bon") { c.lineWidth = 22; c.beginPath(); c.moveTo(bx - 48, by - 4); c.lineTo(bx - 12, by + 34); c.lineTo(bx + 52, by - 40); c.stroke(); }
+  else { c.textAlign = "center"; c.font = "700 150px Geist, system-ui, sans-serif"; c.fillText(p.etat === "vide" ? "?" : "!", bx, by + 8); }
+  // l'état du jour, en grand
+  c.textAlign = "left"; c.fillStyle = "#a9aed0"; c.font = "600 22px Geist, system-ui, sans-serif"; c.fillText("ÉTAT DU JOUR", 360, 128);
+  let px = 80; do { c.font = "700 " + px + "px Geist, system-ui, sans-serif"; px -= 4; } while (px > 30 && c.measureText(mot).width > W - 400);
+  c.fillStyle = ton; c.fillText(mot, 356, 190);
+  // les trois chiffres de la pièce
+  const K = (p.kpis || []).slice(0, 3), lw = (W - 400 - 32) / 3;
+  K.forEach((k, i) => { const x = 360 + i * (lw + 16), y = 262;
+    c.fillStyle = "#161b33"; arrondi(c, x, y, lw, 214, 16); c.fill();
+    const v = texteBrut(k[1]); c.fillStyle = i === 0 && v !== "0" && v !== "—" ? ton : "#ffffff"; c.textAlign = "left";
+    let pv = 72; do { c.font = "700 " + pv + "px Geist, system-ui, sans-serif"; pv -= 4; } while (pv > 28 && c.measureText(v).width > lw - 40); c.fillText(v, x + 22, y + 72);
+    c.fillStyle = "#a9aed0"; c.font = "500 24px Geist, system-ui, sans-serif"; const mots = texteBrut(k[0]).split(" "), lignes = [""];   // le nom du chiffre, sur deux lignes au besoin
+    for (const m of mots) { const l = lignes[lignes.length - 1], t = l ? l + " " + m : m; if (l && c.measureText(t).width > lw - 40) lignes.push(m); else lignes[lignes.length - 1] = t; }
+    lignes.slice(0, 2).forEach((l, j) => c.fillText(l, x + 22, y + 144 + j * 32)); });
+  c.textAlign = "right"; c.fillStyle = "#6b7194"; c.font = "500 20px Geist, system-ui, sans-serif";
+  c.fillText(SOURCE ? "Relu à " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "Données d'exemple", W - 40, H - 40);
+}
+let matEcranSecurite = null;
+function majEcranSecurite() { if (!matEcranSecurite) return; const t = matEcranSecurite.emissiveMap, k = t.image; dessinSecurite(k.getContext("2d"), k.width, k.height); t.needsUpdate = true; }
+/* Les écrans du pupitre de sécurité : la mosaïque des caméras, le journal qui défile */
+const dessinCameras = (graine) => function (c, W, H) {
+  const r = alea(graine); c.fillStyle = "#04060c"; c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 4; i++) { const x = (i % 2) * W / 2 + 3, y = ((i / 2) | 0) * H / 2 + 3, w = W / 2 - 6, h = H / 2 - 6, g = c.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, "#3a4a5c"); g.addColorStop(1, "#1a2230"); c.fillStyle = g; c.fillRect(x, y, w, h);
+    c.strokeStyle = "rgba(190,215,240,.45)"; c.lineWidth = 1.5; const fx = x + w * (0.35 + r() * 0.3), fy = y + h * 0.42;            // un couloir vu en perspective
+    c.beginPath(); c.moveTo(x, y + h); c.lineTo(fx - 8, fy + 6); c.lineTo(fx + 8, fy + 6); c.lineTo(x + w, y + h); c.moveTo(x, y); c.lineTo(fx - 8, fy - 6); c.lineTo(fx + 8, fy - 6); c.lineTo(x + w, y); c.stroke();
+    c.fillStyle = "rgba(220,235,255,.8)"; c.font = "600 11px Geist, system-ui, sans-serif"; c.textBaseline = "top"; c.fillText("CAM " + (graine % 5 * 4 + i + 1), x + 5, y + 4);
+    if (i === 1) { c.fillStyle = "#e5484d"; c.beginPath(); c.arc(x + w - 9, y + 9, 4, 0, 7); c.fill(); } }
+};
+function dessinJournalSecu(c, W, H) {
+  const r = alea(83); c.fillStyle = "#0b0f1e"; c.fillRect(0, 0, W, H); c.fillStyle = "#4f46e5"; c.fillRect(0, 0, W, 18);
+  c.fillStyle = "#ffffff"; c.font = "600 12px Geist, system-ui, sans-serif"; c.textBaseline = "middle"; c.fillText("JOURNAL", 8, 10);
+  for (let i = 0; i < 9; i++) { const y = 30 + i * 14; c.fillStyle = ["#30a46c", "#30a46c", "#30a46c", "#9aa0b4", "#f59e0b"][(r() * 5) | 0]; c.fillRect(8, y - 3, 6, 6);
+    c.fillStyle = "rgba(255,255,255,.55)"; c.fillRect(20, y - 2, 30, 4); c.fillRect(56, y - 2, 60 + r() * 120, 4); }
 }
 
 /* L'aménagement, pièce par pièce. Tout le mobilier va dans `decor` (fusionné à la fin) ; chaque meuble déclare son emprise au sol.
@@ -236,6 +299,51 @@ function dessinPlanning(c, W, H) {
     bureauM(D, x1 - 2.7, cz, -PI / 2, { double: true, couleur: 0x1e1b4b });                                                            // le poste, face à l'écran des limites
     canape(D, p.x0 + 1.1, cz + 0.4, PI / 2, CUIR.cognac); tableBasse(D, p.x0 + 2.5, cz + 0.4, 0.8);
     plante(D, p.x0 + 0.7, p.z1 - 0.7, 0.9, true);
+  }
+
+  p = parId.securite;                                                      // ── Salle Sécurité : le grand écran du jour, le pupitre en U de l'Agent Sentinelle, la baie, l'armoire forte (aile gauche)
+  { const z0 = p.z0, ex = -16.8, zf = z0 + 1.5, froid = 0xcfe6ff;
+    // au fond : la baie du journal, l'armoire forte, l'extincteur, le grand écran, les casiers ; la porte donne sur le palier des ascenseurs (x = -11,5)
+    { const x = p.x0 + 0.65, rz = z0 + 0.62; emprise(x, rz, 0.66, 0.96); boiteM(D, 0.62, 2.05, 0.92, 0x15161c, x, 1.025, rz, { fin: "metal" }); boiteM(D, 0.54, 1.7, 0.02, 0x23252f, x, 1.0, rz + 0.465, { rough: 0.25, metal: 0.6, sansOmbre: true });
+      for (let i = 0; i < 9; i++) { const y = 0.3 + i * 0.18; boiteM(D, 0.44, 0.1, 0.015, 0x2c2f3b, x, y, rz + 0.48, { fin: "metal", sansOmbre: true }); boiteM(D, 0.03, 0.018, 0.012, i % 4 === 2 ? 0xf59e0b : 0x5aa9ff, x + 0.17, y, rz + 0.49, { lum: 1.6, sansOmbre: true }); }
+      panneauTexte(D, "JOURNAL", 0.6, 0.16, x, 1.93, rz + 0.48, 0, "#15161c", "#9fd0ff", 0.9); }
+    { const x = p.x0 + 1.75, z = z0 + 0.5; emprise(x, z, 1.04, 0.74);                                                      // l'armoire forte : la porte blindée, son volant, son clavier
+      boiteM(D, 1.0, 1.9, 0.7, 0x3b3f52, x, 0.95, z, { rough: 0.3, metal: 0.9 }); boiteM(D, 0.86, 1.72, 0.03, 0x4a4f63, x, 0.96, z + 0.36, { rough: 0.28, metal: 0.9, sansOmbre: true });
+      for (const y of [0.45, 1.5]) cyl(D, 0.035, 0.22, 0xc9ccd6, x - 0.44, y, z + 0.37, { fin: "metal", seg: 10, sansOmbre: true });
+      const v = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.022, 8, 28), pbr(0xc9ccd6, FIN.metal)); v.position.set(x + 0.08, 1.0, z + 0.42); D.add(v);
+      for (let i = 0; i < 3; i++) boiteM(D, 0.34, 0.03, 0.02, 0xc9ccd6, x + 0.08, 1.0, z + 0.42, { fin: "metal", sansOmbre: true }).rotation.z = i * PI / 3;
+      cyl(D, 0.05, 0.05, 0xc9ccd6, x + 0.08, 1.0, z + 0.42, { fin: "metal", seg: 12, sansOmbre: true }).rotation.x = PI / 2;
+      boiteM(D, 0.14, 0.2, 0.03, 0x15161c, x + 0.3, 1.45, z + 0.385, { fin: "laque", sansOmbre: true }); boiteM(D, 0.04, 0.02, 0.012, 0x3ad18a, x + 0.3, 1.52, z + 0.4, { lum: 1.6, sansOmbre: true }); }
+    { const x = p.x0 + 2.65, z = z0 + 0.3; emprise(x, z, 0.32, 0.32); cyl(D, 0.09, 0.5, 0xd93a3f, x, 0.3, z, { rough: 0.35, seg: 14 }); cyl(D, 0.03, 0.08, NOIR, x, 0.59, z, { fin: "metal", seg: 8, sansOmbre: true }); boiteM(D, 0.2, 0.03, 0.2, NOIR, x, 0.03, z, { fin: "metal", sansOmbre: true }); }   // l'extincteur
+    cimaise(D, ex, z0 + 0.3, 3.9, 2.55, 0, 0x101425); boiteM(D, 3.9, 0.06, 0.14, froid, ex, 2.58, z0 + 0.3, { lum: 1.6, sansOmbre: true });   // le mur de l'écran, son bandeau de lumière froide
+    matEcranSecurite = lumineux(1024, 576, dessinSecurite, 0.95); ecranMural(D, 3.3, 1.86, ex, 1.42, z0 + 0.39, 0, matEcranSecurite);
+    { const x = ex + 3.1, z = z0 + 0.3; emprise(x, z, 1.64, 0.5);                                                         // les casiers, quatre portes
+      boiteM(D, 1.6, 1.9, 0.45, 0x596173, x, 0.95, z, { rough: 0.45, metal: 0.6 });
+      for (let i = 0; i < 4; i++) { const cx = x - 0.6 + i * 0.4; boiteM(D, 0.37, 1.8, 0.012, 0x67708a, cx, 0.95, z + 0.23, { rough: 0.4, metal: 0.6, sansOmbre: true });
+        for (let k = 0; k < 3; k++) boiteM(D, 0.2, 0.012, 0.012, 0x3b4152, cx, 1.62 + k * 0.05, z + 0.24, { fin: "metal", sansOmbre: true }); boiteM(D, 0.03, 0.1, 0.02, 0xc9ccd6, cx + 0.13, 1.0, z + 0.245, { fin: "metal", sansOmbre: true }); } }
+    // le pupitre en U : le plan de travail face à l'écran (les genoux passent dessous), deux retours pleins, trois écrans, la lumière froide au bord
+    tapis(D, ex, zf + 0.75, 3.6, 2.7, TAPIS.nuit);
+    emprise(ex, (zf - 0.4 + zf + 1.47) / 2, 2.64, 1.87);
+    const plan = 0x2a2e3a, caisson = 0x1d2029;
+    boiteM(D, 2.6, 0.04, 0.75, plan, ex, 0.745, zf, { fin: "laque" }); boiteM(D, 2.4, 0.4, 0.02, caisson, ex, 0.5, zf - 0.3, { fin: "mat" });
+    for (const s of [-1, 1]) { boiteM(D, 0.05, 0.725, 0.75, caisson, ex + s * 1.275, 0.3625, zf, { fin: "mat" });
+      boiteM(D, 0.7, 0.725, 1.06, caisson, ex + s * 0.95, 0.3625, zf + 0.905, { fin: "mat" }); boiteM(D, 0.74, 0.04, 1.08, plan, ex + s * 0.95, 0.745, zf + 0.905, { fin: "laque" });
+      boiteM(D, 0.02, 0.025, 1.0, 0x7fc4ff, ex + s * 0.59, 0.05, zf + 0.905, { lum: 1.5, sansOmbre: true }); }
+    boiteM(D, 2.5, 0.02, 0.02, 0x7fc4ff, ex, 0.72, zf + 0.38, { lum: 1.5, sansOmbre: true });
+    const camA = lumineux(256, 160, dessinCameras(3), 0.9), camB = lumineux(256, 160, dessinCameras(7), 0.9), journal = lumineux(256, 160, dessinJournalSecu, 0.9);
+    for (const [dx, dz, ry, m] of [[-0.68, -0.13, 0.35, journal], [0, -0.2, 0, camA], [0.68, -0.13, -0.35, camB]]) {
+      const x = ex + dx, z = zf + dz; boiteM(D, 0.66, 0.4, 0.03, NOIR, x, 1.1, z, { fin: "metal", ry }); ecran(D, 0.62, 0.36, x + Math.sin(ry) * 0.017, 1.1, z + Math.cos(ry) * 0.017, ry, m);
+      boiteM(D, 0.05, 0.16, 0.05, NOIR, x - Math.sin(ry) * 0.03, 0.86, z - Math.cos(ry) * 0.03, { fin: "metal", sansOmbre: true }); boiteM(D, 0.26, 0.015, 0.18, NOIR, x - Math.sin(ry) * 0.03, 0.772, z - Math.cos(ry) * 0.03, { fin: "metal", ry, sansOmbre: true }); }
+    boiteM(D, 0.42, 0.015, 0.15, 0x2c2f3b, ex, 0.773, zf + 0.2, { fin: "laque", sansOmbre: true }); boiteM(D, 0.06, 0.02, 0.1, 0x2c2f3b, ex + 0.32, 0.775, zf + 0.21, { fin: "laque", sansOmbre: true });   // le clavier, la souris
+    boiteM(D, 0.07, 0.17, 0.04, NOIR, ex + 0.85, 0.85, zf + 0.7, { fin: "mat" }); cyl(D, 0.008, 0.14, NOIR, ex + 0.87, 1.0, zf + 0.7, { seg: 6, sansOmbre: true }); boiteM(D, 0.03, 0.012, 0.01, 0x3ad18a, ex + 0.84, 0.9, zf + 0.722, { lum: 1.6, sansOmbre: true });   // le talkie-walkie
+    cyl(D, 0.04, 0.09, BLANC, ex - 0.9, 0.81, zf + 0.75, { fin: "ceramique", seg: 10, sansOmbre: true });
+    fauteuil(D, ex, zf + 0.71, 0, 0x2c2f45);
+    asseoir("responsable", p, ex, zf + 0.71);                                                                    // l'Agent Sentinelle, à son pupitre, face à l'écran
+    // la lumière froide : deux nappes au sol, sous des rails de LED invisibles (pas de lampe en plus : deux plans lumineux, presque rien à calculer)
+    const tache = toile(128, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); for (const [r, a] of [[0, 1], [0.35, 0.6], [0.7, 0.18], [1, 0]]) g.addColorStop(r, "rgba(255,255,255," + a + ")"); c.fillStyle = g; c.fillRect(0, 0, w, h); }, false);
+    const nappe = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0x7fb2ff, emissiveMap: tache, emissiveIntensity: 0.07, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, roughness: 1, metalness: 0, envMapIntensity: 0 });
+    for (const [x, z, w, d] of [[ex, zf + 0.6, 6.0, 3.6], [p.x1 - 2.6, p.cz + 0.3, 4.6, 3.6]]) { const n = new THREE.Mesh(new THREE.PlaneGeometry(w, d), nappe); n.rotation.x = -PI / 2; n.position.set(x, 0.022, z); n.renderOrder = 1; scene.add(n); }
+    plante(D, p.x0 + 0.75, p.z1 - 0.75, 1.1, true);                                                              // (la plante du palier, déplacée ici)
   }
 
   p = parId.accompagnement;                                                // ── Accompagnement : le salon où les clients attendent leur rappel, le bureau du conseiller
@@ -420,7 +528,7 @@ function dessinPlanning(c, W, H) {
     for (const z of [12.55, 14.65]) { boiteM(D, 0.06, 2.3, 1.5, 0xc9ccd6, -12.9, 1.15, z, { rough: 0.25, metal: 0.9, sansOmbre: true }); boiteM(D, 0.07, 2.3, 0.03, NOIR, -12.9, 1.15, z, { fin: "metal", sansOmbre: true }); boiteM(D, 0.08, 0.08, 1.66, NOIR, -12.9, 2.34, z, { fin: "metal", sansOmbre: true }); }
     boiteM(D, 0.04, 0.3, 0.14, NOIR, -12.9, 1.15, 13.6, { fin: "metal", sansOmbre: true }); boiteM(D, 0.045, 0.05, 0.05, 0xffd08a, -12.9, 1.2, 13.6, { lum: 1.5, sansOmbre: true });
     panneauTexte(D, "25", 0.7, 0.44, -12.9, 2.58, 13.6, PI / 2, "#15172b", "#ffd08a", 1.2);
-    tapis(D, -11.5, 13.6, 2.7, 3.6, TAPIS.nuit); plante(D, -12.3, 11.0, 1.2, true); plante(D, -12.3, 16.3, 1.2, true);
+    tapis(D, -11.5, 13.6, 2.7, 3.6, TAPIS.nuit); plante(D, -12.3, 11.0, 1.2, true);   // (celle qui était en 16,3 est dans la salle Sécurité)
   }
   // ── Le couloir entre les deux rangées de pièces : un long tapis, des jardinières, deux bancs
   { tapis(D, 0, -3.5, 43.4, 1.5, TAPIS.nuit);
@@ -442,7 +550,7 @@ function dessinPlanning(c, W, H) {
   }
   // ── Un agent IA responsable par pièce : en costume sombre, cravate violette, l'insigne AVYORA au-dessus de la tête
   for (const q of PIECES) { const t = TYPE_PIECE[q.id], r = q.foule == null || !t ? 0 : restePiece.has(q) ? restePiece.get(q) : Math.min(GENS_MAX, q.foule); for (let i = 0; i < r; i++) creerPersonne(t, q); }   // sur le site : ceux que le décor n'avait pas prévus
-  for (const q of PIECES) if (q.agent) personne("responsable", q);                       // un agent IA par pièce, sauf ton bureau : là, le responsable c'est toi
+  for (const q of PIECES) if (q.agent && !persos.some((r) => r.piece === q && r.type === "responsable")) personne("responsable", q);                       // un agent IA par pièce, sauf ton bureau : là, le responsable c'est toi
   // ── Les couloirs : des gens qui vont d'une pièce à l'autre
   for (const q of COULOIRS) { q.cx = (q.x0 + q.x1) / 2; q.cz = (q.z0 + q.z1) / 2; }
   for (const t of ["pro", "particulier", "visiteur", "client", "pro"]) personne(t, COULOIRS[0]);

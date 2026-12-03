@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getPlanAdmin, listPlansAdmin, getProjetAdmin } from "@/lib/data/admin";
 import ApercuPlan from "@/components/plans/ApercuPlan";
 import { apercuDepuisEtat } from "@/lib/plans/apercu";
+import { getAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,7 @@ const fdate = (s: string) => new Date(s).toLocaleString("fr-FR", { day: "2-digit
  * sable, rien n'est enregistré, ni dans le compte du propriétaire ni sur cet appareil).
  */
 export default async function AdminPlan({ params }: { params: Promise<{ id: string }> }) {
+  if (!(await getAdmin())) notFound(); // 2e serrure : le layout ne rejoue pas sur une requête RSC partielle
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const plan = await getPlanAdmin(id);

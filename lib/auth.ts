@@ -26,9 +26,10 @@ export const getUser = cache(async () => {
  * Allow-list d'administrateurs (emails), configurée via ADMIN_EMAILS (séparés par des virgules).
  * Les tables globales (référentiel de prix, questionnaire) sont partagées entre tous les tenants :
  * seul un admin doit pouvoir les modifier. Sans ADMIN_EMAILS défini → personne n'est admin (fail-safe).
+ * L'adresse doit aussi être CONFIRMÉE : un compte créé sur l'adresse admin sans l'avoir prouvée n'est pas admin.
  */
 export function estAdmin(user: User | null): boolean {
-  if (!user?.email) return false;
+  if (!user?.email || !user.email_confirmed_at) return false;
   const allow = (process.env.ADMIN_EMAILS ?? "")
     .split(",")
     .map((s) => s.trim().toLowerCase())

@@ -36,18 +36,23 @@ const REPRISE_MS = 10 * 60_000;
  *   « deja »          : déjà traité : on répond 200 sans rien refaire (ni Pro réattribué, ni e-mail renvoyé) ;
  *   « en-cours »      : inscrit mais pas encore marqué traité : on répond 409 pour que Stripe relivre plus tard
  *                       (un 200 ici perdrait l'événement si le premier passage échoue ensuite) ;
- *   « sans-registre » : table absente (migration pas encore appliquée) ou panne : on traite quand même,
- *                       comme avant la migration, plutôt que de perdre un paiement.
+ *   « sans-registre » : table absente (migration pas encore appliquée) : on traite quand même, comme avant la
+ *                       migration, plutôt que de perdre un paiement ;
+ *   « panne »         : toute autre erreur du registre : on ne traite pas sans idempotence, 500 (Stripe relivrera).
  */
 async function prendreEvenement(
   admin: Admin,
   event: Stripe.Event,
-): Promise<"pris" | "deja" | "en-cours" | "sans-registre"> {
+): Promise<"pris" | "deja" | "en-cours" | "sans-registre" | "panne"> {
   const { error } = await admin.from("stripe_events").insert({ id: event.id, type: event.type });
   if (!error) return "pris";
-  if (error.code !== "23505") {
-    console.warn("[stripe webhook] registre des événements indisponible, traitement sans idempotence :", error.code);
+  if (error.code === "42P01" || error.code === "PGRST205") {
+    console.warn("[stripe webhook] table stripe_events absente, traitement sans idempotence :", error.code);
     return "sans-registre";
+  }
+  if (error.code !== "23505") {
+    console.error("[stripe webhook] registre des événements en panne, Stripe relivrera :", error.code);
+    return "panne";
   }
   /* Reprise atomique d'un traitement coupé net : une seule relivraison concurrente obtient la ligne. */
   const limite = new Date(Date.now() - REPRISE_MS).toISOString();
@@ -132,6 +137,7 @@ export async function POST(req: Request) {
   const prise = await prendreEvenement(admin, event);
   if (prise === "deja") return NextResponse.json({ received: true, deja: true });
   if (prise === "en-cours") return NextResponse.json({ error: "Traitement en cours" }, { status: 409 });
+  if (prise === "panne") return NextResponse.json({ error: "Registre indisponible" }, { status: 500 });
 
   try {
     switch (event.type) {

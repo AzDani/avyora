@@ -7,6 +7,7 @@ import { aujourdhuiParis } from "@/lib/reseau/candidature";
 import { labelMetier } from "@/lib/reseau/metiers";
 import { LIMITES_SUPABASE, LIMITES_VERCEL, SEUIL_ATTENTION, SEUIL_CRITIQUE, poids } from "@/lib/bureaux/limites";
 import type { MesureServeurs } from "@/lib/bureaux/serveurs";
+import type { BilanSentinelle } from "@/lib/securite/sentinelle";
 import { dateExpiration, dollars, jaugesClaude, joursAvantExpiration, releveVieux, type AppelsMois, type ReleveClaude } from "@/lib/bureaux/claude";
 import { NOMS_STATUTS, attenteEnvoi, limiteEnvoisDuJour, nomLot, partisAujourdhui, type ResumeProspection } from "@/lib/prospection/statuts";
 import { position, seoEnService, type ResumeSeo } from "@/lib/seo/resume";
@@ -29,7 +30,7 @@ export type Etat = "critique" | "attention" | "bon" | "vide";
 /** [titre, détail, couleur de la pastille, mot de la pastille] */
 export type Ligne = [string, string, Etat, string];
 export type IdPiece =
-  | "accueil" | "accompagnement" | "reunion" | "projets" | "plan" | "attente" | "atelier" | "devis" | "bureau" | "marketing" | "caisse" | "archives" | "serveurs" | "claude";
+  | "accueil" | "accompagnement" | "reunion" | "projets" | "plan" | "attente" | "atelier" | "devis" | "bureau" | "marketing" | "caisse" | "archives" | "serveurs" | "claude" | "securite";
 
 /** Une jauge de la salle des serveurs : part utilisée (0 à 1), ou null si elle ne se mesure pas encore. */
 /** `mot` : ce qu'affiche la pastille quand la jauge n'est pas mesurée (sinon « à brancher »). */
@@ -140,6 +141,8 @@ export type SourcesBureaux = {
   sansTableJournal?: boolean;
   /** La routine du CEO (migration 0022) : les clés cochées aujourd'hui ; null = table absente ou illisible (ligne sans case). */
   routine?: string[] | null;
+  /** L'Agent Sentinelle (lib/securite/sentinelle.ts) : le bilan des événements de sécurité ; null = journal illisible ; absent = pas encore lu. */
+  securite?: BilanSentinelle | null;
   maintenant: Date;
 };
 
@@ -162,7 +165,7 @@ const illisible = (quoi: string, kpis: [string, string][], lien: string | null):
   piece({ etat: "vide", kpis, titre: "Lecture impossible", liste: [[quoi, "La lecture a échoué, la page réessaie dans une minute", "vide", "erreur"]], conseil: "Cette pièce reviendra toute seule dès que la lecture repasse.", lien });
 
 export function construireBureaux(src: SourcesBureaux): DonneesBureaux {
-  const { inscrits, plans, demandes, artisans, devis, avisAModerer, enLigne, journee, serveurs = null, charges = null, entrees = null, rendezVous = null, cleClaude = false, releveClaude = null, appelsClaude = null, sansTablesClaude = false, prospection = null, sansTableProspection = false, seo = null, sansTableSeo = false, journal = null, sansTableJournal = false, routine = null, maintenant } = src;
+  const { inscrits, plans, demandes, artisans, devis, avisAModerer, enLigne, journee, serveurs = null, charges = null, entrees = null, rendezVous = null, cleClaude = false, releveClaude = null, appelsClaude = null, sansTablesClaude = false, prospection = null, sansTableProspection = false, seo = null, sansTableSeo = false, journal = null, sansTableJournal = false, routine = null, securite, maintenant } = src;
   const jour = aujourdhuiParis(maintenant);
   const projets = inscrits.flatMap((i) => i.projets);
   const projets7 = projets.filter((p) => depuis([p.createdAt], 7, maintenant) === 1);
@@ -374,6 +377,12 @@ export function construireBureaux(src: SourcesBureaux): DonneesBureaux {
   // Un quota Claude presque épuisé, ou la clé qui expire dans le mois : ça passe aussi en tête (les agents s'arrêteraient).
   if (joursCle <= 30) taches.unshift({ piece: "claude", n: 1, texte: joursCle < 0 ? "La clé de l'API Claude a expiré" : `La clé de l'API Claude expire dans ${joursCle} jour${s(joursCle)}`, ou: "Salle Claude Code · console Anthropic", gain: "les agents tiennent", retard: joursCle < 0 ? 1 : 0 });
   if (iaHaute && iaHaute.part != null) taches.unshift({ piece: "claude", n: 1, texte: `${iaHaute.hote} : ${iaHaute.nom.toLowerCase()} à ${Math.round(iaHaute.part * 100)} %`, ou: "Salle Claude Code", gain: "pas de débordement", retard: iaHaute.part >= 1 ? 1 : 0 });
+  // Une alerte de la Sentinelle passe devant tout : quelqu'un s'en prend au site en ce moment.
+  if (securite && securite.niveau !== "calme") {
+    const c = securite.constats[0];
+    const t = { piece: "securite" as const, n: 1, texte: c.titre, ou: "Salle Sécurité · Agent Sentinelle", gain: "le site et les données restent à l'abri", retard: securite.niveau === "alerte" ? 1 : 0 };
+    if (securite.niveau === "alerte") taches.unshift(t); else taches.push(t);
+  }
   const aFaire = taches.reduce((t, x) => t + x.n, 0), enRetard = taches.reduce((t, x) => t + x.retard, 0);
   const listeJour = listeDuJour({ rappel, prospection, artisansAValider: artisans === null ? null : enAttente.length, artisansEnRetard: candidaturesEnRetard, avisAValider: avisAModerer, journal, routineCochee: routine, maintenant });
   const ailleurs = taches.filter((t) => !t.jour);
@@ -432,11 +441,11 @@ export function construireBureaux(src: SourcesBureaux): DonneesBureaux {
 
   return {
     genereLe: maintenant.toISOString(),
-    pieces: { accueil, accompagnement, reunion, projets: salleProjets, plan: studio, attente, atelier, devis: salleDevis, bureau, marketing, caisse: comptabilite, archives, serveurs: salle, claude: salleIa },
+    pieces: { accueil, accompagnement, reunion, projets: salleProjets, plan: studio, attente, atelier, devis: salleDevis, bureau, marketing, caisse: comptabilite, archives, serveurs: salle, claude: salleIa, securite: salleSecurite(securite) },
     priorites,
     listeJour,
     rdvs,
-    agents: { ...agentsBureaux(rendezVous, cleClaude, maintenant), ...(agentProspection ? { marketing: agentProspection } : {}) },
+    agents: { ...agentsBureaux(rendezVous, cleClaude, maintenant), ...(agentProspection ? { marketing: agentProspection } : {}), ...(securite !== undefined ? { securite: agentSentinelle(securite) } : {}) },
     cabines: { prospection: !!agentProspection, seo: seoEnService(seo) || !!journal?.derniers.seo, reseaux: !!journal?.derniers.reseaux },
     agentsMarketing: postesMarketing({ journal, sansTableJournal, prospection, sansTableProspection, seo, maintenant }),
     rappelProspection: rappel,
@@ -796,5 +805,48 @@ export function postesMarketing(src: {
     prospection: poste("prospection", { attend: attendP, bilan: bilanP, actif: !!p && p.envoyes7 > 0, construit: true }),
     seo: poste("seo", { attend: attendS, bilan: bilanS, actif: seoEnService(seo) && (seo?.gsc?.jour === auj || seo?.sante?.jour === auj), construit: true }),
     reseaux: poste("reseaux", { attend: [], bilan: [], actif: false, construit: false }),
+  };
+}
+
+/**
+ * La salle Sécurité (03/12/2026) : ce que l'Agent Sentinelle voit dans le journal de sécurité du site. Sans le journal
+ * (lecture impossible), la pièce le dit ; jamais de « tout va bien » inventé.
+ */
+export function salleSecurite(b: BilanSentinelle | null | undefined): PieceBureaux {
+  const lien = "/admin/securite";
+  if (!b) return illisible("Journal de sécurité", [["Alertes", "—"], ["Mots de passe ratés", "—"], ["Événements surveillés", "—"]], lien);
+  const alertes = b.constats.filter((c) => c.etat === "critique").length;
+  const ch = b.chiffres;
+  return piece({
+    etat: b.niveau === "alerte" ? "critique" : b.niveau === "attention" ? "attention" : "bon",
+    nb: b.constats.length,
+    kpis: [["Alertes", String(alertes)], ["Mots de passe ratés", String(ch.connexionsRatees)], ["Événements surveillés", String(ch.evenements)]],
+    titre: b.niveau === "calme" ? "Dernières 24 h : rien d'anormal" : "Ce que la Sentinelle a vu (24 h)",
+    liste: b.constats.length
+      ? b.constats.slice(0, 6).map((c): Ligne => [c.titre, c.detail, c.etat, c.etat === "critique" ? "alerte" : "à surveiller"])
+      : [
+          ["Connexions", `${ch.connexionsReussies} réussie${s(ch.connexionsReussies)} · ${ch.connexionsRatees} ratée${s(ch.connexionsRatees)}`, "bon", "normal"],
+          ["Inscriptions", `${ch.inscriptions} nouvelle${s(ch.inscriptions)}`, "bon", "normal"],
+          ["Admin", ch.accesRefuses ? `${ch.accesRefuses} tentative${s(ch.accesRefuses)} bloquée${s(ch.accesRefuses)}` : "Aucune tentative", "bon", "fermé"],
+          ["Barème des prix", `${ch.baremes} chargement${s(ch.baremes)}`, "bon", "normal"],
+        ],
+    conseil: b.niveau === "alerte"
+      ? "Regarde l'alerte en haut : si c'est ton compte, change ton mot de passe ; si c'est une attaque en cours, active le mode attaque de Vercel (Firewall)."
+      : b.niveau === "attention" ? "Rien de grave pour l'instant, mais garde un œil dessus : la Sentinelle repasse toutes les minutes."
+      : "La Sentinelle ne voit pas les attaques arrêtées avant le site (Vercel) ni les appels directs au service de connexion de Supabase.",
+    gens: 1,
+    lien,
+  });
+}
+
+/** L'Agent Sentinelle dans sa fiche : il travaille en continu, il t'attend dès qu'il voit quelque chose. */
+export function agentSentinelle(b: BilanSentinelle | null): AgentBureaux {
+  if (!b) return { etat: "repos", fait: "Ne lit pas le journal de sécurité pour l'instant", taches: [["Journal de sécurité", "La lecture a échoué, nouvel essai dans une minute", "vide", "erreur"]] };
+  return {
+    etat: b.niveau === "calme" ? "travail" : "attend",
+    fait: b.niveau === "calme" ? "Surveille les connexions, l'admin et le barème" : `${b.constats.length} chose${s(b.constats.length)} à regarder`,
+    taches: b.constats.length
+      ? b.constats.slice(0, 4).map((c): Ligne => [c.titre, c.detail, c.etat, c.etat === "critique" ? "alerte" : "à voir"])
+      : [["Rien d'anormal ces dernières 24 h", `${b.chiffres.evenements} événement${s(b.chiffres.evenements)} relu${s(b.chiffres.evenements)}`, "bon", "calme"]],
   };
 }

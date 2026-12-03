@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
+import { verifierLimite } from "@/lib/ratelimit";
 import { getStripe } from "@/lib/stripe";
 import { getLocale } from "@/lib/i18n/server";
+import { refusOrigine } from "@/lib/validation";
 
 const MSG = {
   fr: {
@@ -24,8 +26,12 @@ export const dynamic = "force-dynamic";
  * Ouvre le portail client Stripe pour l'utilisateur ; message d'attente s'il n'a pas d'abonnement.
  */
 export async function POST(req: Request) {
+  const horsSite = refusOrigine(req); // CSRF
+  if (horsSite) return horsSite;
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Authentification requise" }, { status: 401 });
+  // Chaque appel crée une session de portail chez Stripe.
+  if (!(await verifierLimite("api", user.id))) return NextResponse.json({ error: "Trop de requêtes. Réessaie dans un instant." }, { status: 429 });
 
   const m = MSG[(await getLocale()) === "en" ? "en" : "fr"];
   const customerId = (user.app_metadata as { stripe_customer_id?: string } | undefined)?.stripe_customer_id;

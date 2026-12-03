@@ -6,6 +6,8 @@ import { nomDepartement } from "@/lib/reseau/departements";
 import { dateCourte, messageWhatsApp } from "@/lib/admin/outils";
 import EnTeteAdmin from "@/components/admin/EnTeteAdmin";
 import ContactRapide from "@/components/admin/ContactRapide";
+import { notFound } from "next/navigation";
+import { getAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +32,7 @@ const TON = { envoyee: "bg-surface-2 text-muted border border-line", acceptee: "
  * là que Daniel recrute (et qu'il peut rappeler le client). Lecture seule : le client choisit ses artisans lui-même.
  */
 export default async function AdminDevis({ searchParams }: { searchParams: Promise<{ vue?: string | string[] }> }) {
+  if (!(await getAdmin())) notFound(); // 2e serrure : le layout ne rejoue pas sur une requête RSC partielle
   const brut = (await searchParams).vue;
   let toutes: DemandeAdmin[];
   try {

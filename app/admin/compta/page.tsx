@@ -2,6 +2,8 @@ import EnTeteAdmin from "@/components/admin/EnTeteAdmin";
 import { BoutonsCharge, FormulaireCharge } from "@/components/admin/gestion/Formulaires";
 import { entreesStripe, listCharges } from "@/lib/data/gestion";
 import { montant, parMois, totalMensuel, totalTexte, type Charge, type Encaissements } from "@/lib/admin/gestion";
+import { notFound } from "next/navigation";
+import { getAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Compta · Admin" };
@@ -11,6 +13,7 @@ export const metadata = { title: "Compta · Admin" };
  * Daniel. Le résultat n'est calculé qu'en euros : une charge en dollars s'affiche à part, sans taux de change inventé.
  */
 export default async function AdminCompta() {
+  if (!(await getAdmin())) notFound(); // 2e serrure : le layout ne rejoue pas sur une requête RSC partielle
   const [charges, entrees] = await Promise.all([listCharges().catch(() => null), entreesStripe().catch(() => null)]);
   const total = charges ? totalMensuel(charges) : {};
   const resultat = entrees && charges ? entrees.mois.net - (total.EUR ?? 0) : null;

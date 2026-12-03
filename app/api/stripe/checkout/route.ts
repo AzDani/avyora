@@ -4,6 +4,7 @@ import { getStripe, priceIdForPlan, type PlanKey } from "@/lib/stripe";
 import { retoursStripe } from "@/lib/nature-projet";
 import { betaActive } from "@/lib/beta";
 import { PAGE_GESTION_ABONNEMENT, abonnementEnCours } from "@/lib/abonnement";
+import { refusOrigine } from "@/lib/validation";
 
 /**
  * La réponse à qui a déjà un abonnement : 409, et la page où le gérer (le bouton y mène). La langue : l'en-tête que le
@@ -35,6 +36,8 @@ export const dynamic = "force-dynamic";
  * connaît un abonnement en cours (le webhook a pu ne pas encore passer). La réponse renvoie vers Mon compte (portail).
  */
 export async function POST(req: Request) {
+  const horsSite = refusOrigine(req); // CSRF
+  if (horsSite) return horsSite;
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Authentification requise" }, { status: 401 });
   if (betaActive()) {

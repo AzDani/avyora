@@ -102,6 +102,10 @@ const PIECES = [
       { hote: "Claude Code", nom: "Semaine · Fable", part: 0.67, texte: "67 % utilisés · repart le mer. 3 déc." }, { hote: "API Claude", nom: "Crédits du mois", part: 0.0042, texte: "0,42 $ sur 100 $ · 6 appels des agents" },
       { hote: "API Claude", nom: "Clé du site", part: null, mot: "372 j", texte: "Expire le 4 décembre 2027 · à renouveler dans la console Anthropic" }],
     conseil: "Les jauges passent à l'orange à 60 % et au rouge à 85 %. Les crédits API se comptent appel par appel, au tarif officiel." },
+  { id: "securite", nom: "Salle Sécurité", sur: "Journal de sécurité", x0: -22, x1: -10, z0: 16, z1: 20.3, sol: 0x3d424d, etat: "bon", nb: 0,   // (l'aile gauche, derrière le palier des ascenseurs)
+    kpis: [["Alertes", "0"], ["Mots de passe ratés", "2"], ["Événements surveillés", "37"]],
+    titre: "Dernières 24 h : rien d'anormal", liste: [["Connexions", "14 réussies · 2 ratées", "bon", "normal"], ["Inscriptions", "4 nouvelles", "bon", "normal"], ["Admin", "Aucune tentative", "bon", "fermé"], ["Barème des prix", "9 chargements", "bon", "normal"]],
+    conseil: "La Sentinelle ne voit pas les attaques arrêtées avant le site (Vercel) ni les appels directs au service de connexion de Supabase." },
 ];
 /* « Où mettre ton énergie aujourd'hui » : la liste du jour de Daniel (sur le site : `listeJour` des données, lib/bureaux/liste-du-jour.ts).
    Une ligne = { texte, agent (préfixe discret ou null), lien (page de l'admin ou null), piece, poste (bureau d'agent ou null), etat,
@@ -126,6 +130,7 @@ const ICONES = {
   devis: "M4 1.8h5.2L12.5 5v9.2H4V1.8ZM9 1.8V5h3.5M6.2 8.2h4.1M6.2 10.8h4.1", bureau: "M8 8a2.6 2.6 0 1 0 0-5.2A2.6 2.6 0 0 0 8 8ZM3 13.5a5 5 0 0 1 10 0",
   marketing: "M3 10V6l7-3v10l-7-3ZM10 6.2c1.6.3 2.6 1 2.6 1.8s-1 1.5-2.6 1.8M5 10.5V13", caisse: "M2.5 5h11v7h-11zM2.5 7.5h11M5 10h2",
   archives: "M3 3h10v3H3zM3.8 6v7h8.4V6M6.5 8.5h3", claude: "M2.5 3.5h11v9h-11zM4.8 6.4l2 1.6-2 1.6M8.2 10h3", serveurs: "M3 2.5h10v4.5H3zM3 9h10v4.5H3zM5.3 4.75h.01M5.3 11.25h.01M8 4.75h3M8 11.25h3", reunion: "M3 4h10v9.5H3zM3 7h10M5.5 2.5v3M10.5 2.5v3M5.6 9.6h1.6M8.8 9.6h1.6",
+  securite: "M8 1.8l5 1.9v3.9c0 3.1-2 5.5-5 6.6-3-1.1-5-3.5-5-6.6V3.7L8 1.8ZM5.8 8.1l1.6 1.6 2.9-3.1",
 };
 const parId = Object.fromEntries(PIECES.map((p) => [p.id, p]));
 
@@ -178,6 +183,10 @@ const AGENTS = {
   archives: { nom: "Agent Archives", role: "Range chaque dossier et le retrouve quand tu le demandes.", etat: "repos", fait: "Rien à faire : tout est classé",
     taches: [["Classement", "489 dossiers rangés", "bon", "fait"], ["Résumé de la semaine", "Les chiffres des sept derniers jours", "vide", "prévu lundi"]],
     limite: "Il ne supprime jamais rien." },
+  securite: { nom: "Agent Sentinelle", role: "Surveille le journal de sécurité du site : mots de passe devinés en série, tentatives sur l'admin, copie du barème, inscriptions de robots, connexion à ton compte depuis une nouvelle adresse.", etat: "travail", fait: "Surveille les connexions, l'admin et le barème",
+    taches: [["Rien d'anormal ces dernières 24 h", "37 événements relus", "bon", "calme"], ["Mots de passe devinés en série", "2 essais ratés aujourd'hui, rien de suspect", "vide", "en veille"], ["Copie du barème", "Aucun compte ne charge les prix en boucle", "vide", "en veille"]],
+    fixes: [["Relire le journal de sécurité", "Connexions, admin, barème, inscriptions · chaque minute", "bon", "en cours"], ["Alerte", "Passe en tête de tes priorités dès qu'il voit quelque chose", "vide", "en veille"]],
+    limite: "Ne bloque personne et ne change aucun réglage seul : il te prévient, c'est toi qui décides." },
 };
 for (const p of PIECES) p.agent = AGENTS[p.id] || null;
 
@@ -266,7 +275,8 @@ if (SOURCE) {
   RDVS.length = 0;                                                           // sur le site, les rendez-vous viennent du planning de l'admin (jamais ceux d'exemple)
   for (const p of PIECES) { const a = p.agent; if (!a) continue;
     if (p.id === "serveurs") { a.taches = a.fixes; a.fait = "Relève les jauges toutes les 10 minutes"; continue; }
-    if (p.id === "claude") { a.taches = a.fixes; a.fait = "Relève les limites et compte les crédits"; continue; }   // (sans IA, comme les serveurs)   // le relevé des jauges, lui, fonctionne déjà (sans IA)
+    if (p.id === "claude") { a.taches = a.fixes; a.fait = "Relève les limites et compte les crédits"; continue; }
+    if (p.id === "securite") { a.taches = a.fixes; a.fait = "Relit le journal de sécurité chaque minute"; continue; }   // (ses vraies tâches arrivent avec les données : agents.securite)   // (sans IA, comme les serveurs)   // le relevé des jauges, lui, fonctionne déjà (sans IA)
     a.etat = "creer"; a.fait = "Pas encore construit"; a.taches = (a.fixes || (p.id === "marketing" ? a.taches : [])).map((t) => [t[0], t[1], "vide", "à créer"]); }   // (les tâches d'exemple citent des noms inventés : sur le site, on ne garde que les missions générales)
   document.getElementById("retour").hidden = false; const e = document.getElementById("exemple"); e.textContent = "Lecture des données…"; e.className = "exemple";
 } else majReunion();

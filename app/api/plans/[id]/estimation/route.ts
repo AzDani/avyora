@@ -7,6 +7,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { planIdSchema } from "@/lib/plans/schema";
 import { valider } from "@/lib/plans/estimation";
 import { eteinte, erreur, lireCorpsBorne, repondre } from "@/lib/plans/http";
+import { refusOrigine } from "@/lib/validation";
 
 export const runtime = "nodejs";
 
@@ -29,6 +30,8 @@ const CORPS_MAX = 2000;
  * relecture dans le détaillé). Erreurs : des codes, jamais un message de la base.
  */
 export async function POST(req: Request, ctx: Ctx) {
+  const horsSite = refusOrigine(req); // CSRF
+  if (horsSite) return horsSite;
   if (!FEATURES.plans) return eteinte();
   try {
     const user = await getUser();

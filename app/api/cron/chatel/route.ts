@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cronAutorise } from "@/lib/cron";
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe";
 import { envoyerEmail, emailChatel } from "@/lib/email";
@@ -16,7 +17,7 @@ export async function GET(req: Request) {
   // (supprimée ou mal nommée lors d'une migration), personne ne déclenche la boucle Stripe ni les e-mails.
   const secret = process.env.CRON_SECRET;
   if (!secret) console.error("[cron chatel] CRON_SECRET absent : appel refusé.");
-  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!cronAutorise(req, secret)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   if (!process.env.STRIPE_SECRET_KEY) {

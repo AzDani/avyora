@@ -4,6 +4,8 @@ import { labelMois } from "@/lib/reseau/avis";
 import { Etoiles } from "@/components/reseau/avis/Affichage";
 import { BoutonRetirerAvis, BoutonRetirerRealisation, BoutonsAvis, BoutonsReponse, BoutonsSignalement } from "@/components/admin/reseau/ModerationAvis";
 import type { AvisAModerer } from "@/lib/data/reseau";
+import { notFound } from "next/navigation";
+import { getAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +50,7 @@ function Avis({ a, children }: { a: AvisAModerer; children: React.ReactNode }) {
  * sans validation (en retirer une). Un avis négatif mais correct se publie (L111-7-2).
  */
 export default async function AdminAvis() {
+  if (!(await getAdmin())) notFound(); // 2e serrure : le layout ne rejoue pas sur une requête RSC partielle
   let m: Awaited<ReturnType<typeof aModerer>> | null = null;
   let reals: Awaited<ReturnType<typeof realisationsRecentes>> = [];
   try {

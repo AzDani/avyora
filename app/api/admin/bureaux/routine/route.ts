@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { gardeAdmin } from "@/lib/auth";
 import { cocherRoutine } from "@/lib/actions/routine";
+import { refusOrigine } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,8 +14,8 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   const refus = await gardeAdmin();
   if (refus) return refus;
-  const origine = request.headers.get("origin");
-  if (origine && origine !== new URL(request.url).origin) return NextResponse.json({ ok: false, message: "Origine refusée." }, { status: 403 });
+  const horsSite = refusOrigine(request);
+  if (horsSite) return horsSite;
   const corps = (await request.json().catch(() => null)) as { cle?: unknown } | null;
   const f = new FormData();
   f.set("cle", typeof corps?.cle === "string" ? corps.cle : "");

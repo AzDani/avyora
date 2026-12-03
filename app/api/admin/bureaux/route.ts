@@ -12,6 +12,7 @@ import { ErreurProspection, lireProspection } from "@/lib/data/prospection";
 import { ErreurSeo, lireSeo } from "@/lib/data/seo";
 import { ErreurJournal, lireJournal } from "@/lib/data/journal";
 import { lireRoutine } from "@/lib/data/routine";
+import { bilanSentinelle } from "@/lib/data/securite";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ export async function GET() {
     let echecsClaude = 0;
     const pasLu = () => { echecsClaude++; return null; };
     let sansTableProspection = false, sansTableSeo = false, sansTableJournal = false;
-    const [inscrits, plans, demandes, artisans, devis, avisAModerer, enLigne, journee, serveurs, charges, entrees, rendezVous, releveClaude, appelsClaude, prospection, seo, journal, routine] = await Promise.all([
+    const [inscrits, plans, demandes, artisans, devis, avisAModerer, enLigne, journee, serveurs, charges, entrees, rendezVous, releveClaude, appelsClaude, prospection, seo, journal, routine, securite] = await Promise.all([
       listInscrits(),
       listPlansAdmin().catch(() => null),
       listDemandesAccompagnement().catch(() => null),
@@ -49,8 +50,10 @@ export async function GET() {
       lireJournal(maintenant).catch((e) => { sansTableJournal = e instanceof ErreurJournal && e.migrationAbsente; return null; }),
       // la routine du CEO (migration 0022) : absente ou illisible, la ligne s'affiche sans case
       lireRoutine(maintenant).catch(() => null),
+      // l'Agent Sentinelle : le journal de sécurité des 30 derniers jours (illisible = la salle Sécurité le dit)
+      bilanSentinelle(maintenant).catch(() => null),
     ]);
-    const donnees = construireBureaux({ inscrits, plans, demandes, artisans, devis, avisAModerer, enLigne, journee, serveurs, charges, entrees, rendezVous, cleClaude: !!process.env.ANTHROPIC_API_KEY, releveClaude, appelsClaude, sansTablesClaude: echecsClaude === 2, prospection, sansTableProspection, seo, sansTableSeo, journal, sansTableJournal, routine, maintenant });
+    const donnees = construireBureaux({ inscrits, plans, demandes, artisans, devis, avisAModerer, enLigne, journee, serveurs, charges, entrees, rendezVous, cleClaude: !!process.env.ANTHROPIC_API_KEY, releveClaude, appelsClaude, sansTablesClaude: echecsClaude === 2, prospection, sansTableProspection, seo, sansTableSeo, journal, sansTableJournal, routine, securite, maintenant });
     return NextResponse.json(donnees, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     console.error("[admin/bureaux] lecture impossible :", e);

@@ -5,6 +5,8 @@ import PanneauAgents, { type AgentsRdv } from "@/components/admin/gestion/Pannea
 import { listRendezVous } from "@/lib/data/gestion";
 import { listDemandesAccompagnement } from "@/lib/data/admin";
 import { COMPTES_RENDUS, MODES_RDV, TYPES_RDV, enParis, heureParis, jourDepuisLundi, libelle, lundiParis, type RendezVous } from "@/lib/admin/gestion";
+import { notFound } from "next/navigation";
+import { getAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Planning · Admin" };
@@ -17,6 +19,7 @@ const JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dim
  * bureaux virtuels l'affiche ensuite. Rien n'est envoyé au client depuis cette page.
  */
 export default async function AdminPlanning({ searchParams }: { searchParams: Promise<{ demande?: string | string[] }> }) {
+  if (!(await getAdmin())) notFound(); // 2e serrure : le layout ne rejoue pas sur une requête RSC partielle
   const brut = (await searchParams).demande, idDemande = typeof brut === "string" ? brut : "";
   const [rdvs, demandes] = await Promise.all([listRendezVous(0, 2).catch(() => null), idDemande ? listDemandesAccompagnement().catch(() => []) : Promise.resolve([])]);
   const demande = demandes.find((d) => d.id === idDemande);

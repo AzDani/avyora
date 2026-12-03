@@ -3,7 +3,7 @@ import { getProjet } from "@/lib/data/projects";
 import { ajouterDepense, compterDepenses, MAX_DEPENSES } from "@/lib/data/depenses";
 import { getUser, estPro } from "@/lib/auth";
 import { verifierLimite } from "@/lib/ratelimit";
-import { valider, jsonBody, depenseSchema } from "@/lib/validation";
+import { refusOrigine, valider, jsonBody, depenseSchema } from "@/lib/validation";
 import { corpsDuProjet, natureEtTva, CORPS_AUTRE } from "@/lib/estimateur/budget-reel";
 
 /**
@@ -13,6 +13,8 @@ import { corpsDuProjet, natureEtTva, CORPS_AUTRE } from "@/lib/estimateur/budget
  * nature dit ce que couvre la dépense (fourni-posé, main-d'œuvre, matériaux) ; le matériel est toujours « matériaux ».
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const horsSite = refusOrigine(req); // CSRF
+  if (horsSite) return horsSite;
   const { id } = await params;
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Authentification requise" }, { status: 401 });

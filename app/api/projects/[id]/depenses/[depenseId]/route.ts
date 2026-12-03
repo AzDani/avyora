@@ -3,13 +3,15 @@ import { supprimerDepense, modifierDepense } from "@/lib/data/depenses";
 import { getProjet } from "@/lib/data/projects";
 import { getUser, estPro } from "@/lib/auth";
 import { verifierLimite } from "@/lib/ratelimit";
-import { valider, jsonBody, depenseSchema } from "@/lib/validation";
+import { refusOrigine, valider, jsonBody, depenseSchema } from "@/lib/validation";
 import { corpsDuProjet, natureEtTva, CORPS_AUTRE } from "@/lib/estimateur/budget-reel";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Supprime une dépense réelle d'un projet (module M5). La RLS refuse celle d'un projet d'un autre. */
-export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string; depenseId: string }> }) {
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string; depenseId: string }> }) {
+  const horsSite = refusOrigine(req); // CSRF
+  if (horsSite) return horsSite;
   const { id, depenseId } = await params;
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Authentification requise" }, { status: 401 });
@@ -26,6 +28,8 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
  *  les mêmes champs et les mêmes règles que l'ajout (corps d'état du projet, nature, TVA). La RLS refuse celle d'un
  *  projet d'un autre. */
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string; depenseId: string }> }) {
+  const horsSite = refusOrigine(req); // CSRF
+  if (horsSite) return horsSite;
   const { id, depenseId } = await params;
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Authentification requise" }, { status: 401 });

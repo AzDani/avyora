@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { estAdmin } from "@/lib/auth";
+import { estAdmin, getAdmin } from "@/lib/auth";
 import { estimationProjet, avancementProjet, natureProjet, modeProjet, type StatutChantier } from "@/lib/estimateur/projet";
 import type { ApercuMur } from "@/lib/plans/apercu";
 import { lireDemande, type DemandeAccompagnement } from "@/lib/admin/outils";
@@ -11,6 +11,11 @@ import { lireDemande, type DemandeAccompagnement } from "@/lib/admin/outils";
  * SERVEUR uniquement (import "server-only"). Réservée aux pages /admin, elles-mêmes gardées
  * par getAdmin() dans le layout : sans email dans ADMIN_EMAILS, personne n'accède (fail-safe).
  */
+
+/** Deuxième serrure : les lectures sensibles (e-mails, comptes, plans) refusent tout appelant non admin. */
+async function exigerAdminLecture(): Promise<void> {
+  if (!(await getAdmin())) throw new Error("Accès refusé");
+}
 
 export type Profil = {
   tuEs: string[];
@@ -103,6 +108,7 @@ async function projetsParOwner(): Promise<Map<string, AdminProjet[]>> {
 
 /** Liste des inscrits (Auth) enrichie de leur profil d'onboarding, plan et projets. Mémorisée le temps d'une requête. */
 export const listInscrits = cache(async function listInscrits(): Promise<AdminInscrit[]> {
+  await exigerAdminLecture();
   const sb = supabaseAdmin();
   const { data, error } = await sb.auth.admin.listUsers({ page: 1, perPage: 1000 });
   if (error) throw new Error(error.message);
@@ -139,6 +145,7 @@ export async function getProjetAdmin(id: string): Promise<{
   id: string; nom: string; typeBien: string; surface: number; codePostal: string;
   ownerId: string; reponses: Record<string, unknown>;
 } | null> {
+  await exigerAdminLecture();
   const sb = supabaseAdmin();
   const { data } = await sb
     .from("projects")
@@ -235,6 +242,7 @@ async function emailsParId(): Promise<Map<string, string>> {
 
 /** Tous les plans enregistrés (bypass RLS), les plus récemment modifiés d'abord. Sans l'état complet : la liste n'en a pas besoin. */
 export async function listPlansAdmin(): Promise<AdminPlan[]> {
+  await exigerAdminLecture();
   const sb = supabaseAdmin();
   const [{ data, error }, liens, emails] = await Promise.all([
     sb.from("floor_plans").select("id, owner_id, nom, workflow, resume, apercu, created_at, updated_at").order("updated_at", { ascending: false }),
@@ -262,6 +270,7 @@ export async function getPlanAdmin(id: string): Promise<{
   id: string; ownerId: string; email: string; nom: string; workflow: "final_plan" | "renovation";
   etat: Record<string, unknown>; vue: unknown; updatedAt: string;
 } | null> {
+  await exigerAdminLecture();
   const { data } = await supabaseAdmin()
     .from("floor_plans")
     .select("id, owner_id, nom, workflow, etat, vue, updated_at")
@@ -294,6 +303,7 @@ export const TYPE_DEMANDE_ACCOMPAGNEMENT = "secu:demande_accompagnement";
  * celles à traiter, la page les affiche).
  */
 export const listDemandesAccompagnement = cache(async (): Promise<DemandeAccompagnement[]> => {
+  await exigerAdminLecture();
   const { data, error } = await supabaseAdmin()
     .from("activity_log")
     .select("id, created_at, payload")

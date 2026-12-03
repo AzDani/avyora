@@ -6,9 +6,11 @@ import { getUser } from "@/lib/auth";
 import { lienEchoue, relierAuPlan } from "@/lib/plans/relier";
 import { supabaseServer } from "@/lib/supabase/server";
 import { verifierLimite, clientIp } from "@/lib/ratelimit";
-import { valider, jsonBody, projetCreateSchema } from "@/lib/validation";
+import { refusOrigine, valider, jsonBody, projetCreateSchema } from "@/lib/validation";
 
 export async function POST(req: Request) {
+  const horsSite = refusOrigine(req); // CSRF
+  if (horsSite) return horsSite;
   if (!(await verifierLimite("api", await clientIp()))) {
     return NextResponse.json({ error: "Trop de requêtes. Réessaie dans un instant." }, { status: 429 });
   }

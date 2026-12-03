@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
+/* Les pages admin ont leur propre garde (03/12/2026) : l'admin est connecté ici. */
+vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), getAdmin: async () => ({ id: "admin-1", email: "a@x.fr" }) }));
 /** Une fausse base : chaque table rend ce qu'on a posé dans `tables` (sinon « table absente »). Rien ne touche à Supabase. */
 type Rep = { data: unknown; error: { code?: string; message: string } | null };
 const ABSENTE: Rep = { data: null, error: { code: "42P01", message: 'relation "x" does not exist' } };

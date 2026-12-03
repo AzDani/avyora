@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { gardeAdmin } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { journaliser } from "@/lib/audit";
+import { refusOrigine } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,6 +13,8 @@ export const dynamic = "force-dynamic";
  * ⚠️ Un abonné Stripe verra son plan re-synchronisé par le webhook à sa prochaine (dé)souscription.
  */
 export async function POST(req: Request) {
+  const horsSite = refusOrigine(req); // CSRF
+  if (horsSite) return horsSite;
   const refus = await gardeAdmin();
   if (refus) return refus;
 

@@ -12,6 +12,7 @@ import PanneauDecision, { BoutonMasquer, BoutonRetirerPhoto, BoutonReverifierSir
 import { urlPhoto } from "@/lib/compte/photo";
 import { BoutonsMaj } from "@/components/admin/reseau/ModerationAvis";
 import { PastilleDecennale, PastilleSiret, PastilleStatut } from "@/components/admin/reseau/Pastilles";
+import { getAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,7 @@ const LienExterne = ({ href }: { href: string }) => (
 
 /** La fiche d'une candidature au Réseau AVYORA : le dossier à gauche, les décisions à droite. */
 export default async function FicheArtisan({ params }: { params: Promise<{ id: string }> }) {
+  if (!(await getAdmin())) notFound(); // 2e serrure : le layout ne rejoue pas sur une requête RSC partielle
   const { id } = await params;
   const r = await getArtisanAdmin(id).catch(() => null);
   if (!r) notFound();

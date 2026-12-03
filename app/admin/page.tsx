@@ -8,11 +8,14 @@ import { resumeDepartements } from "@/lib/reseau/departements";
 import { afficherPortable } from "@/lib/telephone";
 import EnTeteAdmin from "@/components/admin/EnTeteAdmin";
 import TableauDeBord, { type DonneesTableau } from "@/components/admin/TableauDeBord";
+import { notFound } from "next/navigation";
+import { getAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 /** Tableau de bord de l'admin : ce qui attend Daniel, puis l'acquisition. L'affichage est dans components/admin/TableauDeBord.tsx. */
 export default async function AdminTableauDeBord() {
+  if (!(await getAdmin())) notFound(); // 2e serrure : le layout ne rejoue pas sur une requête RSC partielle
   // Les inscrits sont le cœur du tableau ; les plans et les demandes, s'ils ne se lisent pas, sont signalés à part
   // au lieu de faire tomber toute la page.
   const [inscrits, plans, demandesLues, artisans] = await Promise.all([

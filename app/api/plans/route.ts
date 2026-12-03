@@ -6,6 +6,7 @@ import { PLAN_CORPS_MAX, planCreerSchema } from "@/lib/plans/schema";
 import { eteinte, erreur, lireCorpsBorne, repondre } from "@/lib/plans/http";
 import { lienEchoue, relierEstimationsOrphelines } from "@/lib/plans/relier";
 import { supabaseServer } from "@/lib/supabase/server";
+import { refusOrigine } from "@/lib/validation";
 
 export const runtime = "nodejs";
 
@@ -29,6 +30,8 @@ export async function GET() {
  * en Pro, dit « Ton compte a atteint le nombre maximal de plans », sans proposer de passer Pro.
  */
 export async function POST(req: Request) {
+  const horsSite = refusOrigine(req); // CSRF
+  if (horsSite) return horsSite;
   if (!FEATURES.plans) return eteinte();
   try {
     const user = await getUser();

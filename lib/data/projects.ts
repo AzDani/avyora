@@ -33,9 +33,13 @@ export class PlafondProjets extends Error {
 
 export async function listProjets(archived: boolean): Promise<Projet[]> {
   const sb = await supabaseServer();
+  const user = await getUser();
+  if (!user) return [];
+  // Seulement SES projets : le partage n'existe pas encore, un projet d'autrui n'a rien à faire dans « Mes projets » (test de sécurité du 03/12/2026).
   const { data, error } = await sb
     .from("projects")
     .select("id, nom, type_bien, surface, code_postal, reponses, archived, created_at")
+    .eq("owner_id", user.id)
     .eq("archived", archived)
     .order("created_at", { ascending: false });
   if (error) throw new Error(error.message);

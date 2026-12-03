@@ -6,6 +6,7 @@ import ResultatRapide from "@/components/ResultatRapide";
 import ResultatRapideNeuf from "@/components/neuf/ResultatRapideNeuf";
 import PastillesProjet from "@/components/PastillesProjet";
 import { regionLabel, estNeuf, modeProjet, type Ctx, type Selection, type Ampleur, type QuiRealise } from "@/lib/estimateur";
+import { getAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,7 @@ export const dynamic = "force-dynamic";
  * pour un projet rapide (en clair, comme un compte qui a les droits), sinon `EstimationResultat`.
  */
 export default async function AdminProjet({ params }: { params: Promise<{ id: string }> }) {
+  if (!(await getAdmin())) notFound(); // 2e serrure : le layout ne rejoue pas sur une requête RSC partielle
   const { id } = await params;
   const projet = await getProjetAdmin(id);
   if (!projet) notFound();

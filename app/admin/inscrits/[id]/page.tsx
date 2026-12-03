@@ -5,6 +5,7 @@ import { getInscrit, labelTues, labelObjectif, labelMaturite } from "@/lib/data/
 import { dictNeufCommun } from "@/lib/i18n/neuf-commun";
 import ContactRapide from "@/components/admin/ContactRapide";
 import { messageWhatsApp } from "@/lib/admin/outils";
+import { getAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,7 @@ function KV({ lab, val }: { lab: string; val: string }) {
 }
 
 export default async function FicheInscrit({ params }: { params: Promise<{ id: string }> }) {
+  if (!(await getAdmin())) notFound(); // 2e serrure : le layout ne rejoue pas sur une requête RSC partielle
   const { id } = await params;
   const i = await getInscrit(id);
   if (!i) notFound();

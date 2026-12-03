@@ -431,6 +431,19 @@ export function emailAModererReseau(d: { titre: string; lignes: [string, string]
   return { subject: d.titre, html: layout({ preheader: d.lignes.map(([, v]) => v).join(" · ").slice(0, 120), eyebrow: "Réseau AVYORA", titre: d.titre, corps }) };
 }
 
+/** À Daniel : l'Agent Sentinelle a vu quelque chose dans le journal de sécurité (03/12/2026). Jamais envoyé quand c'est calme. */
+export function emailAlerteSecurite(d: { alerte: boolean; constats: { titre: string; detail: string; critique: boolean }[]; url: string }): { subject: string; html: string } {
+  const e = echapperHtml;
+  const titre = d.alerte ? "Alerte sécurité" : "Sécurité : à surveiller";
+  const corps = `
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 8px;border-top:1px solid #eef0f6">
+      ${d.constats.slice(0, 5).map((c) => ligne(c.critique ? "Alerte" : "À surveiller", `<b>${e(c.titre)}</b><br>${e(c.detail)}`)).join("")}
+    </table>
+    ${bouton("Ouvrir la salle Sécurité", d.url)}
+  `;
+  return { subject: `${titre} : ${d.constats[0]?.titre ?? "voir la salle Sécurité"}`, html: layout({ preheader: e(d.constats[0]?.titre ?? titre), eyebrow: "Agent Sentinelle", titre, corps }) };
+}
+
 /** Au client : son avis est publié, ou refusé (avec le motif ; il peut le réécrire). */
 export function emailAvisClient(d: { prenom: string; nomArtisan: string; publie: boolean; motif?: string; suiviUrl: string; ficheUrl?: string }): { subject: string; html: string } {
   const e = echapperHtml;

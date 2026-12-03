@@ -213,6 +213,8 @@ describe("POST /api/stripe/webhook", () => {
     /* event.id → reçu le (ms) et traité le (ms ou null) : le registre `stripe_events` de la migration 0005. */
     registre: new Map<string, { recu: number; traite: number | null }>(),
     registreAbsent: false,
+    registreCode: "42P01",
+    registrePanne: false,
     abonnements: {} as Record<string, {
       id: string; status: string; customer: string; metadata: Record<string, string>;
       cancel_at?: number | null; cancel_at_period_end?: boolean; items?: { data: { current_period_end: number }[] };
@@ -225,6 +227,8 @@ describe("POST /api/stripe/webhook", () => {
   beforeEach(() => {
     S.registre = new Map();
     S.registreAbsent = false;
+    S.registreCode = "42P01";
+    S.registrePanne = false;
     S.abonnements = { sub_1: { id: "sub_1", status: "active", customer: "cus_1", metadata: { supabase_user_id: "u1" } } };
     S.plans = [];
     S.fins = [];
@@ -249,7 +253,8 @@ describe("POST /api/stripe/webhook", () => {
       supabaseAdmin: () => ({
         from: () => ({
           insert: async ({ id }: { id: string }) => {
-            if (S.registreAbsent) return { error: { code: "42P01" } };
+            if (S.registreAbsent) return { error: { code: S.registreCode } };
+            if (S.registrePanne) return { error: { code: "08006" } };
             if (S.registre.has(id)) return { error: { code: "23505" } };
             S.registre.set(id, { recu: Date.now(), traite: null });
             return { error: null };
@@ -409,6 +414,17 @@ describe("POST /api/stripe/webhook", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     expect((await envoyer(evSub("evt_9", "active"))).status).toBe(200);
     expect(S.plans).toHaveLength(1);
+    S.registreCode = "PGRST205";
+    expect((await envoyer(evSub("evt_10", "active"))).status).toBe(200);
+    expect(S.plans).toHaveLength(2);
+  });
+
+  it("registre en panne (autre erreur que le doublon ou la table absente) : 500, rien n'est traité sans idempotence", async () => {
+    S.registrePanne = true;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await envoyer(evCheckout("evt_11", "paid"))).status).toBe(500);
+    expect(S.plans).toHaveLength(0);
+    expect(S.emails).toHaveLength(0);
   });
 });
 

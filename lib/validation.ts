@@ -156,3 +156,17 @@ export async function jsonBody(req: Request): Promise<unknown> {
     return null;
   }
 }
+
+/**
+ * CSRF (routes à session par cookie) : refuse (403) une requête dont l'en-tête `Origin` existe et n'est pas le site
+ * (l'origine de la requête, ou NEXT_PUBLIC_SITE_URL). Sans `Origin` (outils, anciens navigateurs) : acceptée.
+ * Renvoie la réponse à retourner telle quelle, ou null.
+ */
+export function refusOrigine(req: Request): NextResponse | null {
+  const origine = req.headers.get("origin");
+  if (!origine || origine === new URL(req.url).origin) return null;
+  try {
+    if (process.env.NEXT_PUBLIC_SITE_URL && origine === new URL(process.env.NEXT_PUBLIC_SITE_URL).origin) return null;
+  } catch { /* URL du site mal formée : seule l'origine de la requête compte */ }
+  return NextResponse.json({ error: "Origine refusée." }, { status: 403 });
+}

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { majCleReponses } from "@/lib/data/reponses-projet";
 import { getUser, estPro } from "@/lib/auth";
 import { verifierLimite } from "@/lib/ratelimit";
-import { valider, jsonBody } from "@/lib/validation";
+import { refusOrigine, valider, jsonBody } from "@/lib/validation";
 import { investSchema } from "@/lib/investissement/saisie";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -13,6 +13,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * est remplacée : l'estimation et le suivi de chantier ne sont pas touchés.
  */
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const horsSite = refusOrigine(req); // CSRF
+  if (horsSite) return horsSite;
   const { id } = await params;
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Authentification requise" }, { status: 401 });

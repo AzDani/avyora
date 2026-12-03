@@ -5,6 +5,8 @@ import { ErreurJournal, lirePassages } from "@/lib/data/journal";
 import { ErreurReseaux, lireReseaux } from "@/lib/data/reseaux";
 import type { EntreeJournal } from "@/lib/journal/regles.mjs";
 import type { Contenu } from "@/lib/reseaux/regles.mjs";
+import { notFound } from "next/navigation";
+import { getAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Réseaux · Marketing · Admin" };
@@ -15,6 +17,7 @@ export const metadata = { title: "Réseaux · Marketing · Admin" };
  * Sans la migration 0023 : un message calme, le journal reste affiché.
  */
 export default async function AdminReseaux() {
+  if (!(await getAdmin())) notFound(); // 2e serrure : le layout ne rejoue pas sur une requête RSC partielle
   let contenus: Contenu[] | null = null, sansTable = false;
   let passages: EntreeJournal[] | null = null, sansJournal = false;
   await Promise.all([

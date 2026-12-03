@@ -7,6 +7,8 @@ import { resumeDepartements } from "@/lib/reseau/departements";
 import { dateCourte } from "@/lib/admin/outils";
 import EnTeteAdmin from "@/components/admin/EnTeteAdmin";
 import { PastilleDecennale, PastilleSiret, PastilleStatut } from "@/components/admin/reseau/Pastilles";
+import { notFound } from "next/navigation";
+import { getAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +31,7 @@ const FILTRE: Record<Vue, (a: ArtisanListe) => boolean> = {
 
 /** Les candidatures au Réseau AVYORA (phase 1, 17/11/2026). Chaque carte ouvre la fiche, où se prennent les décisions. */
 export default async function AdminArtisans({ searchParams }: { searchParams: Promise<{ vue?: string | string[] }> }) {
+  if (!(await getAdmin())) notFound(); // 2e serrure : le layout ne rejoue pas sur une requête RSC partielle
   const brut = (await searchParams).vue;
   const vue: Vue = VUES.some(([v]) => v === brut) ? (brut as Vue) : "a-examiner";
   let tous: ArtisanListe[];

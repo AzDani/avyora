@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getProjet } from "@/lib/data/projects";
 import { getUser } from "@/lib/auth";
 import { verifierLimite } from "@/lib/ratelimit";
-import { valider, jsonBody, statutTacheSchema, reponsesDansLaBorne, MAX_STATUTS } from "@/lib/validation";
+import { refusOrigine, valider, jsonBody, statutTacheSchema, reponsesDansLaBorne, MAX_STATUTS } from "@/lib/validation";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import { majStatut } from "@/lib/data/reponses-projet";
@@ -11,6 +11,8 @@ import { majStatut } from "@/lib/data/reponses-projet";
 // Fusionné dans reponses.statuts (clé = "corps|nom"). state 0 = on retire la clé (reste léger).
 // Le client envoie ses clics UN PAR UN, dans l'ordre (file d'attente d'EstimationResultat).
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const horsSite = refusOrigine(req); // CSRF
+  if (horsSite) return horsSite;
   const { id } = await params;
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Authentification requise" }, { status: 401 });

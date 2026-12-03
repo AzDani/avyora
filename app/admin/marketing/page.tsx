@@ -6,6 +6,8 @@ import { ErreurProspection, lireProspection } from "@/lib/data/prospection";
 import { lireSeo } from "@/lib/data/seo";
 import type { ResumeProspection } from "@/lib/prospection/statuts";
 import type { ResumeSeo } from "@/lib/seo/resume";
+import { notFound } from "next/navigation";
+import { getAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Marketing · Admin" };
@@ -17,6 +19,7 @@ export const metadata = { title: "Marketing · Admin" };
  * lecture qui échoue n'empêche pas d'afficher le reste.
  */
 export default async function AdminMarketing() {
+  if (!(await getAdmin())) notFound(); // 2e serrure : le layout ne rejoue pas sur une requête RSC partielle
   let journal: JournalAgents | null = null, sansTableJournal = false;
   let prospection: ResumeProspection | null = null, sansTableProspection = false;
   let seo: ResumeSeo | null = null;

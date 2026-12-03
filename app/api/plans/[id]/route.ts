@@ -1,7 +1,7 @@
 import { FEATURES } from "@/lib/features";
 import { getUser, estPro } from "@/lib/auth";
 import { verifierLimite } from "@/lib/ratelimit";
-import { MAJEURE_CONTRAT_PLAN, planImportSchema } from "@/lib/validation";
+import { refusOrigine, MAJEURE_CONTRAT_PLAN, planImportSchema } from "@/lib/validation";
 import { estimationsDuPlan, lireEntete, lirePlan, majPlan, supprimerPlan } from "@/lib/plans/data";
 import { PLAN_CONTRAT_OCTETS_MAX, PLAN_CORPS_MAX, planIdSchema, planMajSchema } from "@/lib/plans/schema";
 import { octetsJsonb } from "@/lib/plans/jsonb";
@@ -59,6 +59,8 @@ function codeContrat(contrat: unknown): CodePlans | null {
  * `{ code: "conflit", revision }`, que l'éditeur montre dans sa fenêtre de conflit.
  */
 export async function PATCH(req: Request, ctx: Ctx) {
+  const horsSite = refusOrigine(req); // CSRF
+  if (horsSite) return horsSite;
   if (!FEATURES.plans) return eteinte();
   try {
     const user = await getUser();
@@ -103,7 +105,9 @@ export async function PATCH(req: Request, ctx: Ctx) {
 }
 
 /** Suppression. L'« Annuler » de 8 s de l'éditeur reste côté client : cet appel part à l'expiration. */
-export async function DELETE(_req: Request, ctx: Ctx) {
+export async function DELETE(req: Request, ctx: Ctx) {
+  const horsSite = refusOrigine(req); // CSRF
+  if (horsSite) return horsSite;
   if (!FEATURES.plans) return eteinte();
   try {
     const user = await getUser();

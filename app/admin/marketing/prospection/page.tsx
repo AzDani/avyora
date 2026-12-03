@@ -4,6 +4,8 @@ import ChangerStatut from "@/components/admin/marketing/ChangerStatut";
 import MarquerEnvoye from "@/components/admin/marketing/MarquerEnvoye";
 import { ErreurProspection, lireProspection } from "@/lib/data/prospection";
 import { CANAUX, CIBLES, NOMS_CANAUX, NOMS_CIBLES, NOMS_STATUTS, STATUTS, estCanal, estCible, estStatut, nomLot, type Prospect, type ResumeProspection } from "@/lib/prospection/statuts";
+import { notFound } from "next/navigation";
+import { getAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Prospection · Marketing · Admin" };
@@ -17,6 +19,7 @@ export const metadata = { title: "Prospection · Marketing · Admin" };
  * cette page était /admin/marketing, elle vit maintenant sous /admin/marketing/prospection.
  */
 export default async function AdminProspection({ searchParams }: { searchParams: Promise<{ statut?: string | string[]; cible?: string | string[]; canal?: string | string[] }> }) {
+  if (!(await getAdmin())) notFound(); // 2e serrure : le layout ne rejoue pas sur une requête RSC partielle
   const q = await searchParams;
   const statut = estStatut(q.statut) ? q.statut : null, cible = estCible(q.cible) ? q.cible : null, canal = estCanal(q.canal) ? q.canal : null;
   let resume: ResumeProspection | null = null, migrationAbsente = false;

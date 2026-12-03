@@ -5,6 +5,8 @@ import { ErreurJournal, lirePassages } from "@/lib/data/journal";
 import { ErreurSeo, lireSeo } from "@/lib/data/seo";
 import type { EntreeJournal } from "@/lib/journal/regles.mjs";
 import type { ResumeSeo } from "@/lib/seo/resume";
+import { notFound } from "next/navigation";
+import { getAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "SEO · Marketing · Admin" };
@@ -15,6 +17,7 @@ export const metadata = { title: "SEO · Marketing · Admin" };
  * proposition se donne à l'agent ; seul « Marquer comme lu » écrit (le rapport sort alors des priorités).
  */
 export default async function AdminSeo() {
+  if (!(await getAdmin())) notFound(); // 2e serrure : le layout ne rejoue pas sur une requête RSC partielle
   let seo: ResumeSeo | null = null, sansTable = false;
   let passages: EntreeJournal[] | null = null, sansJournal = false;
   await Promise.all([

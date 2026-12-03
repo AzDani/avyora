@@ -2,6 +2,8 @@ import Link from "next/link";
 import { listInscrits } from "@/lib/data/admin";
 import { dictNeufCommun } from "@/lib/i18n/neuf-commun";
 import EnTeteAdmin from "@/components/admin/EnTeteAdmin";
+import { notFound } from "next/navigation";
+import { getAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +15,7 @@ const STATUT_DOT: Record<string, string> = { estimation: "#4f46e5", en_cours: "#
 const n = dictNeufCommun("fr");
 
 export default async function AdminProjets() {
+  if (!(await getAdmin())) notFound(); // 2e serrure : le layout ne rejoue pas sur une requête RSC partielle
   const inscrits = await listInscrits();
   const projets = inscrits
     .flatMap((i) => i.projets.map((p) => ({ ...p, email: i.email })))

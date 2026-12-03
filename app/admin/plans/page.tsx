@@ -2,6 +2,8 @@ import Link from "next/link";
 import { listPlansAdmin } from "@/lib/data/admin";
 import ApercuPlan from "@/components/plans/ApercuPlan";
 import EnTeteAdmin from "@/components/admin/EnTeteAdmin";
+import { notFound } from "next/navigation";
+import { getAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +14,7 @@ const TYPE_PLAN: Record<"final_plan" | "renovation", string> = { final_plan: "Pl
 
 /** Les plans dessinés dans l'éditeur, tous comptes confondus : comme la liste des projets, chaque ligne ouvre la vue admin. */
 export default async function AdminPlans() {
+  if (!(await getAdmin())) notFound(); // 2e serrure : le layout ne rejoue pas sur une requête RSC partielle
   const plans = await listPlansAdmin();
 
   return (

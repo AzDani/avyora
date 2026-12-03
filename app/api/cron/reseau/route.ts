@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
+import { cronAutorise } from "@/lib/cron";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { emailDemandeAvis, emailRelanceArtisan, emailSansReponse, envoyerEmailSuivi } from "@/lib/email";
+import { emailAlerteSecurite, emailDemandeAvis, emailRelanceArtisan, emailSansReponse, envoyerEmailSuivi } from "@/lib/email";
 import { DESTINATAIRE_DEFAUT } from "@/lib/accompagnement/constantes";
 import { TABLE_ARTISANS, TABLE_DEMANDES, TABLE_MER } from "@/lib/data/reseau";
 import { EXPIRATION_JOURS, RELANCE_JOURS, SONDAGE_JOURS, placesRestantes, type StatutMiseEnRelation } from "@/lib/reseau/demande";
 import { labelMetier } from "@/lib/reseau/metiers";
 import { nomDepartement } from "@/lib/reseau/departements";
 import { tourneeAgenda } from "@/lib/agents/travail";
+import { bilanSentinelle } from "@/lib/data/securite";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +33,7 @@ const ilYa = (jours: number) => new Date(Date.now() - jours * 864e5).toISOString
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret) console.error("[cron reseau] CRON_SECRET absent : appel refusé.");
-  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!cronAutorise(req, secret)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const sb = supabaseAdmin();
@@ -120,5 +122,17 @@ export async function GET(req: Request) {
   // planifiées. Rappel aux clients du lendemain et fiches préparées d'avance ; une panne ici n'annule pas le reste.
   let agenda: Awaited<ReturnType<typeof tourneeAgenda>> | { erreur: true } = { erreur: true };
   try { agenda = await tourneeAgenda(); } catch (e) { console.error("[cron reseau] agenda :", e); }
-  return NextResponse.json({ ok: true, ...bilan, agenda });
+  // L'Agent Sentinelle (03/12/2026) : un e-mail à Daniel SEULEMENT s'il a vu quelque chose ces dernières 24 h (rien quand c'est calme).
+  let sentinelle: string = "illisible";
+  try {
+    const b = await bilanSentinelle();
+    sentinelle = b.niveau;
+    if (b.niveau !== "calme") {
+      const v = process.env.ACCOMPAGNEMENT_TO?.trim();
+      const a = v && /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(v) ? v : DESTINATAIRE_DEFAUT;
+      const mail = emailAlerteSecurite({ alerte: b.niveau === "alerte", constats: b.constats.map((c) => ({ titre: c.titre, detail: c.detail, critique: c.etat === "critique" })), url: `${site()}/admin/securite` });
+      await envoyerEmailSuivi({ to: a, subject: mail.subject, html: mail.html });
+    }
+  } catch (e) { console.error("[cron reseau] sentinelle :", e); }
+  return NextResponse.json({ ok: true, ...bilan, agenda, sentinelle });
 }
