@@ -377,7 +377,7 @@ if (reseau) {
   await p.evaluate(() => cv.focus()); await p.keyboard.press("3"); await attendre3D(p);
   Object.assign(t, await p.evaluate(() => { const r = {}, E = v3Etat();
     const B = [...document.querySelectorAll("#v3Barre button")].map((x) => (x.getAttribute("aria-label") || x.textContent.trim()).replace(/^Lumière : .*/, "Lumière")); /* D80 : le bouton Lumière porte l'heure */
-    r[`Plan final · la vue est le plan tel quel ; la barre : Retour au plan, Vue aérienne / Visite, les niveaux, la coupe, Recentrer, Plein écran — ni avant ni après (${B.join(" · ")})`] = E.vue === "existant" && JSON.stringify(B) === JSON.stringify(["Retour au plan", "Vue aérienne", "Visite", "RDC", "Étage", "Lumière", "Décor", "Photo", "Recentrer la vue", "Plein écran"]) && !!document.getElementById("v3Coupe");
+    r[`Plan final · la vue est le plan tel quel ; la barre : Retour au plan, Vue aérienne / Visite, les niveaux, la coupe, Recentrer, Plein écran — ni avant ni après (${B.join(" · ")})`] = E.vue === "existant" && JSON.stringify(B) === JSON.stringify(["Retour au plan", "Vue aérienne", "Visite", "RDC", "Étage", "Toit", "Lumière", "Décor", "Photo", "Recentrer la vue", "Plein écran"]) && !!document.getElementById("v3Coupe");
     const lire = () => { const el = document.getElementById("v3"); return [el.innerText, ...[...el.querySelectorAll("[data-tip],[title],[aria-label]")].flatMap((x) => ["data-tip", "title", "aria-label"].map((a) => x.getAttribute(a)).filter(Boolean)), document.getElementById("v3Btn").dataset.tip, document.getElementById("v3Btn").getAttribute("aria-label")].join("\n"); };
     const txt = lire(), mots = [/travaux/i, /(?<!\p{L})existant/iu, /toiture/i, /chantier/i, /budget/i, /démoli/i, /à créer/i, /avant/i, /après/i].filter((re) => re.test(txt));
     r[`Plan final · aucun mot du chantier dans la 3D${mots.length ? " — " + mots.join(" ") : ""}`] = !mots.length;
@@ -689,7 +689,7 @@ if (reseau) {
   /* l'ordre du clavier : la scène, puis la barre de gauche à droite ; Entrée et Espace y agissent */
   await p.focus("canvas.v3cv"); const ordre = [];
   for (let k = 0; k < 12; k++) { await p.keyboard.press("Tab"); const id = await p.evaluate(() => { const a = document.activeElement; return a && a.closest("#v3") ? (a.getAttribute("aria-label") || a.textContent.trim()) : null; }); if (!id) break; ordre.push(id.replace(/^Lumière : .*/, "Lumière")); }
-  t[`clavier · Tab parcourt la barre dans l'ordre (${ordre.join(" › ")})`] = JSON.stringify(ordre) === JSON.stringify(["Retour au plan", "Vue aérienne", "Visite", "RDC", "Étage", "Hauteur de coupe", "Lumière", "Décor", "Photo", "Recentrer la vue", "Plein écran"]);
+  t[`clavier · Tab parcourt la barre dans l'ordre (${ordre.join(" › ")})`] = JSON.stringify(ordre) === JSON.stringify(["Retour au plan", "Vue aérienne", "Visite", "RDC", "Étage", "Hauteur de coupe", "Toit", "Lumière", "Décor", "Photo", "Recentrer la vue", "Plein écran"]);
   await p.focus('#v3Barre [aria-label="Niveau montré"] button:nth-child(1)'); await p.keyboard.press("Space"); await wait(150);
   const sp = await p.evaluate(() => ({ niv: v3.niveau, focus: document.activeElement && document.activeElement.textContent.trim() }));
   const c0 = await p.evaluate(() => v3.coupe);
@@ -1161,6 +1161,34 @@ if (reseau) {
     t[`décor (D85) · fermer la 3D rend le décor (géométries ${mem.map((m) => m.g).join(" / ")}, textures ${mem.map((m) => m.tx).join(" / ")})`] = mem.every((m) => !m.d && m.brume > 1e4) && mem[2].g === mem[0].g && mem[2].tx === mem[0].tx && mem[2].n === mem[0].n;
     const fin = await p.evaluate(() => { const E = v3Etat(); setDecor("aucun"); const F = v3Etat(); return { rouvert: E.decor && E.decor.milieu, apres: F.decor, sol: v3.sol0.visible, brume: v3.scene.fog.near, pol: v3.ctl.maxPolarAngle, restes: v3.scene.children.filter((x) => x.name === "decor").length }; });
     t["décor (D85) · rouverte, la 3D retrouve le milieu du plan ; « Sans décor » rend la maquette de D74 (sol d'ombre, pas de brume, 72° au plus)"] = fin.rouvert === "lotissement" && fin.apres === null && fin.sol && fin.brume > 1e4 && Math.abs(fin.pol - Math.PI * 0.4) < 1e-6 && fin.restes === 0; }
+  /* D86 · le toit d'un Plan final : un bouton « Toit » et son panneau (sans toit, quatre formes, la couverture, la pente) ; le
+     choix est écrit dans le plan par setToit3d (hors de la 3D, un pas d'annulation) ; la hauteur du faîtage est mesurée par un
+     rayon ; le mot du chantier (« toiture ») n'y paraît pas ; allumer le toit ne déplace pas le décor. */
+  Object.assign(t, await p.evaluate(() => { const r = {}; closeModal(); chargerModele(TEMPLATES.find((x) => x.id === "maison"), null, null, WORKFLOW_FINAL); closeModal(); state.cur = 0; afterChange(); render();
+    const E0 = v3Etat(), fige = () => JSON.stringify(state), h0 = history.length, top = state.levels.length - 1;
+    r["toit (D86) · Plan final : un bouton « Toit » dans la barre (pas l'interrupteur de la rénovation), pas de toit à l'ouverture"] = !!document.getElementById("v3ToitPF") && !document.getElementById("v3Toit") && !E0.toit && !v3.toit && state.toit3d === undefined;
+    v3BasculerToitPop(true); const pop = document.getElementById("v3ToitPop"), cartes = () => [...pop.querySelectorAll(".v3choix button")], coche = () => cartes().filter((x) => x.getAttribute("aria-pressed") === "true").map((x) => x.querySelector("b").textContent).join();
+    r[`toit (D86) · le panneau : sans toit, deux pans, quatre pans, un pan, toit plat — « Sans toit » coché ; ni couverture ni pente sans toit ; pas le mot « toiture » (${coche()})`] = !pop.hidden && cartes().length === 5 && coche() === "Sans toit" && !pop.querySelector("#v3Pente") && !/(?<!\p{L})toitures?(?!\p{L})/iu.test(pop.innerText + document.getElementById("v3ToitPF").dataset.tip);
+    const faitage = () => { const g = toitureGeom(toit3dDe()), hit = v3Viser([(g.ox0 + g.ox1) / 2, 40, (g.oy0 + g.oy1) / 2], [0, -1, 0]); return hit ? hit.p[1] : null; };
+    const attendu = (pente) => { const tt = toit3dDe(), g = toitureGeom(tt); return v3Etat().toit.base + (Math.min(g.ox1 - g.ox0, g.oy1 - g.oy0) / 2 - tt.debord) * Math.tan(pente * Math.PI / 180); }; /* le pan part du haut du mur : le débord descend sous lui */
+    const juste = (pente) => { const h = faitage(), a = attendu(pente); return h != null && h >= a - 0.05 && h <= a + 0.45; };
+    v3RegleToit("deuxpans"); const E1 = v3Etat();
+    r[`toit (D86) · « Deux pans » : la maison fermée (dernier niveau, murs entiers), en tuiles, à 30° ; le choix est noté dans le plan, un pas d'annulation (faîtage à ${(faitage() || 0).toFixed(2)} m pour ${attendu(30).toFixed(2)})`] = !!E1.toit && E1.toit.forme === "deuxpans" && E1.toit.pente === 30 && E1.toit.couverture === "tuile" && E1.toit.pans === 2 && v3.niveau === top && v3.coupe >= v3HMax(top) - 1e-3 && history.length === h0 + 1 && state.toit3d.forme === "deuxpans" && coche() === "Deux pans" && !!pop.querySelector("#v3Pente") && juste(30);
+    setToit3d("pente", 36); setToit3d("pente", 40); setToit3d("pente", 40, true); const E2 = v3Etat();
+    r[`toit (D86) · la pente tirée jusqu'à 40° : le faîtage monte, un seul pas d'annulation (${(faitage() || 0).toFixed(2)} m pour ${attendu(40).toFixed(2)})`] = E2.toit.pente === 40 && juste(40) && history.length === h0 + 2 && document.getElementById("v3PenteV").textContent === "40°";
+    setToit3d("couverture", "ardoise", true);
+    r["toit (D86) · la couverture : l'ardoise"] = v3Etat().toit.couverture === "ardoise" && state.toit3d.couverture === "ardoise";
+    v3RegleToit("quatrepans"); const E4 = v3Etat(); v3RegleToit("mono"); const E5 = v3Etat(); v3RegleToit("plat"); const E6 = v3Etat();
+    r[`toit (D86) · quatre pans (${E4.toit.pans} pans, ${E4.toit.pente}°), un pan (${E5.toit.pans}, ${E5.toit.pente}°), toit plat (${E6.toit.pente}°, ${E6.toit.couverture}) : la pente repart de celle de la forme ; le toit plat n'a ni pente ni couverture à choisir`] = E4.toit.forme === "quatrepans" && E4.toit.pans === 4 && E4.toit.pente === 28 && E4.toit.couverture === "ardoise" && E5.toit.forme === "mono" && E5.toit.pans === 1 && E5.toit.pente === 12 && E6.toit.forme === "plat" && E6.toit.pente === 0 && E6.toit.couverture === "plat" && !pop.querySelector("#v3Pente") && coche() === "Toit plat";
+    const f = fige(); v3Construire();
+    r["toit (D86) · construire le toit n'écrit rien dans le plan"] = fige() === f && !!v3Etat().toit;
+    undo(); const E7 = v3Etat();
+    r["toit (D86) · Ctrl Z revient à la forme d'avant, la 3D et le panneau suivent"] = state.toit3d.forme === "mono" && !!E7.toit && E7.toit.forme === "mono" && coche() === "Un pan";
+    setDecor("campagne"); const pc = JSON.stringify(v3Etat().decor.parcelle); v3RegleToit("sans"); const E8 = v3Etat(), sans = !v3.toit && !E8.toit && state.toit3d.forme === "mono" && coche() === "Sans toit", pc2 = JSON.stringify(E8.decor.parcelle); v3RegleToit("deuxpans"); const pc3 = JSON.stringify(v3Etat().decor.parcelle);
+    r["toit (D86) · « Sans toit » rouvre la maison sans rien effacer du plan ; allumer ou éteindre le toit ne déplace pas le décor"] = sans && pc === pc2 && pc === pc3 && !!v3Etat().toit;
+    v3Echap(); const echap = pop.hidden && v3.ouvert; v3BasculerToitPop(true); v3BasculerDecor(true); const exclusif = pop.hidden && !document.getElementById("v3DecorPop").hidden; v3BasculerDecor(false);
+    r["toit (D86) · Échap ferme le panneau sans quitter la 3D ; un seul panneau à la fois"] = echap && exclusif;
+    v3RegleToit("sans"); setDecor("aucun"); return r; }));
   await p.close();
 }
 

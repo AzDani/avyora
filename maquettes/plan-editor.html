@@ -1329,6 +1329,7 @@ body.v3on .levels #v3Btn::before{display:none}
 .v3barre.r4 .v3coupe .v3lbl{display:none}.v3barre.r4 .v3coupe input[type=range]{width:84px}
 .v3barre.r5 .v3toit .v3t{display:none}.v3barre.r5 .v3toit button{width:var(--h-s);padding:0}
 .v3barre.r8 .v3coupe input[type=range]{width:44px}
+.v3barre.r9 #v3CoupeV{display:none}
 .v3barre.r6{flex-wrap:wrap;overflow:visible}
 /* D73 · la barre d'état de la 3D : l'aide du moment à gauche, la pièce à droite — celle de la 2D, au même endroit */
 .v3bas{position:absolute;left:0;right:0;bottom:0;z-index:2;height:var(--etat-h);display:flex;align-items:center;gap:var(--sp-3);padding:0 var(--sp-3);background:var(--white);border-top:1px solid var(--line);font-size:var(--fs-s);color:var(--ink2);white-space:nowrap}
@@ -2473,7 +2474,7 @@ function toitureRect(li){if(li==null)li=topLevelIdx();const lv=state.levels[li];
   return {x0,y0,x1,y1,L,W,lv,faces,C,poly,
           aire:aire!=null?aire:L*W, perim:poly?perimPoly(poly):2*(L+W),
           compose:poly?sansAlignes(poly).length>4:(faces<0.85*L*W)};} /* D50 (cj-pro08) : une cloison qui touche la façade ajoute un sommet ALIGNÉ au contour — un rectangle reste un rectangle */
-function toitureGeom(){const R=toitureRect();if(!R)return null;const t=toiture()||toitureDefaults();const deb=t.debord??0.3,forme=t.forme||'deuxpans',pente=forme==='plat'?0:(t.pente??30),tan=Math.tan(pente*Math.PI/180);
+function toitureGeom(tx){const R=toitureRect();if(!R)return null;const t=tx||toiture()||toitureDefaults();const deb=t.debord??0.3,forme=t.forme||'deuxpans',pente=forme==='plat'?0:(t.pente??30),tan=Math.tan(pente*Math.PI/180);
   const ox0=R.x0-deb,oy0=R.y0-deb,ox1=R.x1+deb,oy1=R.y1+deb,Lx=ox1-ox0,Ly=oy1-oy0;
   let dir=t.faitage||'auto';if(dir==='auto')dir=Lx>=Ly?'x':'y'; // faîtage parallèle au grand côté
   const P=(a,c)=>dir==='x'?v(a,c):v(c,a); // (le long du faîtage, en travers) → monde
@@ -10121,6 +10122,26 @@ function decorDe(st){const s=st||state,k=s&&s.decor;if(DECORS[k])return k;try{co
 function setDecor(k){if(!DECORS[k])return;const avant=decorDe();try{localStorage.setItem(DECOR_CLE,k);}catch{}
   if(avant!==k){state.decor=avant;history.push(snapshot());if(history.length>80)history.shift();future=[];state.decor=k;save();}
   if(typeof v3Actif==='function'&&v3Actif())v3MajDecor();}
+/* ═══ D86 · LE TOIT D'UN PLAN FINAL, EN 3D ═══
+   state.toit3d = {forme, couverture, pente} : le toit que la vue 3D pose sur un Plan final (qui ne décrit pas de charpente).
+   Il se VOIT, du dehors : il ne change ni le plan, ni les surfaces, ni le chiffrage. Absent : deux pans, en tuiles, à 30°.
+   La 3D le lit par toit3dDe() (un objet de la forme de state.toiture, pour la même géométrie) et ne l'écrit jamais ; un
+   réglage glissé (la pente) fait un seul pas d'annulation. */
+const TOIT3D_FORMES={deuxpans:{nom:'Deux pans',txt:'Une pente de chaque côté',pente:30},quatrepans:{nom:'Quatre pans',txt:'Une pente sur chaque façade',pente:28},mono:{nom:'Un pan',txt:'Une seule pente',pente:12},plat:{nom:'Toit plat',txt:'Un toit-terrasse',pente:0}};
+const TOIT3D_COUV={tuile:'Tuiles',ardoise:'Ardoise',zinc:'Zinc'};
+function toit3dDe(st){const s=((st||state)||{}).toit3d||{},forme=TOIT3D_FORMES[s.forme]?s.forme:'deuxpans',plat=forme==='plat';
+  return Object.assign(toitureDefaults(),{forme,pente:plat?0:Math.max(5,Math.min(45,Math.round(+s.pente||TOIT3D_FORMES[forme].pente))),couverture:plat?'plat':(TOIT3D_COUV[s.couverture]?s.couverture:'tuile'),combles:plat?'aucun':'perdus',debord:plat?0.15:0.4});}
+let toit3dAvant=null;
+function setToit3d(k,val,fin){const nv=Object.assign({},state.toit3d||{});
+  if(k==='forme'){if(!TOIT3D_FORMES[val])return;nv.forme=val;delete nv.pente;}
+  else if(k==='couverture'){if(!TOIT3D_COUV[val])return;nv.couverture=val;}
+  else if(k==='pente')nv.pente=Math.max(5,Math.min(45,Math.round(+val||30)));
+  else return;
+  if(toit3dAvant==null)toit3dAvant=JSON.stringify(state.toit3d||null);
+  if(k==='pente'&&!fin)state.toit3d=nv;
+  else{const a=toit3dAvant,av=JSON.parse(a);toit3dAvant=null;if(av)state.toit3d=av;else delete state.toit3d;
+    if(a!==JSON.stringify(nv)){history.push(snapshot());if(history.length>80)history.shift();future=[];state.toit3d=nv;save();}}
+  if(typeof v3Actif==='function'&&v3Actif())v3MajToit3d(k,fin);}
 function majBoussole(){const b=document.getElementById('boussole');if(!b)return;const n=nordDe(),s=b.querySelector('svg');if(s)s.style.transform=`rotate(${n}deg)`;
   b.setAttribute('aria-label','Orientation de la maison : '+texteNord(n));b.dataset.tip=texteNord(n)+' · cliquer pour régler';
   b.hidden=!state.levels.some(l=>l.walls&&l.walls.length);}
@@ -10292,7 +10313,7 @@ function v3PlierPanneau(on){if(isMobile())return;const pref=()=>{try{return loca
 function v3Vider(){v3Surligner(null);if(v3.groupe&&v3.scene){v3.scene.remove(v3.groupe);v3Liberer(v3.groupe);}v3.groupe=null;v3.sig='';v3.obst=[];v3.obstTout=[];v3.registre=null;
   if(v3.renderer)v3.renderer.renderLists.dispose();}
 /* D73 · Échap remonte d'un cran : le plein écran, puis la visite (ou la pièce à choisir), puis le plan */
-function v3Echap(){if(v3.lum.pop){v3BasculerLum(false);return;}if(v3.decorPop){v3BasculerDecor(false);return;}if(v3.plein)v3BasculerPlein(false);else if(v3.mode==='visite'||v3.choix)v3QuitterVisite();else v3Fermer();}
+function v3Echap(){if(v3.lum.pop){v3BasculerLum(false);return;}if(v3.decorPop){v3BasculerDecor(false);return;}if(v3.toitPop){v3BasculerToitPop(false);return;}if(v3.plein)v3BasculerPlein(false);else if(v3.mode==='visite'||v3.choix)v3QuitterVisite();else v3Fermer();}
 function v3Reessayer(){v3Message('charge');v3Charger().then(v3Demarrer,()=>{if(v3.ouvert)v3Message('reseau');});}
 /* Three.js est là : la scène, la construction, le cadrage. Une erreur ici n'est PAS une erreur de réseau, et ne sort jamais
    de la 3D : la 2D reste utilisable (render() appelle la 3D). */
@@ -10344,7 +10365,7 @@ function v3Barre(){
   const b=document.getElementById('v3Barre');if(!b)return;
   const nv=state.levels,pf=estPlanFinal(),H=v3HMax(),c=Math.min(v3.coupe,H),tel=isMobile(),vis=v3.mode==='visite'||v3.choix,dedans=v3.mode==='visite',etat=v3.etat||'',vide=etat==='vide',sans=!!etat;
   /* refaite seulement si ce qu'elle montre change : la refaire pendant qu'on tire le curseur de coupe le lâcherait */
-  const sg=[nv.map(l=>l.name).join('/'),v3.niveau,v3.vue,pf,H,v3ToitPossible(),v3.mode,v3.choix,v3.plein,tel,etat,v3.lum.pop,v3TexteHeure(),!!v3.decorPop,decorDe()].join('|');if(sg===v3.sigBarre&&b.firstChild){v3Resserrer();return;}v3.sigBarre=sg;
+  const sg=[nv.map(l=>l.name).join('/'),v3.niveau,v3.vue,pf,H,v3ToitPossible(),v3.mode,v3.choix,v3.plein,tel,etat,v3.lum.pop,v3TexteHeure(),!!v3.decorPop,decorDe(),!!v3.toitPop,!!v3.toit].join('|');if(sg===v3.sigBarre&&b.firstChild){v3Resserrer();return;}v3.sigBarre=sg;
   const foc=document.activeElement&&b.contains(document.activeElement)?document.activeElement.id:''; /* D73 : refaite, elle rend le focus au même bouton */
   /* D74 : sans scène (chargement, hors ligne, plan vide, erreur), les commandes restent à leur place mais éteintes — grisées,
      hors du clavier — sauf « Retour au plan » ; un plan vide n'a ni Visite ni coupe */
@@ -10363,7 +10384,8 @@ function v3Barre(){
      largeur fixe (la barre ne bouge plus sous le curseur) ; « murs entiers » est un mot, en police de texte */
   const coupe=dedans||vide?'':`<div class="v3grp v3coupe"><label class="v3lbl" for="v3Coupe">Coupe</label><input type="range" id="v3Coupe" min="0.3" max="${H}" step="0.05" value="${c}" aria-label="Hauteur de coupe" aria-valuetext="${v3TexteCoupe(c,H)}" oninput="v3ChoisirCoupe(this.value)"${sans?' disabled':''}><output id="v3CoupeV" for="v3Coupe" class="${c>=H-1e-3?'mot':''}">${v3TexteCoupe(c,H)}</output></div>`;
   /* D72 : la toiture d'une rénovation qui la décrit (un Plan final n'en a pas) — un interrupteur, éteint par défaut */
-  const toit=!dedans&&!vide&&v3ToitPossible()?`<div class="v3grp v3toit"><button type="button" id="v3Toit" class="${v3.toit?'on':''}" aria-pressed="${v3.toit}" aria-label="Toiture" onclick="v3ChoisirToit()" data-tip="Toiture : la maison fermée, vue du dehors (dernier niveau, murs entiers)"${off}>${ico('toit')}<span class="v3t">Toiture</span></button></div>`:'';
+  const toit=!dedans&&!vide&&v3ToitPossible()&&pf?`<div class="v3grp v3toit"><button type="button" id="v3ToitPF" class="${v3.toit||v3.toitPop?'on':''}" aria-expanded="${!!v3.toitPop}" aria-controls="v3ToitPop" aria-label="Toit" onclick="v3BasculerToitPop()" data-tip="Toit : fermer la maison et choisir sa forme, vue du dehors"${off}>${ico('toit')}<span class="v3t">Toit</span></button></div>`
+    :!dedans&&!vide&&v3ToitPossible()?`<div class="v3grp v3toit"><button type="button" id="v3Toit" class="${v3.toit?'on':''}" aria-pressed="${v3.toit}" aria-label="Toiture" onclick="v3ChoisirToit()" data-tip="Toiture : la maison fermée, vue du dehors (dernier niveau, murs entiers)"${off}>${ico('toit')}<span class="v3t">Toiture</span></button></div>`:'';
   const lum=vide?'':`<div class="v3grp v3lum" role="group" aria-label="Lumière et photo"><button type="button" id="v3Lum" class="${v3.lum.pop?'on':''}" aria-expanded="${v3.lum.pop}" aria-controls="v3LumPop" aria-label="Lumière : ${v3TexteHeure()}" data-tip="Lumière : l'heure, la saison, l'orientation de la maison" onclick="v3BasculerLum()"${off}>${ico('soleil')}<span class="v3t">${v3TexteHeure()}</span></button><button type="button" class="v3ic${v3.decorPop?' on':''}" id="v3Decor" aria-expanded="${!!v3.decorPop}" aria-controls="v3DecorPop" aria-label="Décor" data-tip="Décor : ${DECORS[decorDe()].nom.toLowerCase()} (campagne, lotissement, ville, montagne, bord de mer)" onclick="v3BasculerDecor()"${off}>${ico('arbre')}</button><button type="button" class="v3ic" id="v3Photo" aria-label="Photo" data-tip="Photo : télécharger une image de cette vue, en haute définition" onclick="v3Photo()"${off}>${ico('photo')}</button></div>`; /* D80 */
   const recentrer=v3.mode==='visite'?'Recentrer : revenir à l\'entrée de la visite':'Recentrer : tout le niveau d\'un coup (double-clic dans le vide)';
   /* D74 : « Recentrer » en toutes lettres quand la 3D est large ; le plein écran à part, seul à l'extrême droite */
@@ -10376,9 +10398,9 @@ function v3Barre(){
    D74 : dans l'ordre du jury — « Recentrer » en icône (toujours sous 1 100 px de 3D), la coupe sans son mot, les vues en un
    mot, la toiture en icône, Vue aérienne / Visite en icônes, et « Retour au plan » en dernier ; puis, au téléphone, deux lignes */
 function v3Resserrer(){const b=document.getElementById('v3Barre');if(!b||!v3.el||v3.el.hidden)return;
-  b.classList.remove('r0','r1','r2','r3','r4','r5','r6','r7','r8');const trop=()=>b.scrollWidth>b.clientWidth+1;
+  b.classList.remove('r0','r1','r2','r3','r4','r5','r6','r7','r8','r9');const trop=()=>b.scrollWidth>b.clientWidth+1;
   if(v3.el.clientWidth<1100)b.classList.add('r0');
-  for(const c of ['r0','r7','r4','r2','r5','r3','r1','r8','r6'])if(trop())b.classList.add(c);} /* D85 : r8, le curseur de coupe au plus court (le bouton du décor a pris sa place) */
+  for(const c of ['r0','r7','r4','r2','r5','r3','r1','r8','r9','r6'])if(trop())b.classList.add(c);} /* D85 : r8, le curseur de coupe au plus court (le bouton du décor a pris sa place) */
 function v3ChoisirNiveau(i){if(i===v3.niveau||!state.levels[i])return;v3Fondu();const y0=v3.altitudes[v3.niveau]||0;v3.niveau=i;if(i!==state.levels.length-1)v3.toit=false;v3Barre();v3Rafraichir();
   const dy=(v3.altitudes[i]||0)-y0;
   if(v3.mode==='visite'&&v3.vis){if(v3.camMaquette&&dy){v3.camMaquette.p.y+=dy;v3.camMaquette.t.y+=dy;}
@@ -10478,11 +10500,12 @@ function v3TravauxImage(){const T=v3.trav;if(!T)return;const t=(performance.now(
 function v3MatsTravaux(k){Object.keys(v3.mats).forEach(n=>{const M=v3.mats[n],u=M&&M.userData;if(!u||!u.teinte)return;M.color.copy(u.base).lerp(u.teinte,0.78*k);if(M.emissive)M.emissive.copy(u.teinte).multiplyScalar(0.18*k);});}
 function v3Rendre(){if(v3.renderer)v3.renderer.render(v3.scene,v3.cam);}
 /* ── reconstruire, seulement quand le plan (ou un réglage de la 3D) change ── */
-function v3Signature(){return [JSON.stringify(state.levels),workflowDe(state),v3.niveau,v3.vue,v3.coupe,v3.toit,JSON.stringify(state.toiture||null),(state.chantier||CHANTIER_DEF).finition,v3.mode==='visite'].join('|');} /* D72 : la toiture et la finition (la matière des menuiseries) aussi */
+function v3Signature(){return [JSON.stringify(state.levels),workflowDe(state),v3.niveau,v3.vue,v3.coupe,v3.toit,JSON.stringify(state.toiture||null),JSON.stringify(state.toit3d||null),(state.chantier||CHANTIER_DEF).finition,v3.mode==='visite'].join('|');} /* D72 : la toiture et la finition (la matière des menuiseries) aussi */
 function v3Rafraichir(){
   if(!v3.ouvert||!v3.renderer)return;
   if(v3.nordVu!==v3Nord()){v3.nordVu=v3Nord();v3MajSoleil();} /* D80 : l'orientation a changé (Ctrl Z compris) : le soleil suit */
   if(v3.decorVu!==decorDe()&&v3.groupe)v3MajDecor(); /* D85 : le milieu a changé (Ctrl Z compris) : le décor suit */
+  {const tj=JSON.stringify(state.toit3d||null);if(v3.toit3dVu!==tj){v3.toit3dVu=tj;v3PopToit();}} /* D86 : le toit du plan a changé (Ctrl Z compris) : son panneau suit */
   if(estPlanFinal()&&v3.vue!=='existant')v3.vue='existant';
   if(!state.levels[v3.niveau])v3.niveau=Math.max(0,state.levels.length-1);
   if(v3.toit&&!v3ToitPossible()){v3.toit=false;v3MajToit();} /* D72 : la toiture n'est plus décrite (ou le plan est devenu un Plan final) : l'interrupteur s'éteint */
@@ -11144,9 +11167,36 @@ function v3TextureToit(genre){const tuile=genre==='tuile'||genre==='ardoise',N=t
   else if(genre==='zinc'){for(let x=0;x<N;x+=64){g.fillStyle=teinte(d.c,26);g.fillRect(x,0,3,N);g.fillStyle=teinte(d.c,-30);g.fillRect(x+3,0,2,N);}}
   else{const im=g.getImageData(0,0,N,N),p=im.data;for(let k=0;k<p.length;k+=4){const e=(h()-0.5)*26;p[k]+=e;p[k+1]+=e;p[k+2]+=e;}g.putImageData(im,0,0);}
   const T=window.THREE,tx=new T.CanvasTexture(c);tx.wrapS=tx.wrapT=T.RepeatWrapping;tx.encoding=T.sRGBEncoding;tx.anisotropy=Math.min(8,v3.renderer.capabilities.getMaxAnisotropy());return tx;}
-function v3ToitPossible(){try{return !estPlanFinal()&&(state.chantier||CHANTIER_DEF).bien!=='appartement'&&!!toiture()&&!!toitureGeom();}catch(e){return false;}} /* un appartement n'a pas de toiture (estAppart, sans chantier()) */
+/* D86 : une rénovation montre la toiture qu'elle décrit (state.toiture) ; un Plan final, le toit choisi pour la 3D (toit3dDe) */
+function v3ToitDonnees(){return estPlanFinal()?toit3dDe():toiture();}
+function v3ToitPossible(){try{const t=v3ToitDonnees();return (state.chantier||CHANTIER_DEF).bien!=='appartement'&&!!t&&!!toitureGeom(t);}catch(e){return false;}} /* un appartement n'a pas de toiture (estAppart, sans chantier()) */
 function v3ToitVisible(){const top=state.levels.length-1,lv=state.levels[top];return !!v3.toit&&v3.mode!=='visite'&&v3.niveau===top&&!!lv&&v3.coupe>=v3HMax(top)-1e-3&&v3ToitPossible();}
-function v3MajToit(){const b=document.getElementById('v3Toit');if(b){b.classList.toggle('on',!!v3.toit);b.setAttribute('aria-pressed',String(!!v3.toit));}}
+function v3MajToit(){const b=document.getElementById('v3Toit');if(b){b.classList.toggle('on',!!v3.toit);b.setAttribute('aria-pressed',String(!!v3.toit));}
+  const pf=document.getElementById('v3ToitPF');if(pf)pf.classList.toggle('on',!!v3.toit||!!v3.toitPop);v3PopToit();}
+/* ── D86 · le toit d'un Plan final : un panneau sous la barre (sans toit, ou sa forme ; puis sa couverture et sa pente) ── */
+function v3BasculerToitPop(f){v3.toitPop=f!=null?!!f:!v3.toitPop;
+  if(v3.toitPop){if(v3.lum.pop){v3.lum.pop=false;v3PopLum();}if(v3.decorPop){v3.decorPop=false;v3PopDecor();}}
+  v3PopToit();v3Barre();if(v3.toitPop){const x=document.querySelector('#v3ToitPop .v3choix button.on');if(x)try{x.focus({preventScroll:true});}catch{}}}
+function v3PopToit(){if(!v3.el)return;let p=document.getElementById('v3ToitPop');
+  if(!v3.toitPop||!estPlanFinal()){if(p)p.hidden=true;v3.toitPop=false;return;}
+  if(!p){p=document.createElement('div');p.id='v3ToitPop';p.className='v3pop';p.setAttribute('role','dialog');p.setAttribute('aria-label','Toit de la maison');
+    p.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();v3BasculerToitPop(false);const b=document.getElementById('v3ToitPF');if(b)b.focus();}});v3.el.appendChild(p);}
+  const t=toit3dDe(),on=!!v3.toit,plat=t.forme==='plat',foc=p.contains(document.activeElement)&&document.activeElement.id!=='v3Pente';if(p.contains(document.activeElement)&&!foc)return; /* le curseur de pente garde la main pendant qu'on le tire */
+  p.hidden=false;
+  const carte=(id,nom,txt,act,large)=>`<button type="button" class="${act?'on':''}" aria-pressed="${act}"${large?' style="grid-column:1/-1"':''} onclick="v3RegleToit('${id}')"><b>${nom}</b><small>${txt}</small></button>`;
+  p.innerHTML=`<div class="lig"><h4>Toit</h4><button type="button" class="v3x" aria-label="Fermer le choix du toit" onclick="v3BasculerToitPop(false)">${ico('x')}</button></div>`
+    +`<div class="v3choix" role="group" aria-label="Forme du toit">${carte('sans','Sans toit','La maison ouverte : on voit les pièces',!on,true)}${Object.entries(TOIT3D_FORMES).map(([id,d])=>carte(id,d.nom,d.txt,on&&t.forme===id)).join('')}</div>`
+    +(on&&!plat?`<div class="v3seg" role="group" aria-label="Couverture">${Object.entries(TOIT3D_COUV).map(([id,nom])=>`<button type="button" class="${t.couverture===id?'on':''}" aria-pressed="${t.couverture===id}" onclick="setToit3d('couverture','${id}',true)">${nom}</button>`).join('')}</div>`
+      +`<div><div class="lig"><label for="v3Pente">Pente</label><output id="v3PenteV" for="v3Pente">${t.pente}°</output></div><input type="range" id="v3Pente" min="5" max="45" step="1" value="${t.pente}" aria-valuetext="${t.pente} degrés" oninput="setToit3d('pente',this.value)" onchange="setToit3d('pente',this.value,true)"></div>`:'')
+    +`<p class="note">Le toit se voit en 3D, du dehors, murs entiers. Il ne change ni le plan, ni les surfaces, ni le chiffrage.</p>`;
+  if(foc){const x=p.querySelector('.v3choix button.on');if(x)try{x.focus({preventScroll:true});}catch{}}}
+/* choisir « sans toit » ou une forme : la forme est notée dans le plan par setToit3d (hors de la 3D), puis le toit se montre */
+function v3RegleToit(f){if(!estPlanFinal())return;
+  if(f==='sans'){if(v3.toit)v3ChoisirToit();else v3PopToit();return;}
+  if(!TOIT3D_FORMES[f])return;if(toit3dDe().forme!==f||!state.toit3d)setToit3d('forme',f,true);
+  if(!v3.toit)v3ChoisirToit();else v3PopToit();v3Barre();}
+/* le plan a changé de toit (un réglage, Ctrl Z) : la 3D suit ; la pente tirée ne refait pas le panneau */
+function v3MajToit3d(k,fin){v3Rafraichir();if(k==='pente'&&!fin){const t=toit3dDe(),o=document.getElementById('v3PenteV'),i=document.getElementById('v3Pente');if(o)o.textContent=t.pente+'°';if(i)i.setAttribute('aria-valuetext',t.pente+' degrés');}else v3PopToit();}
 /* l'interrupteur : allumé, la 3D montre le dernier niveau, murs entiers, et la toiture dessus ; couper les murs l'éteint */
 function v3ChoisirToit(){v3.toit=!v3.toit;
   if(v3.toit){const top=state.levels.length-1;if(v3.niveau!==top)v3ChoisirNiveau(top);v3ChoisirCoupe(v3HMax(top));v3.toit=true;}
@@ -11182,7 +11232,7 @@ function v3Dalle(B,k,kCote,P,trous,ya,yb){const T=window.THREE;P=v3Direct(P);if(
     v3Tri(B(kCote),[a[0],ya,a[1]],[b[0],ya,b[1]],[b[0],yb,b[1]],n);v3Tri(B(kCote),[a[0],ya,a[1]],[b[0],yb,b[1]],[a[0],yb,a[1]],n);}});}
 /* D74 · la forme de la toiture (connue avant les murs : l'ITE du dernier niveau s'arrête sous le dessous du toit) — chaque pan est
    un plan z = base + tan·(g·p − s) ; la toiture est le plus bas des pans ; `decoupe` partage un contour en ses régions par pan */
-function v3ToitForme(){const t=toiture(),G=toitureGeom();if(!t||!G)return null;
+function v3ToitForme(){const t=v3ToitDonnees(),G=t&&toitureGeom(t);if(!t||!G)return null;
   const top=state.levels.length-1,lvT=state.levels[top],base=v3.altitudes[top]+(lvT.height||2.5),tan=Math.tan((G.pente||0)*Math.PI/180);
   const pans=tan>1e-6?v3Pans(G):[],val=(q,p)=>q.g[0]*p[0]+q.g[1]*p[1]-q.s,zb=p=>base+(pans.length?tan*Math.min(...pans.map(q=>val(q,p))):0);
   return {t,G,top,lvT,base,tan,pans,val,zb,decoupe:C=>v3Decoupe(C,pans)};}
@@ -11696,10 +11746,11 @@ function v3DecorLiberer(){if(v3.decorG){if(v3.scene)v3.scene.remove(v3.decorG);v
   {const s=v3.decorMats&&v3.decorMats.sol;if(s&&s.map)s.map.dispose();}}
 /* à la fermeture : le décor, sa texture de ciel et la brume s'en vont (les matières restent, un jeu fini) */
 function v3DecorFermer(){v3DecorLiberer();v3.decorCle='';
-  v3Brume();if(v3.sol0)v3.sol0.visible=true;if(v3.ctl){v3.ctl.maxPolarAngle=V3_POLAIRE;v3.ctl.maxDistance=220;}v3.decorPop=false;const p=document.getElementById('v3DecorPop');if(p)p.hidden=true;}
+  v3Brume();if(v3.sol0)v3.sol0.visible=true;if(v3.ctl){v3.ctl.maxPolarAngle=V3_POLAIRE;v3.ctl.maxDistance=220;}v3.toitPop=false;{const tp=document.getElementById('v3ToitPop');if(tp)tp.hidden=true;}v3.decorPop=false;const p=document.getElementById('v3DecorPop');if(p)p.hidden=true;}
 /* le décor suit le plan : refait si le milieu, la boîte de la maison ou sa porte d'entrée changent */
 function v3MajDecor(){if(!v3.scene||!v3.ouvert||!v3.renderer)return;const k=decorDe();v3.decorVu=k;
-  try{const b=v3Boite(),vide=!v3.registre||!v3.registre.murs.length,c={x:(b.min.x+b.max.x)/2,z:(b.min.z+b.max.z)/2},e=k==='aucun'||vide?null:v3DecorEntree(c);
+  try{const b=new window.THREE.Box3();(v3.groupe?v3.groupe.children:[]).forEach(x=>{if(!(x.userData&&x.userData.kind==='toit'))b.expandByObject(x);});if(b.isEmpty())b.copy(v3Boite());
+    const vide=!v3.registre||!v3.registre.murs.length,c={x:(b.min.x+b.max.x)/2,z:(b.min.z+b.max.z)/2},e=k==='aucun'||vide?null:v3DecorEntree(c);
     const cle=k==='aucun'||vide?'aucun':[k,v3.leger?1:0,Math.round(b.min.x*2),Math.round(b.min.z*2),Math.round(b.max.x*2),Math.round(b.max.z*2),e?[Math.round(e.x*2),Math.round(e.z*2),e.dx,e.dz].join(':'):''].join('|');
     if(cle!==v3.decorCle){v3.decorCle=cle;v3DecorLiberer();if(cle!=='aucun'){v3.decorG=v3DecorConstruire(k,b,e);v3.scene.add(v3.decorG);v3DecorCiel();}v3Ombres();}
   }catch(err){v3.decorErreur=err;v3DecorLiberer();v3.decorCle='aucun';}
@@ -11707,7 +11758,7 @@ function v3MajDecor(){if(!v3.scene||!v3.ouvert||!v3.renderer)return;const k=deco
   if(v3.ctl){v3.ctl.maxPolarAngle=on?V3_POLAIRE_DECOR:V3_POLAIRE;v3.ctl.maxDistance=on?V3_RECUL_DECOR:220;}
   v3Profondeur();v3Brume();v3EnvForce();v3PopDecor();v3Barre();v3.aRendre=true;}
 /* ── le choix du milieu : un panneau sous la barre, comme la lumière ── */
-function v3BasculerDecor(f){v3.decorPop=f!=null?!!f:!v3.decorPop;if(v3.decorPop&&v3.lum.pop){v3.lum.pop=false;v3PopLum();}v3PopDecor();v3Barre();
+function v3BasculerDecor(f){v3.decorPop=f!=null?!!f:!v3.decorPop;if(v3.decorPop&&v3.lum.pop){v3.lum.pop=false;v3PopLum();}if(v3.decorPop&&v3.toitPop){v3.toitPop=false;v3PopToit();}v3PopDecor();v3Barre();
   if(v3.decorPop){const x=document.querySelector('#v3DecorPop .v3choix button.on');if(x)try{x.focus({preventScroll:true});}catch{}}}
 function v3PopDecor(){if(!v3.el)return;let p=document.getElementById('v3DecorPop');
   if(!v3.decorPop){if(p)p.hidden=true;return;}
@@ -11789,7 +11840,7 @@ function v3Photo(){if(!v3.renderer||!v3.ouvert||v3.etat)return;const r=v3.render
   const a=document.createElement('a');a.href=url;a.download=`${nom}-3d.png`;document.body.appendChild(a);a.click();a.remove();
   toast('Photo de la vue 3D enregistrée dans tes téléchargements.',true);}
 /* ── le réglage de la lumière : un panneau sous la barre ── */
-function v3BasculerLum(f){v3.lum.pop=f!=null?!!f:!v3.lum.pop;if(v3.lum.pop&&v3.decorPop){v3.decorPop=false;v3PopDecor();}v3PopLum();v3Barre();if(v3.lum.pop){const x=document.querySelector('#v3LumPop .v3seg button.on');if(x)try{x.focus({preventScroll:true});}catch{}}}
+function v3BasculerLum(f){v3.lum.pop=f!=null?!!f:!v3.lum.pop;if(v3.lum.pop&&v3.decorPop){v3.decorPop=false;v3PopDecor();}if(v3.lum.pop&&v3.toitPop){v3.toitPop=false;v3PopToit();}v3PopLum();v3Barre();if(v3.lum.pop){const x=document.querySelector('#v3LumPop .v3seg button.on');if(x)try{x.focus({preventScroll:true});}catch{}}}
 function v3PopLum(){if(!v3.el)return;let p=document.getElementById('v3LumPop');
   if(!v3.lum.pop){if(p)p.hidden=true;return;}
   if(!p){p=document.createElement('div');p.id='v3LumPop';p.className='v3pop';p.setAttribute('role','dialog');p.setAttribute('aria-label','Lumière de la vue 3D');
