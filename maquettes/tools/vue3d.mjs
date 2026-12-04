@@ -89,7 +89,8 @@ async function onglet({ largeur = 1440, hauteur = 900, pro = true, bloquerCDN = 
   if (bloquerCDN) { await p.setRequestInterception(true); p.on("request", (r) => (CDN.test(r.url()) ? r.abort("internetdisconnected") : r.continue())); }
   await p.setViewport({ width: largeur, height: hauteur, deviceScaleFactor: dsf, isMobile: tactile, hasTouch: tactile });
   await p.evaluateOnNewDocument((pro) => { try { if (sessionStorage.getItem("v3-semee")) return; sessionStorage.setItem("v3-semee", "1"); localStorage.clear(); if (!pro) localStorage.setItem("avyora-plan-pro", "0");
-    localStorage.setItem("avyora-plan-welcome", "1"); localStorage.setItem("avyora-plan-tuto", "fait"); localStorage.setItem("avyora-plan-projet-tip", "1"); } catch {} }, pro);
+    localStorage.setItem("avyora-plan-welcome", "1"); localStorage.setItem("avyora-plan-tuto", "fait"); localStorage.setItem("avyora-plan-projet-tip", "1");
+    localStorage.setItem("avyora-plan-decor", "aucun"); /* D85 : les essais d'avant le décor se font sur la maquette seule ; le décor a son bloc, à la fin */ } catch {} }, pro);
   await p.goto("file://" + SP + "/plan-editor.html", { waitUntil: "networkidle0" });
   await wait(300);
   return p;
@@ -267,7 +268,7 @@ let reseau = true;
       r["rénovation · « Après travaux » par défaut, même quand la 2D est en vue Travaux"] = E.vue === "final" && mode() === "projet";
       const B = [...document.querySelectorAll("#v3Barre button")].map((x) => (x.getAttribute("aria-label") || x.textContent.trim()).replace(/^Lumière : .*/, "Lumière")); /* D80 : le bouton Lumière porte l'heure */
       /* D73 : la barre de T3 — Maquette / Visite, Recentrer et Plein écran s'y ajoutent ; la liste reste exacte, dans l'ordre */
-      r[`rénovation · la barre : Retour au plan, Vue aérienne / Visite, Avant travaux / Après travaux (LEX), la coupe, Recentrer, Plein écran — pas de niveaux pour un plan d'un niveau (${B.join(" · ")})`] = JSON.stringify(B) === JSON.stringify(["Retour au plan", "Vue aérienne", "Visite", LEX.vue.existant, LEX.vue.final, "Lumière", "Photo", "Recentrer la vue", "Plein écran"]) && !!document.getElementById("v3Coupe");
+      r[`rénovation · la barre : Retour au plan, Vue aérienne / Visite, Avant travaux / Après travaux (LEX), la coupe, Recentrer, Plein écran — pas de niveaux pour un plan d'un niveau (${B.join(" · ")})`] = JSON.stringify(B) === JSON.stringify(["Retour au plan", "Vue aérienne", "Visite", LEX.vue.existant, LEX.vue.final, "Lumière", "Décor", "Photo", "Recentrer la vue", "Plein écran"]) && !!document.getElementById("v3Coupe");
       const murs = lv.walls.filter((w) => !isVirtual(w) && wallDrawn(w, "final")), trous = lv.openings.filter((o) => opDrawn(o, "final") && murs.some((w) => w.id === o.wallId)), faces = facesFor(lv, "final").filter((f) => f.room);
       r[`construction · un corps par mur (${E.murs.length}/${murs.length}), un trou par ouverture (${E.trous.length}/${trous.length}), un sol par pièce (${E.sols.length}/${faces.length})`] = E.murs.length === murs.length && E.trous.length === trous.length && E.sols.length === faces.length;
       r["construction · les sols portent le revêtement de la vue (parquet en bois, carrelage en dalles)"] = E.sols.some((s) => s.genre === "bois") && E.sols.some((s) => s.genre === "carrelage");
@@ -376,7 +377,7 @@ if (reseau) {
   await p.evaluate(() => cv.focus()); await p.keyboard.press("3"); await attendre3D(p);
   Object.assign(t, await p.evaluate(() => { const r = {}, E = v3Etat();
     const B = [...document.querySelectorAll("#v3Barre button")].map((x) => (x.getAttribute("aria-label") || x.textContent.trim()).replace(/^Lumière : .*/, "Lumière")); /* D80 : le bouton Lumière porte l'heure */
-    r[`Plan final · la vue est le plan tel quel ; la barre : Retour au plan, Vue aérienne / Visite, les niveaux, la coupe, Recentrer, Plein écran — ni avant ni après (${B.join(" · ")})`] = E.vue === "existant" && JSON.stringify(B) === JSON.stringify(["Retour au plan", "Vue aérienne", "Visite", "RDC", "Étage", "Lumière", "Photo", "Recentrer la vue", "Plein écran"]) && !!document.getElementById("v3Coupe");
+    r[`Plan final · la vue est le plan tel quel ; la barre : Retour au plan, Vue aérienne / Visite, les niveaux, la coupe, Recentrer, Plein écran — ni avant ni après (${B.join(" · ")})`] = E.vue === "existant" && JSON.stringify(B) === JSON.stringify(["Retour au plan", "Vue aérienne", "Visite", "RDC", "Étage", "Lumière", "Décor", "Photo", "Recentrer la vue", "Plein écran"]) && !!document.getElementById("v3Coupe");
     const lire = () => { const el = document.getElementById("v3"); return [el.innerText, ...[...el.querySelectorAll("[data-tip],[title],[aria-label]")].flatMap((x) => ["data-tip", "title", "aria-label"].map((a) => x.getAttribute(a)).filter(Boolean)), document.getElementById("v3Btn").dataset.tip, document.getElementById("v3Btn").getAttribute("aria-label")].join("\n"); };
     const txt = lire(), mots = [/travaux/i, /(?<!\p{L})existant/iu, /toiture/i, /chantier/i, /budget/i, /démoli/i, /à créer/i, /avant/i, /après/i].filter((re) => re.test(txt));
     r[`Plan final · aucun mot du chantier dans la 3D${mots.length ? " — " + mots.join(" ") : ""}`] = !mots.length;
@@ -688,7 +689,7 @@ if (reseau) {
   /* l'ordre du clavier : la scène, puis la barre de gauche à droite ; Entrée et Espace y agissent */
   await p.focus("canvas.v3cv"); const ordre = [];
   for (let k = 0; k < 12; k++) { await p.keyboard.press("Tab"); const id = await p.evaluate(() => { const a = document.activeElement; return a && a.closest("#v3") ? (a.getAttribute("aria-label") || a.textContent.trim()) : null; }); if (!id) break; ordre.push(id.replace(/^Lumière : .*/, "Lumière")); }
-  t[`clavier · Tab parcourt la barre dans l'ordre (${ordre.join(" › ")})`] = JSON.stringify(ordre) === JSON.stringify(["Retour au plan", "Vue aérienne", "Visite", "RDC", "Étage", "Hauteur de coupe", "Lumière", "Photo", "Recentrer la vue", "Plein écran"]);
+  t[`clavier · Tab parcourt la barre dans l'ordre (${ordre.join(" › ")})`] = JSON.stringify(ordre) === JSON.stringify(["Retour au plan", "Vue aérienne", "Visite", "RDC", "Étage", "Hauteur de coupe", "Lumière", "Décor", "Photo", "Recentrer la vue", "Plein écran"]);
   await p.focus('#v3Barre [aria-label="Niveau montré"] button:nth-child(1)'); await p.keyboard.press("Space"); await wait(150);
   const sp = await p.evaluate(() => ({ niv: v3.niveau, focus: document.activeElement && document.activeElement.textContent.trim() }));
   const c0 = await p.evaluate(() => v3.coupe);
@@ -1123,6 +1124,43 @@ if (reseau) {
     lv.items.length = 0; garde.forEach((it) => lv.items.push(it)); v3Construire();
     r["mobilier (D84) · les meubles d'essai retirés, la maquette revient à l'exemple"] = v3Etat().equipements.length === lv.items.filter((it) => itemDrawn(it, "final")).length;
     return r; }));
+  /* D85 · le décor autour de la maison : un groupe à part (le plan, sa boîte, ses rayons et son registre ne le voient pas), cinq
+     milieux, rien d'écrit dans le plan par la 3D (le choix passe par setDecor, un pas d'annulation), de l'herbe et du ciel à
+     l'image, un panneau pour choisir, et rien qui reste en mémoire. */
+  Object.assign(t, await p.evaluate(() => { const r = {}, fige = () => JSON.stringify(state), E0 = v3Etat(), b0 = JSON.stringify(v3Boite()), h0 = history.length, POL = Math.PI * 0.45;
+    const oeil = (dx, dy, dz) => { const tg = v3.ctl.target; v3.cam.position.set(tg.x + dx, tg.y + dy, tg.z + dz); v3.ctl.update(); };
+    const pixel = (fx, fy) => { v3Rendre(); const gl = v3.renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, px = new Uint8Array(4); gl.readPixels(Math.round(W * fx), Math.round(H * fy), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return [px[0], px[1], px[2]]; };
+    oeil(18, 22, 18); const fond = pixel(0.06, 0.08);
+    r[`décor (D85) · dans ces essais, pas de décor : la maquette sur son fond clair, sans brume, son sol d'ombre en place (${fond})`] = E0.decor === null && E0.decorChoisi === "aucun" && v3.sol0.visible && v3.scene.fog.near > 1e4 && fond.every((c) => c > 215);
+    setDecor("campagne"); const E1 = v3Etat();
+    r["décor (D85) · choisir un milieu : un pas d'annulation, le choix est écrit dans le plan par setDecor, la 3D le suit"] = history.length === h0 + 1 && state.decor === "campagne" && !!E1.decor && E1.decor.milieu === "campagne" && !E1.decorErreur;
+    r["décor (D85) · le décor est à part : la boîte du plan, ses triangles et son registre ne bougent pas"] = JSON.stringify(v3Boite()) === b0 && E1.triangles === E0.triangles && E1.maillages === E0.maillages && E1.murs.length === E0.murs.length && E1.sols.length === E0.sols.length;
+    const c = v3Boite().getCenter(new THREE.Vector3());
+    r["décor (D85) · un rayon lancé dans le jardin ne touche rien : le décor ne se mesure pas"] = v3Viser([c.x + E1.decor.parcelle[1] - 2, 30, c.z], [0, -1, 0]) === null && v3Viser([c.x + 60, 30, c.z + 60], [0, -1, 0]) === null;
+    r[`décor (D85) · avec un décor : plus de sol d'ombre, une brume au loin, l'œil descend à 9° du sol (${(v3.ctl.maxPolarAngle * 180 / Math.PI).toFixed(1)}°)`] = !v3.sol0.visible && v3.scene.fog.far <= 700 && v3.scene.fog.near >= 100 && Math.abs(v3.ctl.maxPolarAngle - POL) < 1e-6;
+    oeil(18, 22, 18); const bas = [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95].map((fx) => pixel(fx, 0.05)), verts = bas.filter((q) => q[1] > q[0] + 6 && q[1] > q[2] + 25), herbe = verts[0] || bas[0]; oeil(30, 2, 30); const ciel = pixel(0.5, 0.97);
+    r[`décor (D85) · à l'image : de l'herbe au pied de la maison (${herbe}), du ciel au-dessus de l'horizon (${ciel})`] = verts.length >= 4 && ciel[2] > ciel[0] && ciel[2] > 120;
+    const f1 = fige(); v3.decorCle = ""; v3MajDecor(); v3Construire();
+    r["décor (D85) · construire le décor n'écrit rien dans le plan"] = fige() === f1 && !!v3Etat().decor;
+    const somme = () => { const a = v3.decorG.children.find((x) => x.name === "lointain").geometry.attributes.position.array; let s = 0; for (let i = 0; i < a.length; i += 7) s += a[i]; return +s.toFixed(2); };
+    const s1 = somme(), faits = [];
+    for (const k of Object.keys(DECORS).filter((k) => k !== "aucun")) { setDecor(k); const E = v3Etat(); faits.push([k, !!E.decor && E.decor.milieu === k && !E.decorErreur && E.decor.triangles > 2000 && ["sol", "pelouse", "voirie", "jardin", "lointain", "ciel"].every((n) => E.decor.maillages.includes(n)) && (k !== "mer" || E.decor.maillages.includes("mer")) && E.triangles === E0.triangles]); }
+    const rates = faits.filter((x) => !x[1]).map((x) => x[0]);
+    r[`décor (D85) · les cinq milieux se construisent (campagne, lotissement, ville, montagne, bord de mer)${rates.length ? " — " + rates.join(", ") : ""}`] = faits.length === 5 && !rates.length;
+    setDecor("campagne"); const s2 = somme();
+    r[`décor (D85) · le même plan a toujours le même décor (${s1} / ${s2})`] = s1 === s2;
+    setDecor("montagne"); setDecor("mer"); undo(); const apresAnnuler = v3Etat().decor;
+    r["décor (D85) · Ctrl Z revient au milieu d'avant, la 3D suit"] = state.decor === "montagne" && !!apresAnnuler && apresAnnuler.milieu === "montagne";
+    v3BasculerDecor(true); const pop = document.getElementById("v3DecorPop"), bts = [...pop.querySelectorAll(".v3choix button")], btn = document.getElementById("v3Decor");
+    const ouvert = !pop.hidden && bts.length === 6 && bts.filter((x) => x.getAttribute("aria-pressed") === "true").length === 1 && bts.find((x) => x.getAttribute("aria-pressed") === "true").textContent.startsWith("Montagne") && btn.getAttribute("aria-expanded") === "true" && /montagne/.test(btn.dataset.tip);
+    v3BasculerLum(true); const exclusif = pop.hidden && !document.getElementById("v3LumPop").hidden; v3BasculerLum(false); v3BasculerDecor(true); v3Echap(); const echap = pop.hidden && v3.ouvert;
+    r["décor (D85) · le panneau : six choix, celui du plan coché, un seul panneau à la fois (lumière ou décor), Échap le ferme sans quitter la 3D"] = ouvert && exclusif && echap;
+    setDecor("lotissement"); return r; }));
+  { const mem = [];
+    for (let k = 0; k < 3; k++) { await p.evaluate(() => v3Fermer()); mem.push(await p.evaluate(() => ({ g: v3.renderer.info.memory.geometries, tx: v3.renderer.info.memory.textures, n: v3.scene.children.length, d: !!v3.decorG, brume: v3.scene.fog.near }))); await p.evaluate(() => v3Ouvrir()); await attendre3D(p); }
+    t[`décor (D85) · fermer la 3D rend le décor (géométries ${mem.map((m) => m.g).join(" / ")}, textures ${mem.map((m) => m.tx).join(" / ")})`] = mem.every((m) => !m.d && m.brume > 1e4) && mem[2].g === mem[0].g && mem[2].tx === mem[0].tx && mem[2].n === mem[0].n;
+    const fin = await p.evaluate(() => { const E = v3Etat(); setDecor("aucun"); const F = v3Etat(); return { rouvert: E.decor && E.decor.milieu, apres: F.decor, sol: v3.sol0.visible, brume: v3.scene.fog.near, pol: v3.ctl.maxPolarAngle, restes: v3.scene.children.filter((x) => x.name === "decor").length }; });
+    t["décor (D85) · rouverte, la 3D retrouve le milieu du plan ; « Sans décor » rend la maquette de D74 (sol d'ombre, pas de brume, 72° au plus)"] = fin.rouvert === "lotissement" && fin.apres === null && fin.sol && fin.brume > 1e4 && Math.abs(fin.pol - Math.PI * 0.4) < 1e-6 && fin.restes === 0; }
   await p.close();
 }
 
