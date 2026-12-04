@@ -1064,6 +1064,31 @@ if (reseau) {
   await p.close();
 }
 
+if (reseau) {
+  /* D81 · les teintes : la peau des murs (couleur de la pièce, d'un pan), la faïence à sa hauteur, la teinte du sol conçu —
+     gratuites (le chiffrage ne bouge pas), absentes de l'état actuel, sans effet sur les collisions */
+  const p = await onglet();
+  await p.evaluate(() => { closeModal(); loadSample(); closeModal(); render(); v3Ouvrir(); }); await attendre3D(p);
+  Object.assign(t, await p.evaluate(() => { const r = {}, lv = L(), R = (ty) => lv.rooms.find((x) => x.type === ty), sj = R("sejour"), ch = R("chambre"), sdb = R("sdb");
+    const cles = () => { const K = new Set(); v3.groupe.traverse((o) => { if (o.userData && o.userData.cle) K.add(o.userData.cle); }); return [...K]; };
+    const sans = cles(), obst0 = v3.registre.obstacles.length;
+    const f = facesCache[lv.id].find((x) => x.room === sj), bs = bordsDePiece(lv, f, "final");
+    ch.floorNew = ch.floorNew || "Parquet"; sdb.faience = "pleine"; syncRooms(lv); const prix0 = chantierPrix().total;
+    sj.murTeinte = "#A9B5A0"; sj.panTeintes = { [bs[0].w.id]: "#2F3D55" }; ch.solTeintes = { bois: "#7A5A43" }; sdb.faienceTeinte = "#B7CDC4"; syncRooms(lv); const prix1 = chantierPrix().total;
+    r[`teintes (D81) · gratuites : le budget ne bouge pas (${Math.round(prix0)} → ${Math.round(prix1)} €)`] = prix0 > 0 && Math.abs(prix0 - prix1) < 0.01;
+    v3ChoisirVue("final"); v3Construire(); const avec = cles(), obst1 = v3.registre.obstacles.length;
+    r[`teintes (D81) · sans couleur, aucune peau peinte : les murs de D74 ; la faïence déjà décidée de l'exemple, à sa teinte par défaut (${sans.filter((k) => /^(peau|faience):/.test(k)).join(", ")})`] = !sans.some((k) => /^peau:/.test(k)) && sans.filter((k) => /^faience:/.test(k)).every((k) => /^faience:(Coupe)?$/.test(k));
+    r[`teintes (D81) · la couleur de la pièce et celle d'un pan font chacune leur peau (${avec.filter((k) => /^peau:/.test(k)).join(", ")})`] = avec.includes("peau:#A9B5A0") && avec.includes("peau:#2F3D55");
+    r["teintes (D81) · la faïence pleine hauteur, à sa teinte, en carreaux (une texture)"] = avec.includes("faience:#B7CDC4") && !!v3.mats["faience:#B7CDC4"].map;
+    let solCh = null; v3.groupe.traverse((o) => { if (o.userData && o.userData.kind === "sol" && o.userData.roomId === ch.id) solCh = o; });
+    r["teintes (D81) · le sol conçu prend sa teinte (le parquet de la chambre, chêne fumé)"] = !!solCh && (solCh.material.userData.envBase != null) && Object.keys(v3.mats).some((k) => k === "sol:bois:#7A5A43");
+    r[`teintes (D81) · la peau n'arrête pas le visiteur : autant d'obstacles qu'avant (${obst0} → ${obst1})`] = obst0 === obst1;
+    v3ChoisirVue("existant"); v3Construire(); const ex = cles();
+    r["teintes (D81) · l'état actuel ne montre ni couleur ni faïence choisies"] = !ex.some((k) => /^(peau|faience):/.test(k));
+    v3ChoisirVue("final"); v3Construire(); return r; }));
+  await p.close();
+}
+
 let ko = 0;
 for (const [k, ok] of Object.entries(t)) { if (!ok) ko++; console.log((ok ? "  ok   " : "  ECHEC ") + k); }
 console.log(`${Object.keys(t).length - ko}/${Object.keys(t).length} contrôles verts` + (reseau ? "" : " · AVERTISSEMENT : sans réseau, la géométrie 3D n'a pas été contrôlée") + (errs.length ? ` · erreurs de page : ${[...new Set(errs)].join(" | ")}` : ""));
