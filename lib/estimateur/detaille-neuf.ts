@@ -122,12 +122,16 @@ export function postesQuiChangent(sel: Selection, qui: QuiRealise): number {
 export function changerReponseNeuf(e: EtatNeuf, k: CleQuestionNeuf, v: ValeurQuestionNeuf): EtatNeuf {
   // La finition règle aussi les postes que sa carte promet (parquet, sanitaires du premium) : seuls ceux
   // qui sont encore tels que l'ancienne finition les avait posés bougent (`appliquerFinitionNeuf`).
-  if (k === "$finition") return { ...e, finition: v as Finition, sel: appliquerFinitionNeuf(e.sel, v as Finition, e.finition, e.qui) };
+  if (k === "$finition") return { ...e, finition: v as Finition, sel: appliquerFinitionNeuf(e.sel, v as Finition, e.finition, e.qui, e.maison) };
   const ancienne = ctxDetailNeuf(e).neuf as MaisonNeuve;
   const brute = { ...e.maison, [k]: v } as MaisonNeuve;
   // Une emprise mesurée sur un plan ne vaut que pour la maison mesurée : une autre surface ou d'autres
   // niveaux l'oublient, l'emprise se déduit alors de la surface.
   if ((k === "surface" || k === "niveaux") && v !== e.maison[k]) delete brute.emprise;
+  // Une faïence mesurée sur un plan ne vaut que pour les salles de bain mesurées : un autre nombre de salles
+  // de bain (suites comprises) l'oublie, elle se déduit alors de leur nombre. Les sols du plan, eux, restent
+  // (leur répartition suit la surface chiffrée).
+  if ((k === "sdb" || k === "suites") && v !== e.maison[k]) delete brute.faience;
   // Menuiseries ramenées au nombre que la surface donne : plus de saisie, le nombre suit de nouveau la
   // maison (la formule d'avant N8, `geometrieNeuf`).
   if (k === "menuiseries") {
@@ -217,7 +221,7 @@ export function choisirNeuf(e: EtatNeuf, l: Lot, t: Tache): EtatNeuf {
   if (r && (x.maison as unknown as Record<string, unknown>)[r.k] !== r.v) x = changerReponseNeuf(x, r.k, r.v);
   const k = key(l.c, t.n);
   const coche = x.sel[k]?.on ? x.sel : cocherNeuf(ctxDetailNeuf(x), x.sel, l, t, x.qui);
-  const sel = decocherIds(coche, t.id ? ecartesParLeChoix(t.id) : []);
+  const sel = decocherIds(coche, t.id ? ecartesParLeChoix(t.id, x.maison) : []);
   return { ...x, sel, facadeAuto: t.id && FACADES_GROUPE.has(t.id) ? false : x.facadeAuto };
 }
 
@@ -226,7 +230,7 @@ export function choisirNeuf(e: EtatNeuf, l: Lot, t: Tache): EtatNeuf {
 export function cocherNeuf(ctx: Ctx, sel: Selection, l: Lot, t: Tache, qui: QuiRealise): Selection {
   const k = key(l.c, t.n);
   const on = !sel[k]?.on;
-  const out: Selection = { ...cocherPosteNeuf(sel, t.id, on, qui) };
+  const out: Selection = { ...cocherPosteNeuf(sel, t.id, on, qui, ctx.neuf) };
   if (on && out[k] && out[k].qty == null && (isLoc(l.c) || !isAuto(ctx, l.c, t.n))) out[k] = { ...out[k], qty: 1 };
   return out;
 }

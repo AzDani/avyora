@@ -863,6 +863,50 @@ t["D75 · décodé, l'extrait passe planNeufSchema (lib/estimateur/plan-neuf.ts,
 t["D75 · l'extrait de l'éditeur = extraitPlanNeuf(contratPlan()) du site, clé pour clé"] = !!site && site.identiqueAuReferent;
 t["D75 · plan type Maison : lirePlanNeuf en tire la même maison que la fixture (tests/fixtures/plan-final-contrat.json)"] = !!site && site.memeMaisonQueLaFixture && site.maison.surface === 94 && site.maison.chambres === 3;
 t["D75 · ni nom du plan, ni note, ni annotation, ni produit dans le lien"] = !!site && !site.clesPrivees && !site.secrets.length && !SECRETS.some((x) => decodeURIComponent(lien.href).includes(x));
+/* D83 · « rendu archi », étape 3 : un Plan final choisit la faïence de ses pièces d'eau ; le lien porte le sol choisi de chaque pièce
+   et la faïence mesurée, le chiffrage de la construction les reprend (lib/estimateur/plan-neuf.ts : sols, faience). */
+{ const d83 = await p.evaluate((MOTS) => {
+    const r = {}, faces = facesFor(L(), mode()), piece = (ty) => faces.find((x) => x.room && x.room.type === ty);
+    const sdb = piece("sdb") || piece("sde"), sejour = piece("sejour"), fiche = () => document.getElementById("pbody").innerText;
+    const auContrat = () => contratPlan().detailNiveaux[0].rooms.find((x) => x.id === pidOf("p", sdb.room));
+    const selAvant = sel; sel = { kind: "room", id: sejour.room.id }; render();
+    r.sejour = !/Faïence/.test(fiche()) && /Sol/.test(fiche());
+    sel = { kind: "room", id: sdb.room.id }; render();
+    r.aPreciser = /Faïence/.test(fiche()) && /À préciser : choisis jusqu/.test(fiche()) && auContrat().faienceM2 === null;
+    r.boutons = [...document.querySelectorAll("#pbody .seg button")].filter((b) => /faience/.test(b.getAttribute("onclick") || "")).map((b) => b.textContent.replace(/\s+/g, " ").trim());
+    const m2 = {}, mots = [];
+    for (const k of ["mi", "pleine", "douche", ""]) { setRoomProp("faience", k); m2[k || "aucune"] = auContrat().faienceM2;
+      const txt = fiche(); for (const [src, flags, nom] of MOTS) if (new RegExp(src, flags).test(txt)) mots.push(nom + " (" + (k || "aucune") + ")"); }
+    r.m2 = m2; r.mots = mots;
+    r.aucune = /Aucune faïence : les murs de cette pièce sont peints/.test(fiche());
+    setRoomProp("faience", "mi");
+    r.mi = /Surface carrelée : /.test(fiche()) && /Le chiffrage de la maison la reprend/.test(fiche());
+    r.taches = chantierTasks().length + chantierPrix().nb;
+    r.contrat = contratPlan().contrat;
+    const x = extraitConstruction(), rooms = x.detailNiveaux.flatMap((n) => n.rooms);
+    r.sols = rooms.map((q) => q.floor || "-"); r.faiences = rooms.filter((q) => "faienceM2" in q).map((q) => q.faienceM2);
+    r.fragment = (lienConstruction() || "").split("#plan=")[1] || ""; r.contratEntier = JSON.parse(JSON.stringify(contratPlan()));
+    delete sdb.room.faience; sel = selAvant; afterChange(); render();
+    r.remis = auContrat().faienceM2 === null;
+    return r; }, MOTS.map(([re, nom]) => [re.source, re.flags, nom]));
+  t["D83 · fiche d'une pièce sèche : un sol, pas de faïence"] = d83.sejour;
+  t["D83 · fiche d'une pièce d'eau : « Faïence », à préciser tant que rien n'est choisi (contrat : faienceM2 nul)"] = d83.aPreciser;
+  t[`D83 · quatre choix : Aucune, Zone douche, Mi-hauteur, Pleine hauteur (${d83.boutons.join(" | ")})`] = d83.boutons.length === 4 && /^Aucune/.test(d83.boutons[0]) && /^Pleine hauteur/.test(d83.boutons[3]);
+  t[`D83 · le contrat 1.19 porte les m² mesurés : douche ${d83.m2.douche} < mi-hauteur ${d83.m2.mi} < pleine hauteur ${d83.m2.pleine}, « Aucune » = 0`] = d83.contrat === "1.19.0" && d83.m2.aucune === 0 && d83.m2.douche > 0 && d83.m2.douche < d83.m2.mi && d83.m2.mi < d83.m2.pleine;
+  t["D83 · « Aucune » : les murs sont peints ; une hauteur : la surface carrelée, que le chiffrage reprend"] = d83.aucune && d83.mi;
+  t[`D83 · la fiche ne dit aucun mot du chantier${d83.mots.length ? " — " + d83.mots.join(", ") : ""}`] = !d83.mots.length;
+  t["D83 · toujours ni tâche ni prix"] = d83.taches === 0;
+  t[`D83 · le lien porte le sol choisi de chaque pièce (${d83.sols.join(", ")}) et la faïence décidée (${d83.faiences.join(", ")})`] = d83.sols.filter((x) => x === "Parquet").length >= 3 && d83.sols.includes("Carrelage") && d83.faiences.length === 1 && d83.faiences[0] === d83.m2.mi;
+  let lu = null;
+  { const dir = mkdtempSync(path.join(os.tmpdir(), "pf-d83-")), fic = path.join(dir, "lien.json");
+    try { writeFileSync(fic, JSON.stringify({ fragment: d83.fragment, contrat: d83.contratEntier, secrets: SECRETS }));
+      lu = JSON.parse(execFileSync("npx", ["tsx", path.join(OUTILS, "plan-neuf-lien.mts"), fic], { cwd: RACINE, encoding: "utf8" }).trim().split("\n").pop()); }
+    catch (e) { console.log("   plan-neuf-lien.mts (D83) : " + String((e && e.message) || e).split("\n")[0]); }
+    finally { rmSync(dir, { recursive: true, force: true }); } }
+  if (LISTER && lu) console.log("   site (D83)", JSON.stringify(lu.maison));
+  t["D83 · relu par le site : l'extrait passe le schéma et égale extraitPlanNeuf(contratPlan()), clé pour clé"] = !!lu && lu.schema && lu.identiqueAuReferent;
+  t[`D83 · relu par le site : les sols en m² (parquet ${lu?.maison?.sols?.parquet}, carrelage ${lu?.maison?.sols?.carrelage}) et la faïence mesurée (${lu?.maison?.faience} m²)`] = !!lu && lu.maison.sols?.parquet === 67.01 && lu.maison.sols?.carrelage === 26.65 && lu.maison.faience === d83.m2.mi;
+  t["D83 · la faïence retirée, le plan est comme avant"] = d83.remis; }
 /* Fichier : juste après « Exporter le plan », à la souris puis au clavier */
 await cliquer(p, "#fichierBtn");
 t["D75 · Fichier : « Chiffrer cette maison » juste après « Exporter le plan », un lien du menu (menuitem)"] = await p.evaluate(() => { const a = document.getElementById("constructionBtn"); return a.getClientRects().length > 0 && a.previousElementSibling?.id === "exportBtn" && a.tagName === "A" && a.getAttribute("role") === "menuitem" && a.target === "_blank" && a.rel === "noopener" && /^Chiffrer cette maison/.test(a.textContent.trim()) && itemsMenu("fichier").includes(a); });

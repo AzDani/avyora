@@ -156,6 +156,9 @@ const fr = {
     planOkTitre: "Ta maison est reprise de ton plan.",
     planResume: (p: { surface: string; niveaux: string; chambres: number; sdb: number; wc: number; garage: string | null }) =>
       `${p.surface} m², ${p.niveaux.toLowerCase()}, ${p.chambres} chambre${p.chambres > 1 ? "s" : ""}, ${p.sdb} salle${p.sdb > 1 ? "s" : ""} de bain, ${p.wc} WC${p.garage ? `, garage ${p.garage} m²` : ""}. Tout reste modifiable.`,
+    /* D83 : les matières choisies sur le plan (sols pièce par pièce, faïence), reprises avec leurs m². */
+    planMatieres: (p: { sols: boolean; faience: boolean }) =>
+      `${p.sols && p.faience ? "Les sols et la faïence choisis" : p.sols ? "Les sols choisis" : "La faïence choisie"} sur ton plan ${p.sols ? "sont repris" : "est reprise"} avec ${p.sols ? "leurs" : "ses"} m² : tu ${p.sols ? "les" : "la"} valides dans le détail de l'estimation.`,
     planRefus: {
       illisible: "Ce lien de plan ne peut pas être lu : décris ta maison ici.",
       version: "Ce lien vient d'une version de l'éditeur de plan que ce site ne lit pas : décris ta maison ici, ou relance le chiffrage depuis ton plan.",
@@ -422,6 +425,8 @@ const en: typeof fr = {
     planOkTitre: "Your house comes from your plan.",
     planResume: (p: { surface: string; niveaux: string; chambres: number; sdb: number; wc: number; garage: string | null }) =>
       `${p.surface} m², ${p.niveaux.toLowerCase()}, ${p.chambres} bedroom${p.chambres === 1 ? "" : "s"}, ${p.sdb} bathroom${p.sdb === 1 ? "" : "s"}, ${p.wc} toilet${p.wc === 1 ? "" : "s"}${p.garage ? `, ${p.garage} m² garage` : ""}. You can change anything.`,
+    planMatieres: (p: { sols: boolean; faience: boolean }) =>
+      `The ${p.sols && p.faience ? "floors and wall tiles" : p.sols ? "floors" : "wall tiles"} chosen on your plan come with their measured areas: you confirm them in the detailed list.`,
     planRefus: {
       illisible: "This plan link can't be read: describe your house here.",
       version: "This link comes from a version of the plan editor this site can't read: describe your house here, or start the costing again from your plan.",

@@ -47,6 +47,12 @@ export interface MaisonNeuve {
   /** Emprise extérieure de la maison, garage non compris (m²), mesurée sur un plan. Absente : déduite
    *  de la surface du rez-de-chaussée (murs et cloisons ≈ 14 %). */
   emprise?: number;
+  /** Sols mesurés sur un plan (m² par revêtement, pièces habitables), dès qu'un sol y est choisi. Absents :
+   *  60 % carrelés, 40 % de sol sec (`solCarrele`, `solSec`). Voir `SolsPlan`. */
+  sols?: SolsPlan;
+  /** Faïence mesurée sur un plan (m²) : les hauteurs choisies pièce par pièce, plus 12 m² par salle de bain
+   *  restée sans choix. Absente : 12 m² par salle de bain (`faienceSdb`). */
+  faience?: number;
   plancherBas: "terre-plein" | "vide-sanitaire" | "sous-sol";
   murs: "parpaing" | "brique" | "monomur" | "cellulaire" | "ossature";
   toiture: "2pans" | "4pans" | "plat";
@@ -118,6 +124,75 @@ const CHOIX: Partial<Record<keyof MaisonNeuve, readonly unknown[]>> = {
 };
 
 /**
+ * Les sols d'un plan, en m² : ce que chaque pièce habitable a choisi (« le plan décide, tu valides »).
+ * Une pièce restée sans choix va au carrelage si c'est une pièce d'eau, une cuisine, une entrée, une
+ * buanderie ou un cellier (`carrelage`), sinon à `libre` : le sol sec que l'estimation choisit.
+ * Les m² sont ceux du plan ; le chiffrage les ramène à la surface habitable chiffrée (`solsChiffres`) :
+ * une autre surface garde la répartition du plan.
+ */
+export interface SolsPlan { carrelage: number; betonCire: number; stratifie: number; parquet: number; souple: number; moquette: number; libre: number }
+export const CLES_SOLS_PLAN = ["carrelage", "betonCire", "stratifie", "parquet", "souple", "moquette", "libre"] as const satisfies readonly (keyof SolsPlan)[];
+/** Les trois sols des pièces sèches qui s'excluent (un seul à la fois, sauf si le plan en pose plusieurs). */
+export const SOLS_SECS_NEUF = { stratifie: "rev-sol-stratifie-imitation-bois", parquet: "rev-parquet-bois", souple: "rev-sol-souple-pvc-lino" } as const;
+const CLES_SOLS_SECS = Object.keys(SOLS_SECS_NEUF) as (keyof typeof SOLS_SECS_NEUF)[];
+const IDS_SOLS_SECS: string[] = Object.values(SOLS_SECS_NEUF);
+/** Faïence mesurée : au plus 400 m² (une maison de 400 m² aux salles de bain carrelées du sol au plafond). */
+const FAIENCE_MAX = 400;
+
+/** Des sols lisibles : sept nombres finis, positifs ou nuls (absent = 0), dont la somme n'est pas nulle. */
+function solsValides(v: unknown): SolsPlan | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const src = v as Record<string, unknown>;
+  const s = {} as SolsPlan;
+  let somme = 0;
+  for (const k of CLES_SOLS_PLAN) {
+    const x = src[k];
+    if (x != null && (typeof x !== "number" || !Number.isFinite(x) || x < 0)) return null;
+    s[k] = Math.min(2000, Math.round(((x as number | undefined) ?? 0) * 100) / 100);
+    somme += s[k];
+  }
+  return somme > 0 ? s : null;
+}
+
+/** Les sols secs que le plan a choisis (identifiants des postes), dans l'ordre stratifié, parquet, sol souple. */
+export function solsSecsDuPlan(h: Pick<MaisonNeuve, "sols"> | null | undefined): string[] {
+  const s = h?.sols;
+  return s ? CLES_SOLS_SECS.filter((k) => s[k] > 0).map((k) => SOLS_SECS_NEUF[k]) : [];
+}
+
+/** La finition ne choisit plus le sol des pièces sèches : le plan l'a choisi, ou n'en laisse aucun à choisir. */
+export function solsSecsFiges(h: Pick<MaisonNeuve, "sols"> | null | undefined): boolean {
+  return !!h?.sols && (solsSecsDuPlan(h).length > 0 || !(h.sols.libre > 0));
+}
+
+/**
+ * Les m² de chaque poste de sol quand un plan a choisi les sols, ramenés à la surface habitable chiffrée.
+ * - carrelage, béton ciré, moquette : leurs m² ; une option que le plan n'a pas posée garde la surface où
+ *   elle se poserait (le béton ciré à la place du carrelage, la moquette à la place du sol sec), comme
+ *   sans plan ;
+ * - sols secs : au plus un choisi → les trois alternatives portent toute la surface sèche (en changer
+ *   dans l'estimation garde la surface) ; deux ou trois choisis → chacun ses m², le plus grand prend en
+ *   plus les pièces restées sans choix.
+ */
+function solsChiffres(h: MaisonNeuve, SH: number): Record<string, number> | null {
+  const s = h.sols;
+  if (!s) return null;
+  const somme = CLES_SOLS_PLAN.reduce((t, k) => t + s[k], 0);
+  if (!(somme > 0)) return null;
+  const f = SH / somme;
+  const sec = s.stratifie + s.parquet + s.souple + s.libre;
+  const choisis = CLES_SOLS_SECS.filter((k) => s[k] > 0);
+  const principal = choisis.reduce<keyof typeof SOLS_SECS_NEUF | null>((a, k) => (a == null || s[k] > s[a] ? k : a), null);
+  const out: Record<string, number> = {
+    "rev-carrelage-au-sol": s.carrelage * f,
+    "rev-beton-cire-resine": (s.betonCire > 0 ? s.betonCire : s.carrelage) * f,
+    "rev-moquette": (s.moquette > 0 ? s.moquette : sec) * f,
+  };
+  for (const k of CLES_SOLS_SECS) out[SOLS_SECS_NEUF[k]] = (choisis.length >= 2 ? s[k] + (k === principal ? s.libre : 0) : sec) * f;
+  return out;
+}
+
+/**
  * Complète une description partielle (anciens projets, saisie en cours) avec les valeurs par défaut.
  * Une réponse vide (undefined, NaN — un champ effacé) ne remplace jamais une valeur par défaut :
  * sinon les quantités qui en dépendent passeraient à NaN et sortiraient du total sans rien dire.
@@ -139,7 +214,9 @@ export function maisonComplete(h: Partial<MaisonNeuve> | undefined | null): Mais
     if (v === undefined || v === null || (typeof v === "number" && !Number.isFinite(v))) continue;
     if (k === "codePostal") { if (typeof v === "string") m.codePostal = v; continue; }
     // Réponses facultatives, absentes des défauts : un nombre seulement.
-    if (k === "menuiseries" || k === "emprise") { if (typeof v === "number") m[k] = v; continue; }
+    if (k === "menuiseries" || k === "emprise" || k === "faience") { if (typeof v === "number") m[k] = v; continue; }
+    // Sols mesurés sur un plan : sept nombres, ou rien.
+    if (k === "sols") { const sols = solsValides(v); if (sols) m.sols = sols; continue; }
     if (!Object.hasOwn(d, k) || typeof v !== typeof (d as unknown as Record<string, unknown>)[k]) continue;
     const choix = CHOIX[k as keyof MaisonNeuve];
     if (choix && !choix.includes(v)) continue;
@@ -151,6 +228,7 @@ export function maisonComplete(h: Partial<MaisonNeuve> | undefined | null): Mais
   for (const k of COMPTEURS) m[k] = entier(m[k], B[k]);
   if (m.sdb + m.suites < 1) m.sdb = 1;               // au moins une salle de bain, suites comprises
   if (m.menuiseries != null) m.menuiseries = entier(m.menuiseries, B.menuiseries);
+  if (m.faience != null) m.faience = dansBorne(Math.round(m.faience * 100) / 100, { min: 0, max: FAIENCE_MAX });
   m.garage = dansBorne(m.garage, B.garage);
   m.distanceReseaux = dansBorne(m.distanceReseaux, B.distanceReseaux);
   m.sismique = entier(m.sismique, { min: 1, max: 5 }) as MaisonNeuve["sismique"];
@@ -272,7 +350,8 @@ export function geometrieNeuf(h: MaisonNeuve): GeometrieNeuf {
   const shSousComblesPerdus = plat || niv === "combles" ? 0 : niv === "etage" ? shHaut : SH;
   const hydro = faienceSdb(sdb);
   const cloisons = Math.max(0, 0.8 * SH - hydro);
-  const faience = faienceSdb(sdb);
+  // faïence : mesurée sur un plan (hauteurs choisies pièce par pièce), sinon 12 m² par salle de bain
+  const faience = h.faience != null ? h.faience : faienceSdb(sdb);
   const facadeBrute = P * hEgout + pignons + (G ? Lg3 * 2.8 : 0);
   const grandesOuv = OUV.baie * nBaie + OUV.pf * nPF + OUV.entree + (G ? 4.8 : 0);
   const facadeNette = facadeBrute - grandesOuv;
@@ -535,9 +614,13 @@ export function quantitesNeuf(h: MaisonNeuve, sel: Selection = {}): Record<strin
   q("clo-trappe-de-visite", 1);
   q("clo-cacher-tuyaux-gaines-coffrage", 2 * 2.7);               // gaine technique (chute, VMC) qui traverse l'étage
   // Finitions & équipements
-  q("rev-carrelage-au-sol", solCarrele(SH));
-  q("rev-beton-cire-resine", solCarrele(SH));
-  for (const id of ["rev-sol-stratifie-imitation-bois", "rev-parquet-bois", "rev-sol-souple-pvc-lino", "rev-moquette"]) q(id, solSec(SH));
+  const sols = solsChiffres(h, SH);
+  if (sols) for (const [id, m2] of Object.entries(sols)) q(id, m2);   // sols choisis sur un plan : leurs m²
+  else {
+    q("rev-carrelage-au-sol", solCarrele(SH));
+    q("rev-beton-cire-resine", solCarrele(SH));
+    for (const id of [...IDS_SOLS_SECS, "rev-moquette"]) q(id, solSec(SH));
+  }
   q("rev-faience-carrelage-mural", g.faience);
   q("rev-plinthes", plinthes(SH, g.piecesEff));
   q("pei-peinture-murs-plaques-neuves", g.doublage + 2 * g.refends + 2 * (g.cloisons + g.hydro) - g.faience - 3.4 * g.nPortesInt);
@@ -663,6 +746,15 @@ export function decisionsNeuf(h: MaisonNeuve): Record<string, DecisionNeuf> {
   tous(["rev-carrelage-au-sol", "rev-faience-carrelage-mural", "rev-etancheite-sous-carrelage-spec-douche", "pei-peinture-murs-plaques-neuves",
     "pei-peinture-plafonds-plaques-neuves", "rev-sol-stratifie-imitation-bois", "rev-plinthes", "min-porte-interieure-battante",
     "plo-wc", "plo-meuble-vasque", "plo-robinetterie-lavabo", "plo-bac-de-douche", "plo-paroi-de-douche", "plo-colonne-de-douche"]);
+  /* Sols choisis sur un plan (« le plan décide ») : les sols secs choisis sont cochés, plusieurs à la fois
+     s'il y en a plusieurs ; le béton ciré et la moquette suivent le plan. Sans sol sec choisi, le stratifié
+     reste le défaut (la finition peut le changer). Le carrelage se décoche seul s'il n'a aucun m². */
+  if (h.sols) {
+    const secs = solsSecsDuPlan(h);
+    if (secs.length > 0) for (const id of IDS_SOLS_SECS) regle(id, secs.includes(id));
+    regle("rev-beton-cire-resine", h.sols.betonCire > 0);
+    regle("rev-moquette", h.sols.moquette > 0);
+  }
   regle("min-porte-interieure-ame-pleine", g.G > 0);              // porte pleine entre le garage et la maison
   regle("cui-cuisine-complete-neuve-tout-compris", h.cuisine);   // le booléen seul : une cuisine ouverte sur le séjour (cuisines = 0) s'équipe aussi
   // Réception & achèvement
@@ -708,16 +800,19 @@ export const GROUPES_EXCLUSIFS_NEUF: string[][] = [
   ["etu-etude-de-sol-g1", "etu-etude-de-sol-g2-avp"],
   ["cha-pompe-a-chaleur-air-eau", "cha-climatisation-gainable-reversible"],
 ];
-/** Les autres postes du (des) groupe(s) exclusif(s) d'un poste. */
-export function exclusifsDe(id: string): string[] {
-  return GROUPES_EXCLUSIFS_NEUF.filter((g) => g.includes(id)).flat().filter((x) => x !== id);
+/** Les autres postes du (des) groupe(s) exclusif(s) d'un poste. `h` : la maison chiffrée ; quand son plan
+ *  pose plusieurs sols secs (un parquet dans le séjour, un stratifié dans les chambres), ces sols ne
+ *  s'excluent plus. */
+export function exclusifsDe(id: string, h?: Pick<MaisonNeuve, "sols"> | null): string[] {
+  const plusieursSols = solsSecsDuPlan(h).length >= 2;
+  return GROUPES_EXCLUSIFS_NEUF.filter((g) => g.includes(id) && !(plusieursSols && g.includes(SOLS_SECS_NEUF.stratifie))).flat().filter((x) => x !== id);
 }
 
 /** Ce que CHOISIR un poste écarte (une ligne de choix, sa case) : les autres postes de son groupe ; pour
  *  le parpaing, choisi pour les murs de la maison, tous les autres murs (il reste hors du groupe : le
  *  cocher pour le garage seul, ou le cocher par la description, n'en décoche aucun). */
-export function ecartesParLeChoix(id: string): string[] {
-  return id === ID_PARPAING ? GROUPES_EXCLUSIFS_NEUF.find((g) => g.includes("mac-monter-un-mur-en-brique")) ?? [] : exclusifsDe(id);
+export function ecartesParLeChoix(id: string, h?: Pick<MaisonNeuve, "sols"> | null): string[] {
+  return id === ID_PARPAING ? GROUPES_EXCLUSIFS_NEUF.find((g) => g.includes("mac-monter-un-mur-en-brique")) ?? [] : exclusifsDe(id, h);
 }
 
 /* La géométrie et les quantités sont recalculées à chaque ligne affichée : on les garde pour une

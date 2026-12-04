@@ -7,7 +7,7 @@
  */
 import { key, peutFaireSoiMeme, ALEAS_NEUF, LOTS_DECENNALE, type Ctx, type Selection, type Finition, type Tache, type Lot, type RaisonPro } from "./core";
 import { POSTE_NEUF } from "./catalogue-neuf";
-import { maisonComplete, geometrieNeuf, decisionsNeuf, exclusifsDe, BORNES_NEUF, type MaisonNeuve, type DecisionNeuf, type Niveaux } from "./neuf";
+import { maisonComplete, geometrieNeuf, decisionsNeuf, exclusifsDe, solsSecsFiges, SOLS_SECS_NEUF, BORNES_NEUF, type MaisonNeuve, type DecisionNeuf, type Niveaux } from "./neuf";
 import { DIY_PARTIE, type QuiRealise } from "./presets";
 
 /** Contexte moteur d'une construction neuve. Aléas : `ALEAS_NEUF` (7 %) sauf réglage contraire. Les
@@ -102,7 +102,8 @@ export function soiMemeNeuf(lot: string, qui: QuiRealise, t: Tache): boolean {
  * changé entre les deux descriptions sont touchés. Ce que l'utilisateur a choisi ailleurs — un
  * parquet à la place du stratifié, un drain qu'il a ajouté, un chauffe-eau plus grand — survit
  * donc au changement d'une autre réponse. Un poste coché par la description décoche les autres
- * postes de son groupe exclusif (deux couvertures ne coexistent pas).
+ * postes de son groupe exclusif (deux couvertures ne coexistent pas ; les sols secs qu'un plan pose à
+ * plusieurs coexistent, `exclusifsDe`).
  *
  * Sur un poste qui reste coché, ce que l'utilisateur avait réglé (qui le fait, sa note, une
  * quantité corrigée, un prix) est gardé. Les options qu'aucune réponse ne gouverne (spots,
@@ -120,7 +121,7 @@ export function appliquerMaison(maison: MaisonNeuve, sel: Selection, qui?: QuiRe
     const avant = out[k];
     if (!d.on) { if (avant?.on) out[k] = { ...avant, on: false }; continue; }
     const nouveau = !avant?.on;
-    out = decocherExclusifs(out, id);
+    out = decocherExclusifs(out, id, maison);
     out[k] = {
       ...(avant ?? {}), on: true,
       ...(nouveau && qui ? { self: soiMemeNeuf(p.c, qui, p.t) } : {}),
@@ -131,9 +132,9 @@ export function appliquerMaison(maison: MaisonNeuve, sel: Selection, qui?: QuiRe
   return out;
 }
 
-function decocherExclusifs(sel: Selection, id: string): Selection {
+function decocherExclusifs(sel: Selection, id: string, maison?: Pick<MaisonNeuve, "sols"> | null): Selection {
   const out: Selection = { ...sel };
-  for (const autre of exclusifsDe(id)) {
+  for (const autre of exclusifsDe(id, maison)) {
     const q = POSTE_NEUF.get(autre);
     if (!q) continue;
     const ka = key(q.c, q.n);
@@ -189,15 +190,21 @@ function ligneConforme(sel: Selection, id: string, d: DecisionNeuf): boolean {
  * posés. Un choix fait à la main (un parquet massif en standard, un bac de douche gardé en premium)
  * survit donc au changement de finition, comme `appliquerMaison` garde ce qu'aucune réponse ne gouverne.
  * Un poste nouvellement coché prend le « Je le fais » que `qui` lui donne.
+ *
+ * `maison` : la maison chiffrée. Quand son plan a choisi le sol des pièces sèches (`solsSecsFiges`), la
+ * finition n'y touche pas : le premium ne remplace pas par du parquet le stratifié posé sur le plan.
  */
-export function appliquerFinitionNeuf(sel: Selection, apres: Finition, avant: Finition, qui?: QuiRealise): Selection {
+const IDS_SOLS_FINITION = new Set<string>(Object.values(SOLS_SECS_NEUF));
+export function appliquerFinitionNeuf(sel: Selection, apres: Finition, avant: Finition, qui?: QuiRealise, maison?: Pick<MaisonNeuve, "sols"> | null): Selection {
   const A = decisionsFinitionNeuf(avant), B = decisionsFinitionNeuf(apres);
   if (A === B) return sel;
+  const solsFiges = solsSecsFiges(maison);
   const conformes = new Set(Object.keys(A).filter((id) => ligneConforme(sel, id, A[id])));
   // Un poste à cocher ne chasse pas un autre poste de son groupe que `avant` n'avait pas posé (un parquet
   // massif ou un sol souple choisi à la main garde sa place).
-  const libre = (id: string) => exclusifsDe(id).every((x) => !sel[cleDe(x)]?.on || (conformes.has(x) && A[x]?.on));
-  const aChanger = Object.keys(B).filter((id) => JSON.stringify(A[id]) !== JSON.stringify(B[id]) && conformes.has(id) && (!B[id].on || libre(id)));
+  const libre = (id: string) => exclusifsDe(id, maison).every((x) => !sel[cleDe(x)]?.on || (conformes.has(x) && A[x]?.on));
+  const aChanger = Object.keys(B).filter((id) => JSON.stringify(A[id]) !== JSON.stringify(B[id]) && conformes.has(id) && (!B[id].on || libre(id))
+    && !(solsFiges && IDS_SOLS_FINITION.has(id)));
   let out: Selection = { ...sel };
   // Les décochages d'abord : cocher la douche à l'italienne ne doit pas dépendre de l'ordre de la table.
   for (const id of aChanger) {
@@ -213,7 +220,7 @@ export function appliquerFinitionNeuf(sel: Selection, apres: Finition, avant: Fi
     const k = key(p.c, p.n);
     const ancien = out[k];
     const nouveau = !ancien?.on;
-    out = decocherExclusifs(out, id);
+    out = decocherExclusifs(out, id, maison);
     out[k] = {
       ...(ancien ?? {}), on: true,
       ...(nouveau && qui ? { self: soiMemeNeuf(p.c, qui, p.t) } : {}),
@@ -224,11 +231,11 @@ export function appliquerFinitionNeuf(sel: Selection, apres: Finition, avant: Fi
 }
 
 /** Coche (ou décoche) un poste du neuf à la main ; le cocher décoche les autres postes de son groupe exclusif. */
-export function cocherPosteNeuf(sel: Selection, id: string, on: boolean, qui?: QuiRealise): Selection {
+export function cocherPosteNeuf(sel: Selection, id: string, on: boolean, qui?: QuiRealise, maison?: Pick<MaisonNeuve, "sols"> | null): Selection {
   const p = POSTE_NEUF.get(id);
   if (!p) return sel;
   const k = key(p.c, p.n);
-  const base = on ? decocherExclusifs(sel, id) : { ...sel };
+  const base = on ? decocherExclusifs(sel, id, maison) : { ...sel };
   base[k] = { ...(sel[k] ?? {}), on, ...(on && !sel[k] && qui ? { self: soiMemeNeuf(p.c, qui, p.t) } : {}) };
   return base;
 }
@@ -246,7 +253,8 @@ export type RapideNeufInput = {
  * Un garage déjà décrit garde sa surface quand la réponse reste « avec garage », un assainissement
  * déjà décrit (micro-station) reste tant que le rapide ne répond pas. Une emprise mesurée sur un plan
  * ne vaut que pour la maison mesurée : une autre surface ou d'autres niveaux l'oublient (l'emprise se
- * déduit alors de la surface). Sans `base`, la sortie est exactement celle d'avant (vérifié par test).
+ * déduit alors de la surface). Les sols et la faïence d'un plan restent : les sols gardent leur
+ * répartition, ramenée à la surface chiffrée. Sans `base`, la sortie est exactement celle d'avant (vérifié par test).
  */
 export function presetNeuf(input: RapideNeufInput, base?: Partial<MaisonNeuve>): { ctx: Ctx; sel: Selection } {
   const surface = Math.max(BORNES_NEUF.surface.min, input.surface || 0);
@@ -265,6 +273,6 @@ export function presetMaison(maison: Partial<MaisonNeuve>, opts: { finition?: Fi
   const ctx = ctxNeuf(maison, opts);
   const qui = opts.qui ?? "pros";
   // La description pose l'entrée de gamme (celle du standard) ; la finition choisie part de là.
-  const sel = appliquerFinitionNeuf(appliquerMaison(ctx.neuf as MaisonNeuve, {}, qui), ctx.finition, "standard", qui);
+  const sel = appliquerFinitionNeuf(appliquerMaison(ctx.neuf as MaisonNeuve, {}, qui), ctx.finition, "standard", qui, ctx.neuf);
   return { ctx, sel };
 }

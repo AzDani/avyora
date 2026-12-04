@@ -488,6 +488,9 @@ export default function EstimateurRapideNeuf({
                 chambres: planChiffre.chambres, sdb: planChiffre.sdb, wc: planChiffre.wc,
                 garage: planChiffre.garage > 0 ? Math.round(planChiffre.garage).toLocaleString(nf) : null,
               })}
+              {(plan.maison.sols || plan.maison.faience != null) && (
+                <> {s.planMatieres({ sols: !!plan.maison.sols, faience: plan.maison.faience != null })}</>
+              )}
               {plan.avertissements.length > 0 && (
                 <ul>{plan.avertissements.map((a) => <li key={a}>{s.planAvert[a]}</li>)}</ul>
               )}

@@ -25,7 +25,7 @@
  */
 import { key, lineHT, visibleTask, type Ctx, type CustomLine, type Lot, type Selection, type Tache } from "./core";
 import { CATALOG_NEUF, surCatalogue } from "./catalogue-neuf";
-import { geometrieNeuf, parpaingAuChoixDesMurs, reponseDuPoste, ID_PARPAING, SEUIL_ARCHITECTE_M2, type MaisonNeuve } from "./neuf";
+import { geometrieNeuf, parpaingAuChoixDesMurs, reponseDuPoste, solsSecsDuPlan, ID_PARPAING, SEUIL_ARCHITECTE_M2, type MaisonNeuve } from "./neuf";
 import { estJalon } from "./projet";
 import type { TexteFrEn } from "./etapes-neuf";
 
@@ -206,11 +206,13 @@ export function posteDansListeNeuf(ctx: Ctx, sel: Selection, { l, t }: PosteList
  * sous-titre d'étape devant chaque étape quand le lot en a plusieurs. Un lot sans poste n'a aucun
  * élément : il ne s'affiche pas (sauf s'il a des lignes perso). Le parpaing qui ne porte que le garage
  * d'une maison aux autres murs (`parpaingAuChoixDesMurs`) est une ligne à part ; la ligne des murs garde
- * son bouton.
+ * son bouton. Les sols secs qu'un plan pose à plusieurs (un parquet et un stratifié) ne sont plus un choix :
+ * chacun est une ligne à part, avec ses m².
  */
 export function elementsLotNeuf(ctx: Ctx, sel: Selection, lot: string): ElementLotNeuf[] {
   const m = ctx.neuf as MaisonNeuve | undefined;
-  const surLaLigne = (id: string) => id !== ID_PARPAING || !m || parpaingAuChoixDesMurs(m);
+  const plusieursSols = solsSecsDuPlan(m).length >= 2;
+  const surLaLigne = (id: string) => (id !== ID_PARPAING || !m || parpaingAuChoixDesMurs(m)) && !(plusieursSols && ligneChoixDe(id)?.cle === "sols");
   const postes = (PAR_LOT.get(lot) ?? []).filter((p) => posteDansListeNeuf(ctx, sel, p));
   const plusieursEtapes = new Set(postes.map((p) => p.l.p)).size > 1;
   const out: ElementLotNeuf[] = [];

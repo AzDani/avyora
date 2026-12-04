@@ -75,8 +75,11 @@ describe("C7 · maisonDepuisPlan", () => {
     expect(m.maison).toEqual({
       surface: 94, niveaux: "pp", forme: "rect", garage: 0,
       sejour: 1, cuisines: 1, chambres: 3, suites: 0, sdb: 1, wc: 1, couloir: 1, buanderie: 1, menuiseries: 10, emprise: 104.1,
+      /* D83 (04/12/2026) : les sols choisis dans les pièces du plan type (parquet au séjour, aux chambres et au
+         couloir ; carrelage ailleurs), en m². Aucune faïence décidée : elle reste déduite (12 m² par salle de bain). */
+      sols: { carrelage: 26.65, betonCire: 0, stratifie: 0, parquet: 67.01, souple: 0, moquette: 0, libre: 0 },
     });
-    expect(m.repris).toEqual(["surface", "niveaux", "forme", "garage", "sejour", "cuisines", "chambres", "suites", "sdb", "wc", "couloir", "buanderie", "menuiseries", "emprise"]);
+    expect(m.repris).toEqual(["surface", "niveaux", "forme", "garage", "sejour", "cuisines", "chambres", "suites", "sdb", "wc", "couloir", "buanderie", "menuiseries", "emprise", "sols"]);
     expect(m.finition).toBe("standard");
     expect(m.avertissements).toEqual([]);
     expect(m.contrat).toBe("1.18.0");
@@ -89,6 +92,8 @@ describe("C7 · maisonDepuisPlan", () => {
       surface: 185, niveaux: "etage", forme: "L", garage: 34,
       sejour: 1, cuisines: 1, chambres: 4, suites: 1, sdb: 1, wc: 2, couloir: 2, buanderie: 1, menuiseries: 10,
       emprise: 104.1, escalier: "beton",
+      /* D83 : l'étage n'a choisi aucun sol (90,93 m² « libres ») : il prend le sol sec du rez-de-chaussée. */
+      sols: { carrelage: 26.65, betonCire: 0, stratifie: 0, parquet: 67.01, souple: 0, moquette: 0, libre: 90.93 },
     });
     expect(m.repris).toContain("escalier");
     expect(ttc(m)).toBeGreaterThan(ttc(maison(MAISON94)));

@@ -20,7 +20,7 @@ import { CATALOG, catalogueDe } from "./catalogue-neuf";
 import { presetRapide, AMPLEURS, type Ampleur, type QuiRealise } from "./presets";
 import { presetPieces, type PieceSel } from "./pieces";
 import { presetNeuf } from "./presets-neuf";
-import { maisonComplete, piecesNeuf, type MaisonNeuve } from "./neuf";
+import { maisonComplete, piecesNeuf, CLES_SOLS_PLAN, type MaisonNeuve } from "./neuf";
 import { BORNES_NEUF } from "./bornes-neuf";
 import { CLES_PIECES, SURFACE_MAX_PIECE } from "./rapide-reno";
 import { chiffresBilanNeuf, type ChiffresBilanNeuf } from "./bilan-neuf";
@@ -52,6 +52,9 @@ const baseNeufSchema = z.object({
   garage: borne("garage"), chambres: borne("chambres"), sdb: borne("sdb"), wc: borne("wc"),
   sejour: borne("sejour"), cuisines: borne("cuisines"), couloir: borne("couloir"), buanderie: borne("buanderie"), suites: borne("suites"),
   menuiseries: borne("menuiseries"), emprise: z.number().finite().min(0).max(2_000),
+  /** Sols et faïence mesurés sur un plan (`SolsPlan`, `MaisonNeuve.faience`) : des m², bornés. */
+  sols: z.object(Object.fromEntries(CLES_SOLS_PLAN.map((k) => [k, z.number().finite().min(0).max(2_000)])) as Record<(typeof CLES_SOLS_PLAN)[number], z.ZodNumber>),
+  faience: z.number().finite().min(0).max(400),
   plancherBas: z.enum(["terre-plein", "vide-sanitaire", "sous-sol"]),
   murs: z.enum(["parpaing", "brique", "monomur", "cellulaire", "ossature"]),
   toiture: z.enum(["2pans", "4pans", "plat"]), penteFaible: z.boolean(),
