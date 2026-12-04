@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import TesPlans from "@/components/plans/TesPlans";
 import BoutonCreerPlan from "@/components/plans/BoutonCreerPlan";
 import { FEATURES } from "@/lib/features";
+import { droitProAffiche, sansProjetReno } from "@/lib/plans/droits";
 import { getLocale } from "@/lib/i18n/server";
 import { dictPlans } from "@/lib/i18n/plans";
 import { clicPlan } from "@/lib/plans/mesure";
@@ -98,7 +99,8 @@ export default async function LogicielPlanMaison() {
   const vb = d.vitrineBeta;
   const finBeta = beta ? libellesBeta(locale).fin : "";
   const faqBeta = beta ? vb.faqGratuit(finBeta, PLANS_MAX_BETA) : null;
-  const faq = faqBeta ? v.faq.map((f) => (f.q === faqBeta.q ? faqBeta : f)) : v.faq;
+  // Projet rénovation mis de côté (FEATURES.planRenovation) : la FAQ, affichée et en JSON-LD, ne le promet pas.
+  const faq = (faqBeta ? v.faq.map((f) => (f.q === faqBeta.q ? faqBeta : f)) : v.faq).map((f) => ({ q: f.q, r: sansProjetReno(f.r) }));
 
   /* JSON-LD : l'application (gratuite avec un compte, sans note ni avis : AVYORA n'a pas d'avis réels), le fil d'Ariane, et la
      FAQ telle qu'elle est affichée (mêmes questions, mêmes réponses). */
@@ -194,9 +196,11 @@ export default async function LogicielPlanMaison() {
         </ul>
       </section>
 
+      {/* Ni construction ni rénovation à proposer : pas de section vide. */}
+      {(FEATURES.neuf || FEATURES.planRenovation) && (
       <section aria-labelledby="apres-titre">
         <h2 id="apres-titre" className="text-2xl font-semibold tracking-tight text-ink">{v.apresTitre}</h2>
-        <div className={"mt-5 grid gap-4 " + (FEATURES.neuf ? "md:grid-cols-2" : "")}>
+        <div className={"mt-5 grid gap-4 " + (FEATURES.neuf && FEATURES.planRenovation ? "md:grid-cols-2" : "")}>
           {FEATURES.neuf && (
             <div className="card flex flex-col p-6">
               <p className="flex items-center gap-2">
@@ -210,6 +214,8 @@ export default async function LogicielPlanMaison() {
               </a>
             </div>
           )}
+          {/* « Tu rénoves » : seulement quand le Projet rénovation est ouvert (FEATURES.planRenovation). */}
+          {FEATURES.planRenovation && (
           <div className="card flex flex-col p-6">
             <p className="flex items-center gap-2">
               <span className="text-[17px] font-semibold text-ink">{v.renoverTitre}</span>
@@ -220,8 +226,10 @@ export default async function LogicielPlanMaison() {
               {beta ? vb.renoverLien : v.renoverLien} ↓
             </a>
           </div>
+          )}
         </div>
       </section>
+      )}
 
       <section id="offres" aria-labelledby="offres-titre" className="scroll-mt-24">
         <h2 id="offres-titre" className="text-2xl font-semibold tracking-tight text-ink">{beta ? vb.offresTitre : v.offresTitre}</h2>
@@ -243,7 +251,7 @@ export default async function LogicielPlanMaison() {
             <p className="mt-1 text-[13px] text-muted">{beta ? vb.proSous(finBeta) : v.offresProSous}</p>
             <ul className="mt-4 space-y-2.5">
               {/* Bêta : la 1re ligne (« des plans enregistrés sans limite », COLONNE_PRO) dit le plafond d'un inscrit. */}
-              {v.proListe.map((x, i) => (
+              {v.proListe.map((x, i) => !droitProAffiche(i) ? null : (
                 <li key={x} className="flex items-start gap-2.5 text-[14px] leading-relaxed text-ink">
                   <Coche pro />
                   {maj(beta && i === 0 ? vb.plans(PLANS_MAX_BETA) : x)}

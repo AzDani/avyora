@@ -209,7 +209,7 @@ function siteDe(S, { connecte = true, planId = null, type = null } = {}) {
     plan: connecte && P ? { id: P.id, nom: P.nom, workflow: P.workflow, etat: P.etat, vue: P.vue, resume: P.resume, revision: P.revision, updated_at: P.updated_at, estimations: P.estimations } : null,
     urls: { accueil: "/logiciel-plan-maison", editeur: "/plan", api: "/api/plans", inscription: "/inscription?next=%2Fplan", tarifs: "/tarifs?source=editeur-plan" } };
 }
-async function ongletSite(S, { site, pro = S.pro, chemin = "/plan", avant = null, ctx = null, largeur = 1400 } = {}) {
+async function ongletSite(S, { site, pro = S.pro, chemin = "/plan", avant = null, ctx = null, largeur = 1400, reno = undefined } = {}) {
   /* un nouveau contexte part d'un stockage vide (et de « avant ») ; un onglet de plus dans le même contexte garde le stockage */
   if (!ctx) { ctx = await b.createBrowserContext(); avant = avant || { "avyora-plan-welcome": "1" }; } else avant = null;
   const p = await ctx.newPage();
@@ -232,12 +232,13 @@ async function ongletSite(S, { site, pro = S.pro, chemin = "/plan", avant = null
     }
     r.respond({ status: 404, body: "" });
   });
-  await p.evaluateOnNewDocument((site, pro, avant) => {
+  await p.evaluateOnNewDocument((site, pro, avant, reno) => {
     if (location.pathname !== "/plan") return;
     window.AVYORA_SITE = site; window.AVYORA_PRO = pro; window.open = () => ({});
+    if (reno === false) window.AVYORA_RENO = false; /* D82 : le site, rénovation mise de côté */
     window.__ev = []; window.__evd = []; window.AVYORA_TRACK = (n, d) => { window.__ev.push(n); window.__evd.push([n, d]); };
     try { if (avant && !sessionStorage.getItem("__avant")) { sessionStorage.setItem("__avant", "1"); localStorage.clear(); for (const [k, v] of Object.entries(avant)) localStorage.setItem(k, v); } } catch {}
-  }, site, pro, avant);
+  }, site, pro, avant, reno);
   await p.goto(HOTE + chemin, { waitUntil: "load" });
   await wait(400);
   return { p, ctx };
@@ -744,6 +745,52 @@ const posts = (S) => S.log.filter((x) => x.m === "POST");
   }, op.id);
   t["xss · side/hinge piégés : ramenés à ±1, le clic n'exécute rien"] = r.n === 2 && r.pwn === undefined && [1, -1].includes(r.side) && [1, -1].includes(r.hinge);
   await ctx.close();
+}
+
+/* B25 · D82 : le Projet rénovation mis de côté sur le site (AVYORA_RENO=false) — un compte Pro n'y crée que des Plans finals */
+{
+  const S = serveur({ pro: true });
+  const { p, ctx } = await ongletSite(S, { site: siteDe(S, { type: "renovation" }), chemin: "/plan?type=renovation", reno: false });
+  Object.assign(t, await p.evaluate(() => ({
+    "sans réno · Pro, ?type=renovation : un Plan final vide, et le message « pas encore ouvert » (sans vente de Pro)": isPro() && !renoDispo() && estPlanFinal() && planVide() && /pas encore ouvert/.test(document.getElementById("toast").textContent) && !/réservé à Pro/.test(document.getElementById("toast").textContent),
+    "sans réno · aucune fenêtre d'accueil (pas de choix du type)": !modaleOuverte(),
+    "sans réno · « Démarrer un projet rénovation » et son séparateur sont cachés": [...document.querySelectorAll(".renoDepuis")].length === 2 && [...document.querySelectorAll(".renoDepuis")].every((e) => getComputedStyle(e).display === "none"),
+    "sans réno · « Revoir l'exemple » et la visite guidée (rénovation) sont cachés": ["exempleBtn", "visiteBtn"].every((i) => getComputedStyle(document.getElementById(i)).display === "none"),
+  })));
+  Object.assign(t, await p.evaluate(() => {
+    const r = {};
+    nouveauPlan();
+    r["sans réno · Nouveau plan : un Plan final tout de suite, sans fenêtre du type"] = !modaleOuverte() && estPlanFinal();
+    newPlan(undefined, WORKFLOW_RENO);
+    r["sans réno · newPlan(rénovation) : reste un Plan final"] = estPlanFinal();
+    revoirExemple();
+    r["sans réno · l'exemple ne se charge pas"] = !estExemple() && estPlanFinal() && planVide();
+    openTemplates(WORKFLOW_RENO);
+    r["sans réno · plans types : pas de choix du type"] = document.getElementById("tplType").innerHTML === "";
+    loadTemplate(TEMPLATES[0].id, WORKFLOW_RENO);
+    r["sans réno · un plan type chargé est un Plan final"] = estPlanFinal() && !planVide();
+    renoDepuisPlanFinal();
+    r["sans réno · renoDepuisPlanFinal() ne fait rien"] = estPlanFinal();
+    const md = document.getElementById("modes");
+    r["sans réno · les trois vues de la rénovation ne sont pas montrées"] = document.body.classList.contains("planFinal") && document.body.classList.contains("sansReno") && !/Avant travaux|Après travaux/.test(md.getClientRects().length ? md.textContent : "");
+    return r;
+  }));
+  await ctx.close();
+}
+/* B26 · D82 : l'exemple resté sur l'appareil laisse la place à une feuille blanche ; une rénovation déjà dans le compte s'ouvre telle quelle */
+{
+  const S = serveur({ pro: true });
+  const { p, ctx } = await ongletSite(S, { site: siteDe(S), reno: false });
+  const ex = await p.evaluate(() => { window.AVYORA_RENO = true; loadSample(); const e = snapshot(); window.AVYORA_RENO = false; return e; });
+  await ctx.close();
+  const S1 = serveur({ pro: true });
+  const { p: p1, ctx: c1 } = await ongletSite(S1, { site: siteDe(S1), reno: false, avant: { "avyora-plan-welcome": "1", "avyora-plan-v2": JSON.stringify({ state: JSON.parse(ex), view: null, onglet: "x" }) } });
+  t["sans réno · l'exemple gardé sur l'appareil : une feuille blanche (Plan final) à la place"] = await p1.evaluate(() => estPlanFinal() && planVide() && !estExemple());
+  await c1.close();
+  const S2 = serveur({ pro: true, plans: [{ id: UUID(25), nom: "Appart", workflow: "renovation", etat: FIX("exemple"), revision: 3 }] });
+  const { p: p2, ctx: c2 } = await ongletSite(S2, { site: siteDe(S2, { planId: UUID(25) }), chemin: "/plan?id=" + UUID(25), reno: false });
+  t["sans réno · une rénovation déjà dans le compte s'ouvre telle quelle (rien n'est retiré)"] = await p2.evaluate((id) => state.id === id && !estPlanFinal() && workflowDe(state) === WORKFLOW_RENO, UUID(25));
+  await c2.close();
 }
 
 let ko = 0;

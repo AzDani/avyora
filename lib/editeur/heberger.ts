@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { dict } from "@/lib/i18n/dictionaries";
 import { betaActive } from "@/lib/beta";
+import { FEATURES } from "@/lib/features";
 
 /**
  * L'éditeur de plan servi par le site sur `/plan` (chantier C4).
@@ -165,6 +166,8 @@ const TXT_AMORCE = {
 function configConstante(): string {
   return [
     "window.AVYORA_PRO=false;",
+    /* D82 : le Projet rénovation mis de côté (FEATURES.planRenovation) : l'éditeur ne crée que des Plans finals */
+    ...(FEATURES.planRenovation ? [] : ["window.AVYORA_RENO=false;"]),
     `window.AVYORA_PRIX_PRO=${jsSur(prixProEditeur())};`,
     `window.AVYORA_URLS=${jsSur(URLS_EDITEUR)};`,
     /* la file d'attente de Vercel Analytics, comme @vercel/analytics la pose (initQueue) */

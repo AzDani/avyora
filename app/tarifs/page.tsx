@@ -11,6 +11,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { META_EN, metaSelonLangue } from "@/lib/i18n/meta";
 import { SuiviVue } from "@/components/SuiviVue";
 import { FEATURES } from "@/lib/features";
+import { droitProAffiche, puceTarifsAffichee } from "@/lib/plans/droits";
 import { seoMeta } from "@/lib/seo-og";
 import { lireNature, lireSourceNature, natureDeSource, lienDetaillePro, type NatureProjet } from "@/lib/nature-projet";
 import { PLANS_MAX_BETA, betaActive, dateInsecable, estMembreFondateur, libellesBeta, lienInscriptionBeta, lireSourceBeta } from "@/lib/beta";
@@ -134,7 +135,7 @@ export default async function TarifsPage({
         <div className="mx-auto mt-6 max-w-2xl rounded-field border border-brand-200 bg-brand-50 px-5 py-4 text-[14px] text-ink" data-depuis-editeur="">
           <h2 className="font-semibold">{t.depuisEditeur}</h2>
           <ul className="mt-2 space-y-1.5">
-            {t.depuisEditeurDroits.map((d) => (
+            {t.depuisEditeurDroits.filter((_, i) => droitProAffiche(i)).map((d) => (
               <li key={d} className="flex items-start gap-2.5 leading-relaxed">
                 <Check />
                 {d.charAt(0).toUpperCase() + d.slice(1)}
@@ -210,7 +211,7 @@ export default async function TarifsPage({
           <ul className="space-y-2.5">
             {/* Construction neuve : 6ᵉ puce, seulement flag allumé (prix et offres inchangés). */}
             {/* Éditeur de plan : 7ᵉ puce, après le neuf, seulement interrupteur allumé. */}
-            {[...t.features, ...(FEATURES.neuf ? [t.featureNeuf] : []), ...(FEATURES.plans ? [t.featurePlan] : [])].map((f) => (
+            {[...t.features, ...(FEATURES.neuf ? [t.featureNeuf] : []), ...(FEATURES.plans ? [puceTarifsAffichee(t.featurePlan)] : [])].map((f) => (
               <li key={f} className="flex items-start gap-2.5 text-[14px] leading-relaxed text-ink">
                 <Check />
                 {f}
@@ -284,7 +285,7 @@ function TarifsBeta({ user, t: tr, locale, source, nature }: {
   const abonnementStripe = aUnAbonnementStripe(user);
   const fondateur = estMembreFondateur(user);
   const intention =
-    source === "editeur-plan" ? "/plan" : source === "choix-plan" ? "/plan?type=renovation" : nature ? lienDetaillePro(nature) : undefined;
+    source === "editeur-plan" ? "/plan" : source === "choix-plan" ? (FEATURES.planRenovation ? "/plan?type=renovation" : "/plan") : nature ? lienDetaillePro(nature) : undefined;
   const inscription = lienInscriptionBeta(intention, lireSourceBeta(source) ?? "tarifs");
   const connexion = intention ? `/connexion?next=${encodeURIComponent(intention)}` : "/connexion";
   // Les plans d'un inscrit pendant la bêta : PLANS_MAX_BETA, pas « sans limite » (le droit d'un abonné, lib/plans/droits.ts).
@@ -346,7 +347,7 @@ function TarifsBeta({ user, t: tr, locale, source, nature }: {
         <div className="mx-auto mt-6 max-w-2xl rounded-field border border-brand-200 bg-brand-50 px-5 py-4 text-[14px] text-ink" data-depuis-editeur="">
           <h2 className="font-semibold">{b.tarifsDepuisEditeur}</h2>
           <ul className="mt-2 space-y-1.5">
-            {[plansBeta, ...t.depuisEditeurDroits.slice(1)].map((d) => (
+            {[plansBeta, ...t.depuisEditeurDroits.slice(1)].filter((_, i) => droitProAffiche(i)).map((d) => (
               <li key={d} className="flex items-start gap-2.5 leading-relaxed">
                 <Check />
                 {d.charAt(0).toUpperCase() + d.slice(1)}
@@ -361,7 +362,7 @@ function TarifsBeta({ user, t: tr, locale, source, nature }: {
           <h2 className="eyebrow mb-3">{b.tarifsInclus}</h2>
           <ul className="space-y-2.5">
             {/* Éditeur de plan : trois puces courtes plutôt qu'une énumération à points-virgules. */}
-            {[...t.features, ...(FEATURES.neuf ? [t.featureNeuf] : []), ...(FEATURES.plans ? b.pucesPlan(PLANS_MAX_BETA) : [])].map((f) => (
+            {[...t.features, ...(FEATURES.neuf ? [t.featureNeuf] : []), ...(FEATURES.plans ? b.pucesPlan(PLANS_MAX_BETA).filter((_, i) => FEATURES.planRenovation || i !== 1) : [])].map((f) => (
               <li key={f} className="flex items-start gap-2.5 text-[14px] leading-relaxed text-ink">
                 <Check />
                 {f}

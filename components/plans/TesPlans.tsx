@@ -18,6 +18,7 @@ import {
 } from "@/lib/plans/local";
 import { clicPlan, mesurerPlan, mesureVitrine } from "@/lib/plans/mesure";
 import { lienInscriptionBeta } from "@/lib/beta";
+import { FEATURES } from "@/lib/features";
 
 /** L'éditeur demande un compte (décision de Dani du 12/11/2026) : un visiteur sans compte passe par l'inscription,
     qui le ramène à l'éditeur ; « Déjà un compte ? » passe par la connexion, avec la même intention. */
@@ -505,7 +506,7 @@ function Compte({
             <a href="/plan?type=final" className="btn btn-primary py-2.5" {...clicPlan("vitrine_haut")}>
               {t.hub.nouveauPlan}
             </a>
-            {!gratuit && (
+            {!gratuit && FEATURES.planRenovation && (
               <a href="/plan?type=renovation" className="btn btn-outline py-2.5" {...clicPlan("vitrine_haut")}>
                 {t.hub.nouveauReno}
               </a>

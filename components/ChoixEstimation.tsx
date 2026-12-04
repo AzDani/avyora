@@ -138,7 +138,8 @@ export default async function ChoixEstimation({ isPro, nature = "reno", connecte
       </div>
 
       {/* Éditeur de plan (C9) : un bandeau sous la grille, pas une 3ᵉ carte (la grille Gratuit / Pro ne bouge pas). */}
-      {FEATURES.plans && <BandeauPlan neuf={neuf} isPro={isPro} connecte={connecte} locale={locale} beta={beta} />}
+      {/* Rénovation : le bandeau menait au Projet rénovation, mis de côté (FEATURES.planRenovation). */}
+      {FEATURES.plans && (neuf || FEATURES.planRenovation) && <BandeauPlan neuf={neuf} isPro={isPro} connecte={connecte} locale={locale} beta={beta} />}
 
       <div className="hint">
         <svg width="18" height="18" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" strokeWidth="1.4" /><path d="M10 9v5M10 6.2v.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>

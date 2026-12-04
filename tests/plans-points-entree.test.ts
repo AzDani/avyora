@@ -36,14 +36,16 @@ const MOCKS = [
   "@vercel/analytics/react", "@/app/globals.css", "server-only", "react", "@/components/neuf/EstimateurRapideNeuf",
 ];
 
-type Options = { plans: boolean; locale: Locale; user?: Utilisateur; neuf?: boolean; menuOuvert?: boolean; chemin?: string };
+/* `reno` : FEATURES.planRenovation (le Projet rénovation de l'éditeur). Allumé par défaut ICI : ces tests décrivent le
+   site quand il est ouvert ; le site tel qu'il est en ligne (éteint) est décrit par tests/plan-renovation-masque.test.ts. */
+type Options = { plans: boolean; locale: Locale; user?: Utilisateur; neuf?: boolean; menuOuvert?: boolean; chemin?: string; reno?: boolean };
 
-async function charger({ plans, locale, user = "anonyme", neuf = true, menuOuvert = false, chemin = "/" }: Options) {
+async function charger({ plans, locale, user = "anonyme", neuf = true, menuOuvert = false, chemin = "/", reno = true }: Options) {
   vi.resetModules();
   vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://getavyora.fr");
   vi.doMock("@/lib/features", async (orig) => {
     const m = await orig<typeof import("@/lib/features")>();
-    return { ...m, FEATURES: { ...m.FEATURES, neuf, plans } };
+    return { ...m, FEATURES: { ...m.FEATURES, neuf, plans, planRenovation: reno } };
   });
   vi.doMock("@/lib/i18n/server", () => ({ getLocale: async () => locale, getT: async () => ({ locale, t: dict(locale) }) }));
   vi.doMock("@/lib/auth", () => ({ getUser: async () => UTILISATEURS[user], estPro, estAbonne: estPro, aUnAbonnementStripe: estPro, estAdmin }));

@@ -292,7 +292,7 @@ async function charger({ locale, user = "anonyme", projets = [], plans = false }
   vi.stubEnv("ADMIN_EMAILS", "admin@exemple.fr");
   vi.doMock("@/lib/features", async (orig) => {
     const m = await orig<typeof import("@/lib/features")>();
-    return { ...m, FEATURES: { ...m.FEATURES, neuf: true, plans } };
+    return { ...m, FEATURES: { ...m.FEATURES, neuf: true, plans, planRenovation: true } }; /* le Projet rénovation ouvert : éteint, voir tests/plan-renovation-masque.test.ts */
   });
   vi.doMock("@/lib/i18n/server", () => ({
     getLocale: async () => locale,
@@ -518,7 +518,7 @@ describe("Pendant la bêta, un anonyme qui touche une fonction Pro va créer son
       vi.resetModules();
       vi.doMock("@/lib/features", async (orig) => {
         const m = await orig<typeof import("@/lib/features")>();
-        return { ...m, FEATURES: { ...m.FEATURES, plans: true } };
+        return { ...m, FEATURES: { ...m.FEATURES, plans: true, planRenovation: true } };
       });
       vi.doMock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), getUser: async () => UTILISATEURS[user] }));
       vi.doMock("@/lib/plans/data", () => ({ compterPlans: async () => 2 }));

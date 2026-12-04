@@ -9,6 +9,8 @@
  *
  * Aucun prix, aucun emoji.
  */
+import { FEATURES } from "@/lib/features";
+
 export const DROITS_EDITEUR = {
   /** DROITS.dessin.planFinal (D68 : en gratuit, on dessine son Plan final). */
   dessinPlanFinal: "dessiner ton plan final",
@@ -45,3 +47,36 @@ export const COLONNE_PRO = [D.plansPro, D.exportPlanFinalPro, D.renovationPro, D
  * proposition (avant la virgule), séparés par « ; » (les phrases de `DROITS` portent déjà des virgules).
  */
 export const PUCE_TARIFS = [D.plansPro, D.renovationPro, D.exportPlanFinalPro.split(",")[0]] as const;
+
+/* ─── Le Projet rénovation mis de côté (FEATURES.planRenovation éteint) ─────────────────────────────────────
+   Les listes ci-dessus restent la copie de DROITS (coherence.mjs § 9 les relit telles quelles). Ce qui suit dit
+   seulement ce que le site AFFICHE tant que la rénovation n'est pas rouverte : les droits qui n'existent que dans
+   un Projet rénovation (le projet lui-même, le détail tâche par tâche, le suivi de chantier) ne sont pas promis. */
+
+const DROITS_RENO: readonly string[] = [D.renovationPro, D.detailPro, D.suiviPro];
+
+/** La ligne `i` de la colonne Pro (FR ou sa traduction, même ordre que COLONNE_PRO) s'affiche-t-elle ? */
+export function droitProAffiche(i: number): boolean {
+  return FEATURES.planRenovation || !DROITS_RENO.includes(COLONNE_PRO[i]);
+}
+
+/**
+ * La puce « Éditeur de plan : a ; b ; c » de la page Tarifs (même ordre que PUCE_TARIFS), sans le Projet rénovation.
+ * La traduction anglaise s'écrit « Floor plan editor: a; b; c » : les deux ponctuations sont lues.
+ */
+export function puceTarifsAffichee(puce: string): string {
+  if (FEATURES.planRenovation) return puce;
+  const sep = puce.includes(" ; ") ? " ; " : "; ";
+  const tete = puce.includes(" : ") ? " : " : ": ";
+  const k = puce.indexOf(tete);
+  if (k < 0) return puce;
+  const droits = puce.slice(k + tete.length).split(sep);
+  if (droits.length !== PUCE_TARIFS.length) return puce;
+  return puce.slice(0, k + tete.length) + droits.filter((_, i) => !DROITS_RENO.includes(PUCE_TARIFS[i])).join(sep);
+}
+
+/** Une réponse de FAQ sans « le projet rénovation chiffré » (FR et EN), tant qu'il est mis de côté. */
+export function sansProjetReno(texte: string): string {
+  if (FEATURES.planRenovation) return texte;
+  return texte.replace(", le projet rénovation chiffré", "").replace(", the priced renovation project", "");
+}

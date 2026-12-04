@@ -33,6 +33,16 @@ export const FEATURES = {
    *  l'éteint d'urgence sans toucher au code (au build : la variable est lue à la compilation). */
   plans: process.env.NEXT_PUBLIC_FEATURE_PLANS !== "0",
   /**
+   * Le « Projet rénovation » de l'éditeur de plan (Avant travaux, Travaux, Après travaux, budget chiffré, estimation
+   * détaillée depuis le plan). MIS DE CÔTÉ le 04/12/2026 (décision de Dani) : pas assez abouti, il peut induire en erreur.
+   * Le site ne propose plus que le plan simple (« Plan final »). ÉTEINT par défaut : NEXT_PUBLIC_FEATURE_PLAN_RENOVATION=1
+   * dans Vercel (lue au build : redéployer) le rallume tel qu'il était. Éteint : l'éditeur reçoit window.AVYORA_RENO=false
+   * (lib/editeur/heberger.ts) et ne crée que des Plans finals ; l'écran de choix, « Tes plans », la vitrine et la page
+   * Tarifs n'en parlent plus. Rien n'est supprimé : une rénovation déjà enregistrée s'ouvre telle quelle, et la vue admin
+   * les lit toujours.
+   */
+  planRenovation: process.env.NEXT_PUBLIC_FEATURE_PLAN_RENOVATION === "1",
+  /**
    * Bouton « Continuer avec Google » sur /inscription et /connexion (B2). ÉTEINT par défaut : il ne s'allume qu'avec
    * NEXT_PUBLIC_AUTH_GOOGLE=1 dans Vercel (lue au build : redéployer), une fois Google activé dans Supabase
    * (Authentication → Providers → Google). Allumé avant, le clic finirait sur une erreur de Supabase.
