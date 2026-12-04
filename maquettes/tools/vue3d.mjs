@@ -1086,6 +1086,43 @@ if (reseau) {
     v3ChoisirVue("existant"); v3Construire(); const ex = cles();
     r["teintes (D81) · l'état actuel ne montre ni couleur ni faïence choisies"] = !ex.some((k) => /^(peau|faience):/.test(k));
     v3ChoisirVue("final"); v3Construire(); return r; }));
+  /* D84 · le mobilier : chaque meuble a son volume, à sa hauteur courante ; une hauteur réglée (it.ht) étire le meuble, pas les
+     chaises de la table ; le canapé d'angle retourne son angle ; les chaises d'une table ronde la suivent quand elle tourne ;
+     construire la 3D n'écrit rien dans le plan. */
+  Object.assign(t, await p.evaluate(() => { const r = {}, lv = L(), T = FAM_EQUIP.find((f) => f[0] === "mobilier")[3], Y0 = v3.altitudes[0] + 0.003;
+    const CENTRE = { lit: 0.57, lit1: 0.57, chevet: 0.5, armoire: 2.0, commode: 0.85, canape: 0.46, canape_angle: 0.46, fauteuil: 0.46, table_basse: 0.4, meuble_tv: 0.5, table: 0.75, table_ronde: 0.75, chaise: 0.47, buffet: 0.9, bibliotheque: 2.0, bureau: 0.75, meuble: 0.9 };
+    const garde = lv.items.slice(), ajoutes = T.map((ty, k) => { const d = ITEMS[ty], it = { id: uid(), type: ty, x: 40 + (k % 6) * 4, y: 40 + Math.floor(k / 6) * 4, w: d.w, h: d.h, rot: 0 }; lv.items.push(it); return it; });
+    const de = (ty) => ajoutes[T.indexOf(ty)], haut = (x, y) => { const h = v3Viser([x, 30, y], [0, -1, 0], ["equipement"]); return h ? +(h.p[1] - Y0).toFixed(3) : null; };
+    const loc = (it, a, b) => { const c = Math.cos(it.rot || 0), s = Math.sin(it.rot || 0); return [it.x + a * c - b * s, it.y + a * s + b * c]; }, boite = (it) => v3Etat().equipements.find((q) => q.id === it.id)?.boite;
+    v3ChoisirVue("final"); v3ChoisirCoupe(lv.height); const figeAvant = JSON.stringify(state); v3Construire();
+    r["mobilier (D84) · construire la 3D n'écrit rien dans le plan"] = JSON.stringify(state) === figeAvant;
+    const H0 = T.map((ty) => [ty, haut(de(ty).x, de(ty).y)]), k0 = H0.filter(([ty, h]) => h == null || Math.abs(h - CENTRE[ty]) > 0.012);
+    r[`mobilier (D84) · les 17 meubles ont leur volume, à leur hauteur courante (chevet 0,50, commode 0,85, table basse 0,40, buffet 0,90, bibliothèque 2,00…)${k0.length ? " — " + k0.map(([ty, h]) => ty + " " + h).join(", ") : ""}`] = T.length === 17 && !k0.length;
+    const hors = T.filter((ty) => { const it = de(ty), b = boite(it); if (!b) return true; const ex = b[3] - b[0], ey = b[5] - b[2], ch = ty === "table" || ty === "bureau" ? 0.7 : ty === "table_ronde" ? 0.7 : 0.06, cw = ty === "table_ronde" ? 0.7 : 0.06; return ex < it.w - 0.08 || ex > it.w + cw || ey < it.h - 0.08 || ey > it.h + ch; });
+    r[`mobilier (D84) · chacun tient dans sa largeur et sa profondeur (les chaises dépassent d'une table, le fauteuil d'un bureau)${hors.length ? " — " + hors.join(", ") : ""}`] = !hors.length;
+    const top0 = Object.fromEntries(T.map((ty) => [ty, +(boite(de(ty))[4] - Y0).toFixed(3)]));
+    r[`mobilier (D84) · hors tout : la tête de lit à 0,95, le dossier du canapé à 0,82, l'armoire à 2,00 (${top0.lit} / ${top0.canape} / ${top0.armoire})`] = Math.abs(top0.lit - 0.95) < 0.005 && Math.abs(top0.canape - 0.82) < 0.005 && Math.abs(top0.canape_angle - 0.82) < 0.005 && Math.abs(top0.armoire - 2.0) < 0.005 && Math.abs(top0.chaise - 0.88) < 0.005;
+    /* la hauteur réglée : + 20 % partout */
+    T.forEach((ty) => { de(ty).ht = +(MOB_HT[ty] * 1.2).toFixed(3); }); v3Construire();
+    const H1 = T.map((ty) => [ty, haut(de(ty).x, de(ty).y)]), k1 = H1.filter(([ty, h]) => h == null || Math.abs(h - CENTRE[ty] * 1.2) > 0.015);
+    r[`mobilier (D84) · une hauteur réglée à + 20 % étire chaque meuble d'autant${k1.length ? " — " + k1.map(([ty, h]) => ty + " " + h + " pour " + (CENTRE[ty] * 1.2).toFixed(3)).join(", ") : ""}`] = !k1.length;
+    const tb = de("table"), chaiseTable = haut(...loc(tb, 0, tb.h / 2 + 0.2));
+    r[`mobilier (D84) · les chaises de la table gardent leur assise à 0,47 m quand la table monte (${chaiseTable})`] = chaiseTable != null && Math.abs(chaiseTable - 0.47) < 0.012;
+    T.forEach((ty) => { delete de(ty).ht; });
+    /* le retour du canapé d'angle */
+    const ca = de("canape_angle"), coin = (sg) => haut(...loc(ca, sg * (ca.w / 2 - 0.5), ca.h / 2 - 0.3));
+    v3Construire(); const dD = [coin(1), coin(-1)]; ca.retour = "g"; v3Construire(); const dG = [coin(1), coin(-1)]; delete ca.retour;
+    r[`mobilier (D84) · le canapé d'angle : la méridienne à droite, puis à gauche quand on le demande (${dD.join(" / ")} → ${dG.join(" / ")})`] = Math.abs(dD[0] - 0.46) < 0.012 && dD[1] === null && dG[0] === null && Math.abs(dG[1] - 0.46) < 0.012;
+    /* la table ronde et ses chaises, droite puis tournée de 30° */
+    const tr = de("table_ronde"), n = nbChaisesRonde(tr.w, tr.h), assises = () => Array.from({ length: n }, (_, q) => { const a = q / n * Math.PI * 2 + Math.PI / 2; return haut(...loc(tr, Math.cos(a) * (tr.w / 2 + 0.1), Math.sin(a) * (tr.h / 2 + 0.1))); });
+    v3Construire(); const a0 = assises(), vide0 = haut(...loc(tr, (tr.w / 2 + 0.1) * 0.7071, (tr.h / 2 + 0.1) * 0.7071)); tr.rot = Math.PI / 6; v3Construire(); const a1 = assises(); tr.rot = 0;
+    r[`mobilier (D84) · la table ronde : ${n} chaises autour (assise à 0,47 m), rien entre deux chaises ; tournée de 30°, ses chaises la suivent (${a0.join(", ")} → ${a1.join(", ")})`] = n === 4 && a0.every((h) => h != null && Math.abs(h - 0.47) < 0.012) && vide0 === null && a1.every((h) => h != null && Math.abs(h - 0.47) < 0.012);
+    /* l'écran du meuble TV, posé dessus */
+    const tv = de("meuble_tv"), ecran = haut(...loc(tv, 0, -tv.h / 2 + Math.min(0.08, tv.h * 0.2) + 0.017));
+    r[`mobilier (D84) · le meuble TV porte son écran (${ecran} m au sommet de l'écran)`] = ecran != null && ecran > 1.2 && ecran < 1.4;
+    lv.items.length = 0; garde.forEach((it) => lv.items.push(it)); v3Construire();
+    r["mobilier (D84) · les meubles d'essai retirés, la maquette revient à l'exemple"] = v3Etat().equipements.length === lv.items.filter((it) => itemDrawn(it, "final")).length;
+    return r; }));
   await p.close();
 }
 

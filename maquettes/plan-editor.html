@@ -2071,6 +2071,18 @@ const ITEMS = {
   canape:{label:'Canapé',w:2.0,h:0.9,cat:'Séjour'},
   table:{label:'Table',w:1.6,h:0.9,cat:'Séjour'},
   bureau:{label:'Bureau',w:1.4,h:0.7,cat:'Séjour'},
+  /* D84 · le mobilier s'étoffe (jamais chiffré : il montre la place prise) */
+  chevet:{label:'Table de chevet',w:0.45,h:0.4,cat:'Chambre'},
+  commode:{label:'Commode',w:1.0,h:0.5,cat:'Chambre'},
+  canape_angle:{label:'Canapé d\'angle',w:2.6,h:1.7,cat:'Séjour'},
+  fauteuil:{label:'Fauteuil',w:0.85,h:0.85,cat:'Séjour'},
+  table_basse:{label:'Table basse',w:1.1,h:0.6,cat:'Séjour'},
+  meuble_tv:{label:'Meuble TV',w:1.6,h:0.45,cat:'Séjour'},
+  table_ronde:{label:'Table ronde',w:1.2,h:1.2,cat:'Séjour'},
+  chaise:{label:'Chaise',w:0.45,h:0.5,cat:'Séjour'},
+  buffet:{label:'Buffet',w:1.6,h:0.5,cat:'Séjour'},
+  bibliotheque:{label:'Bibliothèque',w:0.9,h:0.35,cat:'Séjour'},
+  meuble:{label:'Meuble sur mesure',w:1.0,h:0.5,cat:'Séjour'},
   escalier:{label:'Escalier',w:0.9,h:2.7,cat:'Structure'},
   poteau:{label:'Poteau',w:0.2,h:0.2,cat:'Structure',free:true,struct:'poteau'},
   poutre:{label:'Poutre',w:3.0,h:0.2,cat:'Structure',free:true,struct:'poutre'},
@@ -2329,7 +2341,7 @@ const libEquip=(it,k)=>(LIB_EQUIP[it.type]||['Poser '+(ITEMS[it.type]?.label||''
 const lotEquip=it=>ITEMS[it.type]&&(ITEMS[it.type].elec||ITEMS[it.type].plomb==='attente')?'Électricité et plomberie':'Équipements';
 const FAC_ACTION={nettoyage:'Nettoyer la façade',enduit:'Refaire l\'enduit de la façade',enduit_chaux:'Refaire l\'enduit à la chaux',peinture:'Peindre la façade',joints:'Refaire les joints de la façade',ravalement:'Ravaler la façade en pierre',bardage:'Poser un bardage',hydrofuge:'Appliquer un hydrofuge sur la façade'};
 /* Le nom d'un équipement avec son article, pour une phrase (« tape dans l'armoire »). */
-const ITEM_NOM={baignoire:'la baignoire',douche:'la douche',lavabo:'le lavabo',vasque2:'la double vasque',wc:'les WC',plan:'le plan de travail',ilot:'l\'îlot',evier:'l\'évier',frigo:'le réfrigérateur',lave_vaisselle:'le lave-vaisselle',lave_linge:'le lave-linge',cumulus:'le chauffe-eau',chaudiere:'la chaudière',poele:'le poêle',vmc:'la VMC',lit:'le lit',lit1:'le lit',armoire:'l\'armoire',canape:'le canapé',table:'la table',bureau:'le bureau',escalier:'l\'escalier',radiateur:'le radiateur',seche_serviette:'le sèche-serviettes',clim:'la climatisation',pac_ext:'l\'unité extérieure'};
+const ITEM_NOM={baignoire:'la baignoire',douche:'la douche',lavabo:'le lavabo',vasque2:'la double vasque',wc:'les WC',plan:'le plan de travail',ilot:'l\'îlot',evier:'l\'évier',frigo:'le réfrigérateur',lave_vaisselle:'le lave-vaisselle',lave_linge:'le lave-linge',cumulus:'le chauffe-eau',chaudiere:'la chaudière',poele:'le poêle',vmc:'la VMC',lit:'le lit',lit1:'le lit',armoire:'l\'armoire',canape:'le canapé',table:'la table',bureau:'le bureau',chevet:'la table de chevet',commode:'la commode',canape_angle:'le canapé d\'angle',fauteuil:'le fauteuil',table_basse:'la table basse',meuble_tv:'le meuble TV',table_ronde:'la table ronde',chaise:'la chaise',buffet:'le buffet',bibliotheque:'la bibliothèque',meuble:'le meuble',escalier:'l\'escalier',radiateur:'le radiateur',seche_serviette:'le sèche-serviettes',clim:'la climatisation',pac_ext:'l\'unité extérieure'};
 const itemNom=it=>ITEM_NOM[it.type]||(ITEMS[it.type]?.label||'').toLowerCase();
 /* D39 : les couches du sol qui ont leur définition au glossaire (une pastille par couche) */
 const GL_SOL={chape:'chape',rag:'ragreage',dalle:'dalle',depose:'depose'};
@@ -2348,7 +2360,13 @@ const pieceDuPoint=(faces,x,y)=>{const f=faces.find(f=>f.room&&pointIn(v(x,y),f.
 const EQUIP_PRIX={baignoire:960,douche:1090,lavabo:433,vasque2:814,wc:410,plan:150,ilot:2500,frigo:0,lave_vaisselle:190,lave_linge:190,cumulus:950,chaudiere:4500,poele:4000,escalier:2500,radiateur:500,seche_serviette:245,clim:2400,pac_ext:0,prise:100,prise2:200,interrupteur:100,lumiere:110,applique:110,tableau:1150,evier:450,vmc:800,velux:1200}; /* evier, vmc, velux : fourni-posé des postes que l'estimation leur applique (D36) */
 const EQUIP_UNIT={plan:'ml'}; // « Plan de travail seul » au catalogue, 150 €/ml — les meubles de cuisine ne sont pas dessinés
 /* Le réfrigérateur est un meuble qu'on branche : il n'a pas de poste au catalogue et ne se « pose » pas (D36). */
-const isFurniture=t=>['lit','lit1','armoire','canape','table','bureau','frigo'].includes(t);
+/* D84 · le mobilier : jamais chiffré (il montre la place prise), et ses TROIS dimensions se règlent. MOB_HT = la hauteur
+   hors tout de chaque meuble tant qu'on ne l'a pas réglée (it.ht) ; la 3D étire le meuble d'autant. */
+const MOB_HT={lit:0.95,lit1:0.95,armoire:2.0,canape:0.82,table:0.75,bureau:0.75,chevet:0.5,commode:0.85,canape_angle:0.82,fauteuil:0.82,table_basse:0.4,meuble_tv:0.5,table_ronde:0.75,chaise:0.88,buffet:0.9,bibliotheque:2.0,meuble:0.9};
+const MOB_HT_MAX=3;
+const estMobilier=t=>MOB_HT[t]!=null;
+const mobHaut=it=>Math.min(MOB_HT_MAX,Math.max(0.1,+it.ht||MOB_HT[it.type]||0.8));
+const isFurniture=t=>estMobilier(t)||t==='frigo';
 /* Plancher d'un étage créé par le projet. C'est L'ouvrage de l'opération et il n'était chiffré
    nulle part : la case « étage créé » et son matériau ne servaient qu'à l'export. Prix repris
    tels quels du catalogue — « Créer un plancher bois » et « Plancher béton (étage créé) ». */
@@ -6299,7 +6317,7 @@ const FAM_EQUIP=[ /* D64 : 5e colonne = le nom court, celui du bouton de la fami
   ['cuisine','Cuisine','famCuisine',['evier','plan','frigo','lave_vaisselle','lave_linge','ilot'],'Cuisine'],
   ['chauffage','Chauffage','famChauffage',['radiateur','seche_serviette','chaudiere','cumulus','poele','clim','pac_ext','vmc'],'Chauffage'],
   ['elec','Électricité','famElec',['prise','prise2','interrupteur','lumiere','applique','tableau'],'Électricité'],
-  ['mobilier','Mobilier','famSejour',['lit','lit1','armoire','canape','table','bureau'],'Mobilier'],
+  ['mobilier','Mobilier','famSejour',['lit','lit1','chevet','armoire','commode','canape','canape_angle','fauteuil','table_basse','meuble_tv','table','table_ronde','chaise','buffet','bibliotheque','bureau','meuble'],'Mobilier'],
   ['structure','Escalier et structure','famStructure',['escalier','poteau','poutre','velux'],'Structure'],
 ];
 /* les modèles montrés par la barre : ceux que la recherche trouve (toutes familles), sinon ceux de la famille ouverte */
@@ -6308,7 +6326,7 @@ const famDeModele=k=>(FAM_EQUIP.find(f=>f[3].includes(k))||FAM_EQUIP[0])[0];
 /* les ouvertures, dans l'ordre de ce qu'on pose le plus (les quatre premières se voient sans défiler à 1 024 px) */
 const ORDRE_OUV_BARRE=['fenetre','porte','porte_fenetre','porte_entree','baie','fenetre_p','porte_double','coulissante','garage','porte_pleine','passage'];
 /* la recherche trouve aussi les mots de tous les jours (jamais affichés) */
-const MOTS_EQUIP={wc:'toilettes cuvette',douche:'receveur italienne',lavabo:'vasque',vasque2:'meuble lavabo vasque',baignoire:'bain',evier:'cuisine bac',plan:'cuisine meuble cuisson plaque',frigo:'frigo',ilot:'cuisine',lave_linge:'machine a laver',lave_vaisselle:'machine',cumulus:'ballon eau chaude cumulus',chaudiere:'gaz fioul',poele:'cheminee bois granules',clim:'climatisation',pac_ext:'pompe a chaleur climatisation',vmc:'ventilation aeration',radiateur:'chauffage',seche_serviette:'radiateur salle de bain',lumiere:'lampe plafonnier eclairage',applique:'lampe eclairage',prise:'courant',prise2:'courant',tableau:'disjoncteur compteur',lit:'chambre',lit1:'chambre',armoire:'rangement penderie',canape:'salon',table:'salle a manger',escalier:'marches etage',poteau:'pilier',poutre:'linteau',velux:'lucarne toit'};
+const MOTS_EQUIP={wc:'toilettes cuvette',douche:'receveur italienne',lavabo:'vasque',vasque2:'meuble lavabo vasque',baignoire:'bain',evier:'cuisine bac',plan:'cuisine meuble cuisson plaque',frigo:'frigo',ilot:'cuisine',lave_linge:'machine a laver',lave_vaisselle:'machine',cumulus:'ballon eau chaude cumulus',chaudiere:'gaz fioul',poele:'cheminee bois granules',clim:'climatisation',pac_ext:'pompe a chaleur climatisation',vmc:'ventilation aeration',radiateur:'chauffage',seche_serviette:'radiateur salle de bain',lumiere:'lampe plafonnier eclairage',applique:'lampe eclairage',prise:'courant',prise2:'courant',tableau:'disjoncteur compteur',lit:'chambre',lit1:'chambre',armoire:'rangement penderie',canape:'salon sofa',table:'salle a manger',bureau:'travail',chevet:'chambre nuit',commode:'rangement tiroirs chambre',canape_angle:'salon sofa meridienne',fauteuil:'salon siege',table_basse:'salon',meuble_tv:'television tele ecran salon',table_ronde:'salle a manger ovale',chaise:'siege',buffet:'bahut enfilade rangement salle a manger',bibliotheque:'etagere livres rangement',meuble:'libre personnalise autre dimensions',escalier:'marches etage',poteau:'pilier',poutre:'linteau',velux:'lucarne toit'};
 const sansAccent=x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[-'\u2019]/g,' ').replace(/\s+/g,' ');
 function obGrp(lbl,inner,aria){return `<div class="obg" role="group" aria-label="${aria||lbl}">${lbl?`<span class="obl" aria-hidden="true">${lbl}</span>`:''}${inner}</div>`;}
 const OBS='<span class="obs" aria-hidden="true"></span>';
@@ -6318,7 +6336,7 @@ function dimsModele(genre,k){const o=genre==='ouverture'?OPENINGS[k]:ITEMS[k];if
 function carteBarre(genre,k,on,act,tip){const o=genre==='ouverture'?OPENINGS[k]:ITEMS[k];if(!o)return '';const dm=dimsModele(genre,k),mot=genre!=='ouverture'&&o.elec;
   return `<button type="button" class="it ${on?'on':''}" onclick="${act}" aria-pressed="${on}" data-tip="${tip||o.label+' · '+dm}"><span class="th op">${vignetteImg(genre,k,54,30)}</span><span class="itx"><b>${o.label}</b><small${mot?' class="mot"':''}>${dm}</small></span></button>`;}
 const tipOuv=k=>OPENINGS[k].label+' · '+dimsModele('ouverture',k)+' · '+(isExtType(k)?'sur un mur de façade':'entre deux pièces');
-const tipEquip=k=>ITEMS[k].label+' · '+dimsModele('equipement',k)+(isFurniture(k)?' · mobilier, pour te repérer':'');
+const tipEquip=k=>ITEMS[k].label+' · '+dimsModele('equipement',k)+(isFurniture(k)?' · mobilier, non chiffré':'');
 /* la fiche du modèle choisi, dans le panneau (grande vignette, nom, dimensions) */
 function propModele(genre,k,extra){const o=genre==='ouverture'?OPENINGS[k]:ITEMS[k];if(!o)return '';
   return `<div class="mprop"><span class="th">${vignetteImg(genre,k,84,44)}</span><span class="mpt"><b>${o.label}</b><small class="${genre!=='ouverture'&&o.elec?'':'mono'}">${dimsModele(genre,k)}</small>${extra?`<small>${extra}</small>`:''}</span></div>`;}
@@ -7393,7 +7411,7 @@ function drawItem(it,isSel,apercu){ /* D62 : apercu = 'apercu' (l'aperçu de pos
   const z=view.zoom,s=S(it);ctx.save();ctx.translate(s.x,s.y);ctx.rotate(it.rot);ctx.scale(z,z);
   const kU=uiScale||1,px=q=>q*kU/z,w=it.w,h=it.h,T=it.type;
   const C=ENCRE,CF='rgba(30,27,75,.75)'; /* D62 : choisi, il garde son encre ; le cadre indigo le dit */
-  const mob=['lit','lit1','armoire','canape','table','bureau'].includes(T);
+  const mob=estMobilier(T);
   const moy=()=>{ctx.lineWidth=px(1.5);ctx.strokeStyle=C;},fin=()=>{ctx.lineWidth=px(1);ctx.strokeStyle=CF;};
   if(mob)fin();else moy();ctx.fillStyle='rgba(255,255,255,.85)';ctx.lineJoin='round';ctx.lineCap='butt';
   const rr=(x,y,ww,hh,r)=>{ctx.beginPath();ctx.roundRect(x,y,ww,hh,r);};
@@ -7427,7 +7445,7 @@ function drawItem(it,isSel,apercu){ /* D62 : apercu = 'apercu' (l'aperçu de pos
   const bonde=(x,y,r=0.018)=>{if(!vu(r*2))return;leger();rond(x,y,r);ctx.stroke();};
   /* hors du plateau : ce qui est rentré dessous (chaises, fauteuil) ne transparaît pas à travers le blanc translucide */
   const horsPlateau=f=>{ctx.save();ctx.beginPath();ctx.rect(-w/2-2,-h/2-2,w+4,h+4);ctx.rect(-w/2,-h/2,w,h);ctx.clip('evenodd');f();ctx.restore();};
-  if(!['escalier','poutre','poteau','velux','cumulus','wc','canape','table','bureau','lavabo'].includes(T)){rr(-w/2,-h/2,w,h,0.03);ctx.fill();ctx.stroke();}
+  if(!['escalier','poutre','poteau','velux','cumulus','wc','canape','table','bureau','lavabo','fauteuil','canape_angle','table_ronde','chaise'].includes(T)){rr(-w/2,-h/2,w,h,0.03);ctx.fill();ctx.stroke();}
   if(T==='poutre'){ /* en hauteur : deux rives en tirets, l'axe en trait mixte (plus d'orange, celui des démolitions) */
     ctx.save();ctx.setLineDash([px(4),px(3)]);ctx.lineWidth=px(1.25);ctx.strokeStyle=C;ctx.strokeRect(-w/2,-h/2,w,h);
     ctx.setLineDash([px(10),px(3),px(2),px(3)]);ctx.lineWidth=px(1);ctx.strokeStyle='rgba(30,27,75,.5)';trait(-w/2-0.08,0,w/2+0.08,0);ctx.restore();}
@@ -7504,7 +7522,7 @@ function drawItem(it,isSel,apercu){ /* D62 : apercu = 'apercu' (l'aperçu de pos
     const yt=-ep/2,lc=Math.min(0.36,(h-ep)*0.6);
     if(vu(0.05)){leger();ctx.save();ctx.setLineDash([px(4),px(3)]);trait(-w/2+0.05,yt,w/2-0.05,yt);ctx.restore();}
     if(vu(0.13,3)){fin();const nb=Math.max(2,Math.round((w-0.24)/0.16)+1);for(let i=0;i<nb;i++){const x=-w/2+0.12+i*(w-0.24)/(nb-1);const dx=lc*0.2;trait(x-dx,yt-lc/2,x+dx,yt+lc/2);}}}
-  if(T==='canape'){ /* le dossier et les deux accoudoirs arrondis (voile d'encre), 1 à 3 coussins d'assise */
+  if(T==='canape'||T==='fauteuil'){ /* le dossier et les deux accoudoirs arrondis (voile d'encre), 1 à 3 coussins d'assise */
     const ac=Math.min(0.2,w*0.12),dd=Math.min(0.22,h*0.28),r=Math.min(0.08,ac*0.45);rr(-w/2,-h/2,w,h,r);plein();
     ctx.beginPath();ctx.rect(-w/2+ac,-h/2,w-2*ac,dd);plein(TEINTE);rr(-w/2,-h/2,ac,h,r);plein(TEINTE);rr(w/2-ac,-h/2,ac,h,r);plein(TEINTE);
     const n=w>=1.7?3:w>=1.1?2:1,gp=0.015,x0=-w/2+ac+gp,sw=(w-2*ac-2*gp-(n-1)*gp)/n,sy=-h/2+dd+gp,sh=h/2-0.03-sy;
@@ -7518,6 +7536,31 @@ function drawItem(it,isSel,apercu){ /* D62 : apercu = 'apercu' (l'aperçu de pos
     ctx.beginPath();ctx.moveTo(-0.22,fy+0.17);ctx.quadraticCurveTo(0,fy+0.3,0.22,fy+0.17);ctx.lineTo(0.22,fy+0.24);ctx.quadraticCurveTo(0,fy+0.37,-0.22,fy+0.24);ctx.closePath();plein(TEINTE);});
     rr(-w/2,-h/2,w,h,0.03);plein();
     if(vu(0.03)){const sw=Math.min(0.56,w*0.42);rr(-sw/2,-h/2+0.09,sw,0.045,0.015);plein(TEINTE);const kw=Math.min(0.42,w*0.4);leger();rr(-kw/2,-h/2+0.24,kw,0.13,0.015);ctx.stroke();}}
+  /* D84 · les meubles ajoutés, dans la même écriture (une encre, le détail seulement s'il se lit) */
+  if(T==='canape_angle'){ /* l'angle : le dossier court sur deux côtés, un accoudoir au bout, la méridienne en retour (à droite ; it.retour 'g' : à gauche) */
+    ctx.save();if(it.retour==='g')ctx.scale(-1,1);
+    const pd=Math.min(1.0,h*0.6),pw=Math.min(1.0,w*0.42),dd=Math.min(0.22,pd*0.28),ac=Math.min(0.2,w*0.1),gp=0.015;
+    ctx.beginPath();ctx.moveTo(-w/2,-h/2);ctx.lineTo(w/2,-h/2);ctx.lineTo(w/2,h/2);ctx.lineTo(w/2-pw,h/2);ctx.lineTo(w/2-pw,-h/2+pd);ctx.lineTo(-w/2,-h/2+pd);ctx.closePath();plein();
+    ctx.beginPath();ctx.rect(-w/2+ac,-h/2,w-ac,dd);plein(TEINTE);ctx.beginPath();ctx.rect(w/2-dd,-h/2+dd,dd,h-dd);plein(TEINTE);rr(-w/2,-h/2,ac,pd,Math.min(0.08,ac*0.45));plein(TEINTE);
+    const xa=-w/2+ac+gp,xb=w/2-pw-gp,n=Math.max(1,Math.round((xb-xa)/0.75)),sw=(xb-xa-(n-1)*gp)/n,sy=-h/2+dd+gp,sh=pd-dd-gp-0.03;
+    for(let i=0;i<n;i++){rr(xa+i*(sw+gp),sy,sw,sh,Math.min(0.05,sw*0.15));plein();}
+    rr(w/2-pw+gp,sy,pw-dd-2*gp,h-dd-gp-0.03,0.05);plein();ctx.restore();}
+  if(T==='chaise')chaise(0,0,Math.PI,w,h); /* le dossier côté mur */
+  if(T==='table_ronde'){ /* les chaises réparties autour, rentrées sous le plateau rond (ovale si on l'étire) */
+    const n=nbChaisesRonde(w,h),cd=0.4;
+    ctx.save();ctx.beginPath();ctx.rect(-w/2-2,-h/2-2,w+4,h+4);ctx.ellipse(0,0,w/2,h/2,0,0,7);ctx.clip('evenodd');
+    for(let i=0;i<n;i++){const a=i/n*Math.PI*2+Math.PI/2;chaise(Math.cos(a)*(w/2+cd/2-0.1),Math.sin(a)*(h/2+cd/2-0.1),a-Math.PI/2,0.42,cd);}
+    ctx.restore();ctx.beginPath();ctx.ellipse(0,0,w/2,h/2,0,0,7);plein();}
+  if(T==='chevet'&&vu(0.05)){leger();rond(0,0,Math.min(w,h)*0.26);ctx.stroke();fin();} /* la lampe */
+  if(T==='commode'||T==='buffet'){ /* la façade : les tiroirs d'une commode, les portes d'un buffet */
+    const ep=Math.min(0.035,h*0.07),nP=T==='buffet'?Math.max(2,Math.round(w/0.5)):1;trait(-w/2,h/2-ep,w/2,h/2-ep);for(let i=1;i<nP;i++){const x=-w/2+w*i/nP;trait(x,h/2-ep,x,h/2);}
+    if(T==='commode'&&vu(0.03)){leger();[-0.25,0.25].forEach(j=>trait(j*w-0.05,h/2-ep-0.03,j*w+0.05,h/2-ep-0.03));fin();}}
+  if(T==='table_basse'&&vu(0.04)){leger();rr(-w/2+0.05,-h/2+0.05,w-0.1,h-0.1,0.02);ctx.stroke();fin();}
+  if(T==='meuble_tv'){const sw=Math.min(w*0.8,1.4),ye=-h/2+Math.min(0.08,h*0.2);rr(-sw/2,ye,sw,Math.min(0.045,h*0.14),0.012);plein(TEINTE);} /* l'écran, fin, au fond */
+  if(T==='bibliotheque'&&vu(0.05)){leger();const nb=Math.max(1,Math.round(w/0.45));for(let i=1;i<nb;i++){const x=-w/2+w*i/nb;trait(x,-h/2,x,h/2);}trait(-w/2,-h/2,w/2,h/2);fin();} /* ses montants, et la diagonale d'un meuble haut */
+  if(T==='meuble'){ /* sur mesure : son nom s'il en a un (droit, à une taille qui tient dedans), sinon la diagonale d'un volume */
+    const nom=String(it.nom||'').trim(),couche=Math.abs(Math.cos(it.rot||0))>0.7;
+    if(nom)code(nom,0,0,Math.min(0.2,(couche?h:w)*0.5,(couche?w:h)*1.5/Math.max(4,nom.length)));else if(vu(0.05)){leger();trait(-w/2,-h/2,w/2,h/2);fin();}}
   if(T==='escalier'){ctx.lineWidth=px(1.25);ctx.strokeStyle=C;const G=stairGeom(it,L());ctx.fillStyle='rgba(255,255,255,.85)';
     const HC=G.rects.find(r=>r.circle);if(HC){const R=HC.w/2;ctx.beginPath();ctx.arc(0,0,R,0,7);ctx.fill();ctx.stroke();ctx.beginPath();ctx.arc(0,0,0.08,0,7);ctx.stroke();const a0=Math.PI/2,st=HC.tour/HC.n;for(let i=0;i<=HC.n;i++){const a=a0+st*i;ctx.beginPath();ctx.moveTo(Math.cos(a)*0.08,Math.sin(a)*0.08);ctx.lineTo(Math.cos(a)*R,Math.sin(a)*R);ctx.stroke();}
       const rf=R*0.67;ctx.beginPath();ctx.arc(0,0,rf,a0,a0+HC.tour*0.97);ctx.stroke();const ae=a0+HC.tour*0.97,e={x:Math.cos(ae)*rf,y:Math.sin(ae)*rf},tg=ae+Math.PI/2;ctx.beginPath();ctx.moveTo(e.x-Math.cos(tg-0.5)*0.16,e.y-Math.sin(tg-0.5)*0.16);ctx.lineTo(e.x,e.y);ctx.lineTo(e.x-Math.cos(tg+0.5)*0.16,e.y-Math.sin(tg+0.5)*0.16);ctx.stroke();ctx.beginPath();ctx.arc(Math.cos(a0)*rf,Math.sin(a0)*rf,0.05,0,7);ctx.fillStyle=C;ctx.fill();ctx.restore();return;}
@@ -7825,7 +7868,7 @@ function renderPanelBrut(){pruneEmptyTexts();if(ficheTemp&&!sel)replierApresFich
     const d=ITEMS[itemType];
     h+=`<div class="ptitle">Équipements</div>`
     +modeEmploi(['Une tuile par modèle : change de famille, ou cherche par nom («\u00a0toilettes\u00a0»).','Clique près d\'un mur : l\'équipement s\'y colle tout seul.','<kbd>R</kbd> le pivote, glisser le déplace ; sa fiche s\'ouvre ici.']) /* D65 : la consigne « choisis d'abord un modèle » n'est dite qu'une fois, dans la barre d'état */
-    +`<div class="ph">Modèle choisi</div>`+(d?propModele('equipement',itemType,estPlanFinal()?(isFurniture(itemType)?'Mobilier : pour te repérer':d.elec?'Point électrique':''):isFurniture(itemType)?'Mobilier : pour te repérer, non chiffré':d.elec?'Point électrique : chiffré en vue '+nomVue('projet'):'Chiffré quand il est ajouté en vue '+nomVue('projet'))
+    +`<div class="ph">Modèle choisi</div>`+(d?propModele('equipement',itemType,estPlanFinal()?(isFurniture(itemType)?'Mobilier non chiffré : il montre la place prise':d.elec?'Point électrique':''):isFurniture(itemType)?'Mobilier non chiffré : il montre la place prise':d.elec?'Point électrique : chiffré en vue '+nomVue('projet'):'Chiffré quand il est ajouté en vue '+nomVue('projet'))
       :`<div class="mprop vide"><span class="mpt"><b>Aucun</b><small>${estPlanFinal()?'ses dimensions s\'afficheront ici':'ses dimensions et son chiffrage s\'afficheront ici'}</small></span></div>`) /* D65 : un état vide neutre, qui dit autre chose que la consigne */
     +`<div class="tip">${ico('eclair','lead')}${estPlanFinal()?'':`En vue <b>${nomVue('projet')}</b>, les points électriques et le chauffage que tu ajoutes sont <b>comptés dans le budget</b> (prises, interrupteurs, lumières, radiateurs). `}Minimum de la norme électrique NF C 15-100 : 3 prises par chambre, 6 en cuisine, 1 point lumineux par pièce.</div>`;
   } else if(tool==='cote'){
@@ -8011,10 +8054,14 @@ function renderSelection(lv){
     <div class="tip aidegeste">Glisse l'un d'eux : tout le groupe suit · flèches pour ajuster · <kbd>Maj</kbd>+clic ajoute ou retire un élément · <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>V</kbd> copie-colle le groupe.</div>`;
   }
   else if(sel.kind==='item'){const it=lv.items.find(i=>i.id===sel.id);if(!it){sel=null;return renderOverview(lv);}const def=ITEMS[it.type];const above=state.levels[state.cur+1];
-    h+=`<div class="ptitle">${def.label}</div><div class="psub aidegeste">Glisse pour déplacer · poignée ronde ou <b>R</b> pour pivoter.</div>
+    h+=`<div class="ptitle">${it.type==='meuble'&&it.nom?esc(it.nom):def.label}</div><div class="psub aidegeste">Glisse pour déplacer · poignée ronde ou <b>R</b> pour pivoter.</div>
     ${it.type!=='escalier'?`<div class="row"><label>${structOf(it)==='poutre'?'Portée':structOf(it)==='poteau'?'Section · côté A':'Largeur'}</label><span><input class="fin n" type="number" step="0.05" min="0.1" value="${it.w.toFixed(2)}" onchange="setItemProp('w',+this.value)"> m</span></div>
     <div class="row"><label>${structOf(it)==='poutre'?'Largeur de section':structOf(it)==='poteau'?'Section · côté B':'Profondeur'}</label><span><input class="fin n" type="number" step="0.05" min="0.1" value="${it.h.toFixed(2)}" onchange="setItemProp('h',+this.value)"> m</span></div>`:''}
+    ${estMobilier(it.type)?`<div class="row"><label>Hauteur</label><span><input class="fin n" type="number" step="0.05" min="0.1" max="${MOB_HT_MAX}" value="${mobHaut(it).toFixed(2)}" onchange="setItemHaut(+this.value)"> m</span></div>`:''}
     <div class="row"><label>Angle</label><span><input class="fin n" type="number" step="15" min="-360" max="360" value="${Math.round(it.rot*180/Math.PI)}" onchange="setItemRot(this.value)"> °</span></div>
+    ${it.type==='canape_angle'?`<div class="ph mt">Retour de l'angle</div><div class="seg"><button class="${it.retour==='g'?'':'on'}" aria-pressed="${it.retour!=='g'}" onclick="setItemChoix('retour','d')">À droite</button><button class="${it.retour==='g'?'on':''}" aria-pressed="${it.retour==='g'}" onclick="setItemChoix('retour','g')">À gauche</button></div>`:''}
+    ${it.type==='meuble'?`<label class="pfl" style="margin-top:10px">Nom du meuble<input class="fin" type="text" maxlength="24" value="${esc(it.nom||'')}" placeholder="ex. piano, vaisselier" onchange="setItemNom(this.value)"></label>`:''}
+    ${estMobilier(it.type)?`<div class="tip" style="margin-top:10px"><b>Mobilier non chiffré.</b> Il montre la place prise : ${uLL(it.w,it.h)} au sol, soit ${uNum2(it.w*it.h,2)} ${uU2()}, sur ${uL(mobHaut(it))} de haut. Ses trois dimensions se règlent ici.</div>`:''}
     ${blocDecisionExistant('item',k=>`setItemProp('st','${k}')`,ist(it),`Ce que tu décides de cet équipement.`)}
     ${mode()==='projet'?`<div class="ph mt">Décision</div>${segEtat('item',ist(it),k=>`setItemProp('st','${k}')`)}`:''}
     ${ist(it)==='demolir'?`<div class="tip" style="margin-top:10px">Cet équipement part : <b>rien à préciser dessus</b>. Sa dépose apparaît dans le suivi, sans être comptée dans le budget.</div>`:''}
@@ -8598,7 +8645,7 @@ function setItemsEtat(val){const ids=new Set(selectedItems().map(i=>i.id));histo
    barrait le plan. Au-delà de la borne du modèle, rien ne change, la valeur d'avant revient et le message propose les
    centimètres (« 140 m ? Tu voulais peut-être 1,40 m »). Bornes : 3 fois le modèle (1 m de plus au moins), 15 m pour la
    portée d'une poutre ; une ouverture : 6 m de large, 3,5 m de haut. */
-function borneDim(genre,o,k){if(genre==='opening')return k==='h'?3.5:6;const d=ITEMS[o.type]||{};if(o.type==='poutre'&&k==='w')return 15;const m=k==='h'?(d.h||1):(d.w||1);return Math.max(m*3,m+1);}
+function borneDim(genre,o,k){if(genre==='opening')return k==='h'?3.5:6;const d=ITEMS[o.type]||{};if(o.type==='poutre'&&k==='w')return 15;if(o.type==='meuble')return 6; /* D84 : un meuble sur mesure, jusqu'à 6 m */const m=k==='h'?(d.h||1):(d.w||1);return Math.max(m*3,m+1);}
 function dimHorsBorne(genre,o,k,val,poser){if(k!=='w'&&k!=='h')return false;const x=+val,max=borneDim(genre,o,k);if(!(x>max))return false;
   const cm=x/100,ok=cm>=0.1&&cm<=max;renderPanel();
   toast(`${uL(x)} ? C'est plus que ${uL(max)} : rien n'a changé.`+(ok?` Tu voulais peut-être ${uL(cm)}.`:''),false,ok?{action:'Mettre '+uL(cm),fn:()=>poser(cm)}:undefined);return true;}
@@ -8607,6 +8654,14 @@ function setItemProp(k,val){const it=L().items.find(i=>i.id===sel.id);if(it&&dim
    nature du point lumineux. C'est l'objet qui lève l'ambiguïté entre deux postes du catalogue,
    pas une règle cachée. `setItemProp` force un nombre : il ne peut pas les stocker. */
 function setItemChoix(k,val){const it=L().items.find(i=>i.id===sel.id);if(!it)return;history.push(snapshot());it[k]=val;afterChange();}
+/* D84 · la hauteur d'un meuble (pour la vue 3D) : de 10 cm à 3 m ; revenue à la hauteur courante, elle ne s'enregistre plus */
+function setItemHaut(val){const it=sel&&L().items.find(i=>i.id===sel.id);if(!it||!estMobilier(it.type))return;const x=+val;
+  if(!(x>=0.1&&x<=MOB_HT_MAX)){renderPanel();toast(`Un meuble fait de ${uL(0.1)} à ${uL(MOB_HT_MAX)} de haut : rien n'a changé.`);return;}
+  history.push(snapshot());if(Math.abs(x-MOB_HT[it.type])<0.005)delete it.ht;else it.ht=+x.toFixed(2);afterChange();}
+function setItemNom(val){const it=sel&&L().items.find(i=>i.id===sel.id);if(!it||it.type!=='meuble')return;const t=String(val||'').replace(/\s+/g,' ').trim().slice(0,24).trim();
+  if(t===(it.nom||''))return;history.push(snapshot());if(t)it.nom=t;else delete it.nom;afterChange();}
+/* autant de chaises que le tour de la table en accueille (2 à 8), en 2D comme en 3D */
+function nbChaisesRonde(w,h){return Math.max(2,Math.min(8,Math.round(Math.PI*(w+h)/2/0.85)));}
 function setRoomSol(k,val){const r=L().rooms.find(r=>r.id===sel.id);if(!r)return;history.push(snapshot());r.sol=r.sol||{};retirerFusion(r,'sol');
   if(k==='chape'){r.sol.chape=val||null;if(val==='liquide')r.sol.ragreage=false;}
   else if(k==='ragreage')r.sol.ragreage=!!val;
@@ -10152,7 +10207,7 @@ const V3_FOV={maquette:32,visite:68};
    façade) ; en marchant droit devant, la sonde arrête à 45 cm d'un mur ; un clic au sol s'arrête à 60 cm du mur au-delà ;
    une entrée en visite se fait à 50 cm des murs au moins, hors des meubles. Les meubles hauts arrêtent aux genoux. */
 const V3_POLAIRE=Math.PI*0.40,V3_FACE=0.45,V3_ARRIVEE=0.6,V3_LIBRE=0.5;
-const V3_MEUBLES=['lit','lit1','armoire','frigo','ilot','plan','evier','lave_vaisselle','lave_linge','baignoire','canape','table','bureau','vasque2','poele','cumulus','chaudiere'];
+const V3_MEUBLES=['lit','lit1','armoire','frigo','ilot','plan','evier','lave_vaisselle','lave_linge','baignoire','canape','table','bureau','vasque2','poele','cumulus','chaudiere','chevet','commode','canape_angle','fauteuil','table_basse','meuble_tv','table_ronde','buffet','bibliotheque','meuble'];
 /* D74 · la lumière (rendu filmique ACES) : un ciel, un soleil qui suit la caméra en vue aérienne, et deux lumières d'appoint
    sans ombre, d'azimuts différents, pour que deux murs d'orientations différentes n'aient jamais la même valeur */
 const V3_LUM={maquette:{ciel:0.65,soleil:1.3,appoint:[0.12,0.12]},visite:{ciel:1.38,soleil:0.6,appoint:[0.55,0.55]},expo:1.0,appointDir:[[0,20],[180,20]],soleilEl:50};
@@ -10918,6 +10973,10 @@ function v3Equipement(B,it,lv,i,y0,H,haut,coupe){
   const T=it.type,d=ITEMS[T];if(!d)return;
   const w=it.w||d.w,h=it.h||d.h,W=w/2,D=h/2,sol=i?0.012:0.003,Hc=H-sol,R=v3Repere(it.x,it.y,it.rot,y0+sol,coupe==null?null:coupe-sol);
   const P=(k,x0,x1,b0,b1,z0,z1)=>v3Pave(B,k,R,x0,x1,b0,b1,z0,z1),C=(k,poly,z0,z1,lisse)=>v3Colonne(B,k,R,poly,z0,z1,lisse);
+  /* D84 · un meuble à SA hauteur : ses volumes s'étirent de (hauteur réglée / hauteur courante). Lecture seule de it.ht ;
+     sans réglage, kz = 1 : rien ne bouge. Les chaises d'une table et le fauteuil d'un bureau gardent leur taille. */
+  const kz=estMobilier(T)?mobHaut(it)/MOB_HT[T]:1,Pm=(k,x0,x1,b0,b1,z0,z1)=>P(k,x0,x1,b0,b1,z0*kz,z1*kz),Cm=(k,poly,z0,z1,lisse)=>C(k,poly,z0*kz,z1*kz,lisse);
+  const pieds=(k,dx,dy,e,z1)=>[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>Pm(k,a*(W-dx)-e,a*(W-dx)+e,b*(D-dy)-e,b*(D-dy)+e,0,z1));
   if(d.elec){ /* les points électriques : de petits repères discrets (leur genre à part, « repere »), à leur hauteur */
     if(T==='lumiere'){if(v3.mode!=='visite')return; /* D74 : vus d'en haut, les points lumineux du plafond flottaient à 2,50 m (des points blancs sur le sol) : la visite seule les montre */
       const l=it.lum||'spot';if(l==='suspension'){P('rep:noir',-0.004,0.004,-0.004,0.004,Hc-0.62,Hc);C('rep:blanc',v3Rond(0,0,0.17,16),Hc-0.8,Hc-0.62,1);}
@@ -10962,19 +11021,51 @@ function v3Equipement(B,it,lv,i,y0,H,haut,coupe){
   case 'clim':{const z0=Math.min(2.0,Hc-0.32);P('eq:electro',-W,W,-D,D,z0,z0+0.28);P('eq:creux',-W+0.05,W-0.05,D,D+0.003,z0+0.03,z0+0.07);break;}
   case 'pac_ext':{P('eq:gris',-W,W,-D,D,0.06,0.72);[-1,1].forEach(j=>P('eq:anthracite',j*W*0.8-0.03,j*W*0.8+0.03,-D,D,0,0.06));v3Profil(B,'eq:anthracite',R,v3Rond(-w*0.18,0.4,Math.min(0.26,h*0.75),20),D,D+0.012);break;}
   case 'lit':case 'lit1':{const deux=T==='lit';
-    [[-W+0.05,D-0.05],[W-0.05,D-0.05]].forEach(([x,y])=>P('eq:bois',x-0.03,x+0.03,y-0.03,y+0.03,0,0.08));
-    P('eq:bois',-W,W,-D+0.06,D,0.08,0.3);P('eq:bois',-W,W,-D,-D+0.06,0,0.95);P('eq:linge',-W+0.02,W-0.02,-D+0.07,D-0.02,0.3,0.52);
-    (deux?[-w*0.24,w*0.24]:[0]).forEach(x=>{const pw=deux?w*0.42:w*0.8;C('eq:linge',v3RectArr(x-pw/2,-D+0.09,x+pw/2,-D+0.4,0.06),0.52,0.63);});
-    P('eq:couette',-W-0.012,W+0.012,-D+0.55,D+0.012,0.36,0.57);break;}
-  case 'armoire':{P('eq:armoire',-W,W,-D,D,0,2.0);const n=Math.max(2,Math.round(w/0.5));
-    for(let q=1;q<n;q++){const x=-W+w*q/n;P('eq:creux',x-0.003,x+0.003,D,D+0.003,0.04,1.96);}
-    for(let q=0;q<n;q++){const x=-W+w*(q+0.5)/n+(q%2?-1:1)*(w/n/2-0.06);P('eq:chrome',x-0.008,x+0.008,D,D+0.03,0.95,1.2);}break;}
-  case 'canape':{[[-W+0.06,-D+0.06],[W-0.06,-D+0.06],[-W+0.06,D-0.06],[W-0.06,D-0.06]].forEach(([x,y])=>P('eq:bois',x-0.025,x+0.025,y-0.025,y+0.025,0,0.06));
-    P('eq:tissu',-W+0.2,W-0.2,-D+0.2,D-0.02,0.06,0.4);P('eq:tissu',-W,W,-D,-D+0.22,0.06,0.82);P('eq:tissu',-W,-W+0.2,-D,D,0.06,0.62);P('eq:tissu',W-0.2,W,-D,D,0.06,0.62);
-    const n=w>1.7?3:2,lc=(w-0.4)/n;for(let q=0;q<n;q++)P('eq:tissu',-W+0.2+q*lc+0.006,-W+0.2+(q+1)*lc-0.006,-D+0.22,D-0.02,0.4,0.46);break;}
-  case 'table':{P('eq:bois',-W,W,-D,D,0.72,0.75);[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>P('eq:bois',a*(W-0.08)-0.03,a*(W-0.08)+0.03,b*(D-0.08)-0.03,b*(D-0.08)+0.03,0,0.72));
+    [[-W+0.05,D-0.05],[W-0.05,D-0.05]].forEach(([x,y])=>Pm('eq:bois',x-0.03,x+0.03,y-0.03,y+0.03,0,0.08));
+    Pm('eq:bois',-W,W,-D+0.06,D,0.08,0.3);Pm('eq:bois',-W,W,-D,-D+0.06,0,0.95);Pm('eq:linge',-W+0.02,W-0.02,-D+0.07,D-0.02,0.3,0.52);
+    (deux?[-w*0.24,w*0.24]:[0]).forEach(x=>{const pw=deux?w*0.42:w*0.8;Cm('eq:linge',v3RectArr(x-pw/2,-D+0.09,x+pw/2,-D+0.4,0.06),0.52,0.63);});
+    Pm('eq:couette',-W-0.012,W+0.012,-D+0.55,D+0.012,0.36,0.57);break;}
+  case 'armoire':{Pm('eq:armoire',-W,W,-D,D,0,2.0);const n=Math.max(2,Math.round(w/0.5));
+    for(let q=1;q<n;q++){const x=-W+w*q/n;Pm('eq:creux',x-0.003,x+0.003,D,D+0.003,0.04,1.96);}
+    for(let q=0;q<n;q++){const x=-W+w*(q+0.5)/n+(q%2?-1:1)*(w/n/2-0.06);Pm('eq:chrome',x-0.008,x+0.008,D,D+0.03,0.95,1.2);}break;}
+  case 'canape':case 'fauteuil':{const ac=T==='fauteuil'?Math.min(0.16,w*0.2):0.2,dd=T==='fauteuil'?Math.min(0.2,h*0.25):0.22; /* le fauteuil : un canapé à une place, aux accoudoirs plus fins */
+    [[-W+0.06,-D+0.06],[W-0.06,-D+0.06],[-W+0.06,D-0.06],[W-0.06,D-0.06]].forEach(([x,y])=>Pm('eq:bois',x-0.025,x+0.025,y-0.025,y+0.025,0,0.06));
+    Pm('eq:tissu',-W+ac,W-ac,-D+ac,D-0.02,0.06,0.4);Pm('eq:tissu',-W,W,-D,-D+dd,0.06,0.82);Pm('eq:tissu',-W,-W+ac,-D,D,0.06,0.62);Pm('eq:tissu',W-ac,W,-D,D,0.06,0.62);
+    const n=T==='fauteuil'?1:w>1.7?3:2,lc=(w-2*ac)/n;for(let q=0;q<n;q++)Pm('eq:tissu',-W+ac+q*lc+0.006,-W+ac+(q+1)*lc-0.006,-D+dd,D-0.02,0.4,0.46);break;}
+  case 'canape_angle':{ /* l'angle : deux dossiers, un accoudoir au bout, l'assise et la méridienne (le retour à droite, ou à gauche) */
+    const sg=it.retour==='g'?-1:1,pd=Math.min(1.0,h*0.6),pw=Math.min(1.0,w*0.42),dd=0.22,ac=0.2,X=(k,a,b,ya,yb,za,zb)=>Pm(k,Math.min(sg*a,sg*b),Math.max(sg*a,sg*b),ya,yb,za,zb);
+    X('eq:tissu',-W,W,-D,-D+dd,0.06,0.82);X('eq:tissu',W-dd,W,-D+dd,D,0.06,0.82);X('eq:tissu',-W,-W+ac,-D+dd,-D+pd,0.06,0.62);
+    X('eq:tissu',-W+ac,W-pw,-D+dd,-D+pd-0.02,0.06,0.4);X('eq:tissu',W-pw,W-dd,-D+dd,D-0.02,0.06,0.4);
+    const n=Math.max(1,Math.round((w-ac-pw)/0.75)),lc=(w-ac-pw)/n;for(let q=0;q<n;q++)X('eq:tissu',-W+ac+q*lc+0.006,-W+ac+(q+1)*lc-0.006,-D+dd,-D+pd-0.02,0.4,0.46);
+    X('eq:tissu',W-pw+0.006,W-dd,-D+dd,D-0.02,0.4,0.46);
+    [[-W+0.06,-D+0.06],[W-0.06,-D+0.06],[-W+0.06,-D+pd-0.06],[W-0.06,D-0.06],[W-pw+0.06,D-0.06]].forEach(([x,y])=>X('eq:bois',x-0.025,x+0.025,y-0.025,y+0.025,0,0.06));break;}
+  case 'chevet':{pieds('eq:bois',0.04,0.04,0.015,0.12);Pm('eq:bois',-W,W,-D,D,0.12,0.5);Pm('eq:creux',-W+0.03,W-0.03,D,D+0.003,0.3,0.306);Pm('eq:chrome',-0.04,0.04,D,D+0.02,0.38,0.395);break;}
+  case 'commode':{Pm('eq:anthracite',-W+0.03,W-0.03,-D+0.03,D-0.03,0,0.08);Pm('eq:armoire',-W,W,-D,D,0.08,0.83);Pm('eq:bois',-W-0.01,W+0.01,-D,D+0.015,0.83,0.85);
+    [0.33,0.58].forEach(z=>Pm('eq:creux',-W+0.01,W-0.01,D,D+0.003,z,z+0.006));[0.2,0.455,0.705].forEach(z=>[-0.5,0.5].forEach(j=>Pm('eq:chrome',j*W-0.05,j*W+0.05,D,D+0.02,z,z+0.012)));break;}
+  case 'buffet':{pieds('eq:bois',0.06,0.06,0.02,0.14);Pm('eq:armoire',-W,W,-D,D,0.14,0.87);Pm('eq:bois',-W-0.01,W+0.01,-D,D+0.015,0.87,0.9);const n=Math.max(2,Math.round(w/0.5));
+    for(let q=1;q<n;q++){const x=-W+w*q/n;Pm('eq:creux',x-0.003,x+0.003,D,D+0.003,0.16,0.85);}
+    for(let q=0;q<n;q++){const x=-W+w*(q+0.5)/n+(q%2?-1:1)*(w/n/2-0.06);Pm('eq:chrome',x-0.008,x+0.008,D,D+0.03,0.5,0.62);}break;}
+  case 'table_basse':{Pm('eq:bois',-W,W,-D,D,0.36,0.4);pieds('eq:bois',0.06,0.06,0.025,0.36);Pm('eq:bois',-W+0.06,W-0.06,-D+0.06,D-0.06,0.12,0.14);break;}
+  case 'meuble_tv':{const top=0.5*kz,sw=Math.min(w*0.8,1.4),ye=-D+Math.min(0.08,h*0.2);pieds('eq:bois',0.06,0.06,0.02,0.1);Pm('eq:bois',-W,W,-D,D,0.1,0.5);
+    const n=Math.max(2,Math.round(w/0.55));for(let q=1;q<n;q++){const x=-W+w*q/n;Pm('eq:creux',x-0.003,x+0.003,D,D+0.003,0.12,0.48);}
+    P('eq:anthracite',-0.14,0.14,Math.max(-D,ye-0.04),Math.min(D,ye+0.09),top,top+0.015);P('eq:anthracite',-0.02,0.02,ye+0.01,ye+0.03,top+0.015,top+0.07);P('eq:anthracite',-sw/2,sw/2,ye,ye+0.035,top+0.07,top+0.07+sw*0.56);break;} /* l'écran, posé dessus */
+  case 'table_ronde':{const ov=(kx,ky,nb)=>{const Q=[];for(let q=0;q<nb;q++){const a=q/nb*Math.PI*2;Q.push([Math.cos(a)*kx,Math.sin(a)*ky]);}return Q;};
+    Cm('eq:bois',ov(W,D,28),0.72,0.75,1);Cm('eq:bois',v3Rond(0,0,0.05,10),0.03,0.72,1);Cm('eq:bois',ov(Math.min(0.3,W*0.5),Math.min(0.3,D*0.5),16),0,0.03,1);
+    /* les chaises de la 2D, tournées vers le centre : chacune dans son propre repère (rien n'est écrit) */
+    const n=nbChaisesRonde(w,h),cr=Math.cos(it.rot||0),sr=Math.sin(it.rot||0);
+    for(let q=0;q<n;q++){const a=q/n*Math.PI*2+Math.PI/2,cx=Math.cos(a)*(W+0.1),cy=Math.sin(a)*(D+0.1),Rc=v3Repere(it.x+cx*cr-cy*sr,it.y+cx*sr+cy*cr,(it.rot||0)+a-Math.PI/2,y0+sol,coupe==null?null:coupe-sol);
+      v3Chaise((k,x0,x1,b0,b1,z0,z1)=>v3Pave(B,k,Rc,x0,x1,b0,b1,z0,z1),0,0.21,-1);}break;}
+  case 'chaise':{pieds('eq:bois',0.03,0.03,0.015,0.43);Pm('eq:bois',-W,W,-D,D,0.43,0.47);Pm('eq:bois',-W,W,-D,-D+0.03,0.47,0.88);break;}
+  case 'bibliotheque':{const e=0.025,Ht=2.0,nv=Math.max(1,Math.round(w/0.45)),lt=(w-e)/nv,LIVRES=['eq:couette','eq:linge','eq:tissu'];
+    Pm('eq:bois',-W,W,-D,-D+0.012,0,Ht);Pm('eq:bois',-W,W,-D+0.012,D,0,0.08);Pm('eq:bois',-W,W,-D+0.012,D,Ht-e,Ht);
+    for(let q=0;q<=nv;q++){const x=-W+q*lt;Pm('eq:bois',x,x+e,-D+0.012,D,0.08,Ht-e);}
+    for(let z=0.42;z<Ht-0.2;z+=0.34)Pm('eq:bois',-W+e,W-e,-D+0.012,D-0.01,z,z+0.02);
+    for(let q=0;q<nv;q++)for(let r=0;r<5;r++){const zb=r?0.1+r*0.34:0.08,x=-W+q*lt+e+0.02,lb=(lt-e-0.04)*(0.55+0.15*((q+r)%3));
+      Pm(LIVRES[(q+r)%3],x,x+lb,-D+0.03,D-0.04,zb,zb+0.22+0.03*((q+2*r)%3));}break;} /* quelques livres sur chaque tablette */
+  case 'meuble':{Pm('eq:armoire',-W,W,-D,D,0,MOB_HT.meuble);break;} /* sur mesure : son volume, à ses trois dimensions */
+  case 'table':{Pm('eq:bois',-W,W,-D,D,0.72,0.75);[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>Pm('eq:bois',a*(W-0.08)-0.03,a*(W-0.08)+0.03,b*(D-0.08)-0.03,b*(D-0.08)+0.03,0,0.72));
     [-w*0.28,0,w*0.28].forEach(x=>{v3Chaise(P,x,-D-0.28,1);v3Chaise(P,x,D+0.28,-1);});break;} /* les chaises de la 2D, trois de chaque côté */
-  case 'bureau':{P('eq:bois',-W,W,-D,D,0.72,0.75);P('eq:bois',-W,-W+0.03,-D,D,0,0.72);P('eq:bois',W-0.03,W,-D,D,0,0.72);P('eq:bois',-W+0.03,W-0.03,-D,-D+0.02,0.35,0.72);
+  case 'bureau':{Pm('eq:bois',-W,W,-D,D,0.72,0.75);Pm('eq:bois',-W,-W+0.03,-D,D,0,0.72);Pm('eq:bois',W-0.03,W,-D,D,0,0.72);Pm('eq:bois',-W+0.03,W-0.03,-D,-D+0.02,0.35,0.72);
     const yc=D+0.285;C('eq:anthracite',v3Rond(0,yc,0.24,12),0.03,0.05,1);C('eq:anthracite',v3Rond(0,yc,0.025,8),0.05,0.42,1);C('eq:tissu',v3Rond(0,yc,0.23,14),0.42,0.49,1);P('eq:tissu',-0.2,0.2,D+0.47,D+0.52,0.52,0.98);break;}
   case 'escalier':{const up=state.levels[i+1],mt=up?(v3.altitudes[i+1]+0.012)-(y0+sol):stairCalc(it,lv).rise;
     /* D74 : en visite, la volée monte entière jusqu'au plancher du dessus (elle n'est plus tranchée au plafond) */

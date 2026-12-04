@@ -907,6 +907,57 @@ t["D75 · ni nom du plan, ni note, ni annotation, ni produit dans le lien"] = !!
   t["D83 · relu par le site : l'extrait passe le schéma et égale extraitPlanNeuf(contratPlan()), clé pour clé"] = !!lu && lu.schema && lu.identiqueAuReferent;
   t[`D83 · relu par le site : les sols en m² (parquet ${lu?.maison?.sols?.parquet}, carrelage ${lu?.maison?.sols?.carrelage}) et la faïence mesurée (${lu?.maison?.faience} m²)`] = !!lu && lu.maison.sols?.parquet === 67.01 && lu.maison.sols?.carrelage === 26.65 && lu.maison.faience === d83.m2.mi;
   t["D83 · la faïence retirée, le plan est comme avant"] = d83.remis; }
+/* D84 · « rendu archi », étape 4 : le mobilier s'étoffe (17 meubles), il est marqué « non chiffré » (il montre la place prise),
+   et ses TROIS dimensions se règlent ; un meuble sur mesure porte un nom ; le canapé d'angle choisit son retour. */
+{ const d84 = await p.evaluate((MOTS) => {
+    const r = {}, lv = L(), fiche = () => document.getElementById("pbody").innerText, avant = JSON.stringify(state), selAvant = sel;
+    const T = FAM_EQUIP.find((f) => f[0] === "mobilier")[3], f0 = facesFor(lv, mode()).find((x) => x.room && x.room.type === "sejour"), c = f0 ? { x: f0.poly.reduce((a, q) => a + q.x, 0) / f0.poly.length, y: f0.poly.reduce((a, q) => a + q.y, 0) / f0.poly.length } : { x: 3, y: 3 };
+    r.types = T.length; r.declares = T.every((k) => ITEMS[k] && estMobilier(k) && isFurniture(k) && MOB_HT[k] > 0 && ITEM_NOM[k]);
+    r.vignettes = T.filter((k) => { const g = vignette("equipement", k, 54, 30); return g && g.url && g.url.length > 200; }).length;
+    r.tips = T.every((k) => /mobilier, non chiffré/.test(tipEquip(k)));
+    r.cherche = ["tele", "bahut", "sofa", "sur mesure", "etagere"].map((q) => listeEquip(sansAccent(q)).join("+"));
+    const poser = (ty) => { const d = ITEMS[ty], it = { id: uid(), type: ty, x: c.x, y: c.y, w: d.w, h: d.h, rot: 0 }; lv.items.push(it); return it; };
+    const mots = [], lire = (it, nom) => { sel = { kind: "item", id: it.id }; render(); const txt = fiche(); for (const [src, flags, n] of MOTS) if (new RegExp(src, flags).test(txt)) mots.push(n + " (" + nom + ")"); return txt; };
+    const tous = T.map(poser); draw();
+    r.fiches = T.filter((ty, i) => { const txt = lire(tous[i], ty); return /Largeur/.test(txt) && /Profondeur/.test(txt) && /Hauteur/.test(txt) && /Mobilier non chiffré\. Il montre la place prise/.test(txt) && /Ses trois dimensions se règlent ici/.test(txt); }).length;
+    const champs = () => [...document.querySelectorAll("#pbody .row")].filter((x) => x.querySelector("input")).map((x) => x.querySelector("label")?.textContent + "=" + x.querySelector("input").value);
+    const m = tous[T.indexOf("meuble")]; let txt = lire(m, "meuble");
+    r.defaut = champs().join(" ; "); r.emprise = /1,00 × 0,50 m au sol, soit 0,50 m², sur 0,90 m de haut/.test(txt);
+    setItemHaut(1.4); r.haut = m.ht === 1.4 && /sur 1,40 m de haut/.test(fiche());
+    setItemHaut(5); r.hautRefuse = m.ht === 1.4; setItemHaut(0.9); r.hautDefaut = !("ht" in m);
+    setItemProp("w", 5); setItemProp("h", 2); r.grand = m.w === 5 && m.h === 2 && /5,00 × 2,00 m au sol, soit 10,00 m²/.test(fiche());
+    setItemProp("w", 7); r.borne = m.w === 5;
+    setItemNom("  <b>Piano</b> à queue de concert très long  "); r.nom = m.nom; r.nomTitre = document.querySelector("#pbody .ptitle").textContent; r.nomSansBalise = !document.querySelector("#pbody .ptitle b");
+    setItemNom(""); r.nomVide = !("nom" in m) && document.querySelector("#pbody .ptitle").textContent === "Meuble sur mesure";
+    const ch = tous[T.indexOf("chevet")]; lire(ch, "chevet"); setItemProp("w", 5); r.chevetBorne = ch.w === ITEMS.chevet.w;
+    const ca = tous[T.indexOf("canape_angle")]; txt = lire(ca, "canape_angle");
+    r.retour = /Retour de l'angle/.test(txt) && [...document.querySelectorAll("#pbody .seg button")].filter((b) => /retour/.test(b.getAttribute("onclick") || "")).map((b) => b.textContent.trim() + (b.classList.contains("on") ? "*" : "")).join(" | ");
+    setItemChoix("retour", "g"); r.retourG = ca.retour === "g" && document.querySelector('#pbody .seg button.on[onclick*="retour"]')?.textContent.trim() === "À gauche";
+    lire(ca, "canape_angle (à gauche)"); draw();
+    const ar = tous[T.indexOf("armoire")]; lire(ar, "armoire"); r.sansNom = !/Nom du meuble/.test(fiche()) && !/Retour de l'angle/.test(fiche());
+    r.mots = mots;
+    r.taches = chantierTasks().length + chantierPrix().nb;
+    const eq = extraitConstruction().detailNiveaux.flatMap((n) => n.equipements).map((e) => e.type);
+    r.lien = !eq.some((ty) => isFurniture(ty));
+    r.calque = (() => { const on = layOn("mobilier"); return on && tous.every((it) => !itemHidden(it)); })();
+    for (const it of tous) lv.items.splice(lv.items.indexOf(it), 1);
+    state = JSON.parse(avant); migrerEtat(state); state.levels.forEach(syncRooms); sel = selAvant; history.length = 0; save(); render();
+    r.remis = JSON.stringify(state) === avant;
+    return r; }, MOTS.map(([re, nom]) => [re.source, re.flags, nom]));
+  if (LISTER) console.log("   D84", JSON.stringify(d84));
+  t[`D84 · la famille Mobilier propose 17 meubles (${d84.types}), tous déclarés (dimensions, hauteur, nom) et jamais chiffrés`] = d84.types === 17 && d84.declares;
+  t[`D84 · chacun a sa vignette dessinée (${d84.vignettes}/17) et son infobulle « mobilier, non chiffré »`] = d84.vignettes === 17 && d84.tips;
+  t[`D84 · la recherche trouve les mots de tous les jours (${d84.cherche.join(" | ")})`] = /meuble_tv/.test(d84.cherche[0]) && /buffet/.test(d84.cherche[1]) && /canape/.test(d84.cherche[2]) && /canape_angle/.test(d84.cherche[2]) && d84.cherche[3] === "meuble" && /bibliotheque/.test(d84.cherche[4]);
+  t[`D84 · la fiche de chaque meuble : Largeur, Profondeur, Hauteur, et « Mobilier non chiffré. Il montre la place prise » (${d84.fiches}/17)`] = d84.fiches === 17;
+  t[`D84 · le meuble sur mesure s'ouvre à ses dimensions courantes (${d84.defaut}) et dit sa place au sol, en m²`] = /Largeur=1\.00/.test(d84.defaut) && /Profondeur=0\.50/.test(d84.defaut) && /Hauteur=0\.90/.test(d84.defaut) && d84.emprise;
+  t["D84 · la hauteur se règle (1,40 m), une hauteur de 5 m est refusée, revenue à la hauteur courante elle ne s'enregistre plus"] = d84.haut && d84.hautRefuse && d84.hautDefaut;
+  t["D84 · un meuble sur mesure va jusqu'à 6 m (5 × 2 m acceptés, 7 m refusés) ; une table de chevet de 5 m est refusée"] = d84.grand && d84.borne && d84.chevetBorne;
+  t[`D84 · il porte un nom, coupé à 24 caractères, affiché sans jamais devenir du code (« ${d84.nom} ») ; vidé, il redevient « Meuble sur mesure »`] = d84.nom === "<b>Piano</b> à queue de" && d84.nomTitre === d84.nom && d84.nomSansBalise && d84.nomVide;
+  t[`D84 · le canapé d'angle choisit son retour (${d84.retour}) ; « À gauche » s'enregistre`] = d84.retour === "À droite* | À gauche" && d84.retourG;
+  t["D84 · ni nom ni retour d'angle sur un autre meuble (l'armoire)"] = d84.sansNom;
+  t[`D84 · les fiches des 17 meubles ne disent aucun mot du chantier${d84.mots.length ? " — " + [...new Set(d84.mots)].join(", ") : ""}`] = !d84.mots.length;
+  t["D84 · toujours ni tâche ni prix ; aucun meuble dans le lien vers le chiffrage de la maison"] = d84.taches === 0 && d84.lien;
+  t["D84 · le calque « Mobilier » les montre ; les meubles retirés, le plan est comme avant"] = d84.calque && d84.remis; }
 /* Fichier : juste après « Exporter le plan », à la souris puis au clavier */
 await cliquer(p, "#fichierBtn");
 t["D75 · Fichier : « Chiffrer cette maison » juste après « Exporter le plan », un lien du menu (menuitem)"] = await p.evaluate(() => { const a = document.getElementById("constructionBtn"); return a.getClientRects().length > 0 && a.previousElementSibling?.id === "exportBtn" && a.tagName === "A" && a.getAttribute("role") === "menuitem" && a.target === "_blank" && a.rel === "noopener" && /^Chiffrer cette maison/.test(a.textContent.trim()) && itemsMenu("fichier").includes(a); });

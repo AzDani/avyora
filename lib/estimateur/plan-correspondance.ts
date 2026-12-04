@@ -196,7 +196,11 @@ const TYPES_HUMIDES = new Set(["sdb", "sde"]);
 const APPAREILS_HUMIDES = new Set(["douche", "baignoire"]);
 
 /** Mobilier : de l'aménagement, jamais un travail. */
-const MOBILIER = new Set(["lit", "lit1", "armoire", "canape", "table", "bureau"]);
+const MOBILIER = new Set([
+  "lit", "lit1", "armoire", "canape", "table", "bureau",
+  // D84 : la bibliothèque de mobilier de l'éditeur s'est étoffée (toujours non chiffrée)
+  "chevet", "commode", "canape_angle", "fauteuil", "table_basse", "meuble_tv", "table_ronde", "chaise", "buffet", "bibliotheque", "meuble",
+]);
 
 /** Rôle d'ossature × matériau → poste du catalogue. Un poste par matériau, comme le catalogue
  *  distingue déjà « ouvrir un mur porteur » petite et grande : ce ne sont pas les mêmes prix. */
