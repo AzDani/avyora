@@ -1189,6 +1189,27 @@ if (reseau) {
     v3Echap(); const echap = pop.hidden && v3.ouvert; v3BasculerToitPop(true); v3BasculerDecor(true); const exclusif = pop.hidden && !document.getElementById("v3DecorPop").hidden; v3BasculerDecor(false);
     r["toit (D86) · Échap ferme le panneau sans quitter la 3D ; un seul panneau à la fois"] = echap && exclusif;
     v3RegleToit("sans"); setDecor("aucun"); return r; }));
+  /* D87 · le toit d'une maison en L (deux ailes de même largeur) : chaque aile a son toit, les faîtages se rejoignent à
+     l'angle à la même hauteur ; quatre pans : arêtiers aux angles saillants, noue à l'angle rentrant ; deux pans : un pignon
+     au bout de chaque aile. Mesuré par des rayons tirés d'en haut. Un rectangle garde le calcul d'avant. */
+  Object.assign(t, await p.evaluate(() => { const r = {}; closeModal();
+    chargerModele({ id: "essai-l", bien: "maison", name: "Essai en L", build(lv, W) { W([0, 0], [12, 0], "mur"); W([12, 0], [12, 15], "mur"); W([12, 15], [4, 15], "mur"); W([4, 15], [4, 8], "mur"); W([4, 8], [0, 8], "mur"); W([0, 8], [0, 0], "mur"); return [[0, 0, 12, 15, "sejour", "Carrelage"]]; } }, null, null, WORKFLOW_FINAL);
+    closeModal(); state.cur = 0; afterChange(); render(); if (!v3.ouvert) v3Ouvrir(); v3Construire();
+    const h = (x, y) => { const k = v3Viser([x, 60, y], [0, -1, 0]); return k ? k.p[1] : null; }, f = () => JSON.stringify(state);
+    v3RegleToit("quatrepans"); const F4 = v3ToitForme(), base = F4.base, att = F4.zb([6, 4]);
+    const q = { barre: h(6, 4), aile: h(8, 10.5), angle: h(8, 4), boutBarre: h(0.3, 4), boutAile: h(8, 14.7), creux: h(3, 9) };
+    r[`toit en L (D87) · quatre pans : le contour en L est découpé en ${F4.ortho} rectangles ; faîtages de la barre et de l'aile à la même hauteur (${(q.barre || 0).toFixed(2)} / ${(q.aile || 0).toFixed(2)} m, attendu ${att.toFixed(2)})`] = F4.ortho >= 2 && q.barre != null && q.aile != null && Math.abs(q.barre - q.aile) < 0.05 && Math.abs(F4.zb([8, 10.5]) - att) < 0.01 && q.barre >= att - 0.05 && q.barre <= att + 0.45;
+    r[`toit en L (D87) · quatre pans : les faîtages se rejoignent à l'angle (${(q.angle || 0).toFixed(2)} m), les bouts des ailes descendent en croupe (${(q.boutBarre || 0).toFixed(2)} / ${(q.boutAile || 0).toFixed(2)} m)`] = q.angle != null && Math.abs(q.angle - q.barre) < 0.05 && q.boutBarre < base + 1 && q.boutAile < base + 1;
+    r[`toit en L (D87) · le creux du L reste à ciel ouvert (${q.creux == null ? "rien" : q.creux.toFixed(2) + " m"})`] = q.creux == null || q.creux < 0.5;
+    let trous = 0; for (let x = 0.5; x < 12; x += 1) for (let y = 0.5; y < 15; y += 1) { if (x < 4 && y > 8) continue; const z = h(x, y), zb = F4.zb([x, y]); if (z == null || z < zb - 0.05 || z > zb + 0.45) trous++; }
+    r[`toit en L (D87) · quatre pans : la maison entière est couverte, à la hauteur calculée, sans trou ni pointe (${trous} point(s) hors du toit sur la grille)`] = trous === 0;
+    v3RegleToit("deuxpans"); const F2 = v3ToitForme(), d = { barre: h(6, 4), aile: h(8, 10.5), boutBarre: h(0.3, 4), boutAile: h(8, 14.7) };
+    r[`toit en L (D87) · deux pans : un pignon au bout de chaque aile, le faîtage va jusqu'au bout (${(d.boutBarre || 0).toFixed(2)} / ${(d.boutAile || 0).toFixed(2)} m pour ${(d.barre || 0).toFixed(2)})`] = !!F2 && F2.ortho >= 2 && Math.abs(d.barre - d.aile) < 0.05 && d.boutBarre > d.barre - 0.3 && d.boutAile > d.barre - 0.3 && d.boutBarre > q.boutBarre + 0.5;
+    const f0 = f(); v3Construire();
+    r["toit en L (D87) · construire le toit en L n'écrit rien dans le plan"] = f() === f0;
+    closeModal(); chargerModele(TEMPLATES.find((x) => x.id === "maison"), null, null, WORKFLOW_FINAL); closeModal(); state.cur = 0; afterChange(); render(); v3RegleToit("quatrepans"); const FR = v3ToitForme();
+    r["toit en L (D87) · un rectangle garde le calcul d'avant"] = !!FR && !FR.ortho;
+    v3RegleToit("sans"); return r; }));
   await p.close();
 }
 

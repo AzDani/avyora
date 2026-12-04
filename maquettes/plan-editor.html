@@ -11234,8 +11234,49 @@ function v3Dalle(B,k,kCote,P,trous,ya,yb){const T=window.THREE;P=v3Direct(P);if(
    un plan z = base + tan·(g·p − s) ; la toiture est le plus bas des pans ; `decoupe` partage un contour en ses régions par pan */
 function v3ToitForme(){const t=v3ToitDonnees(),G=t&&toitureGeom(t);if(!t||!G)return null;
   const top=state.levels.length-1,lvT=state.levels[top],base=v3.altitudes[top]+(lvT.height||2.5),tan=Math.tan((G.pente||0)*Math.PI/180);
-  const pans=tan>1e-6?v3Pans(G):[],val=(q,p)=>q.g[0]*p[0]+q.g[1]*p[1]-q.s,zb=p=>base+(pans.length?tan*Math.min(...pans.map(q=>val(q,p))):0);
+  const val=(q,p)=>q.g[0]*p[0]+q.g[1]*p[1]-q.s,O=tan>1e-6&&(G.forme==='deuxpans'||G.forme==='quatrepans')?v3ToitOrtho(G):null;
+  if(O)return {t,G,top,lvT,base,tan,pans:O.pans,val,zb:p=>base+tan*O.D(p),decoupe:O.decoupe,interne:O.interne,ortho:O.rects.length};
+  const pans=tan>1e-6?v3Pans(G):[],zb=p=>base+(pans.length?tan*Math.min(...pans.map(q=>val(q,p))):0);
   return {t,G,top,lvT,base,tan,pans,val,zb,decoupe:C=>v3Decoupe(C,pans)};}
+/* D87 · toit d'un plan en L (ou en T, en équerre…) : un contour à angles droits qui n'est pas un rectangle.
+   Pente égale partout : chaque aile a son faîtage dans son axe, les faîtages se rejoignent dans l'angle (arêtier
+   à l'angle sortant, noue à l'angle rentrant). Méthode : les plus grands rectangles du contour ; chacun porte le toit
+   de ses côtés (4 pans, ou 2 pans : ses petits côtés qui sont un bout d'aile restent en pignon) ; en un point, le toit
+   est le plus haut des toits des rectangles qui le contiennent. Rien ne change pour un rectangle (null → calcul d'avant). */
+function v3ToitOrtho(G){
+  const E=1e-6;let P=(G.toitPoly||[]).map(p=>[p.x,p.y]);
+  P=P.filter((p,i)=>{const a=P[(i+P.length-1)%P.length],b=P[(i+1)%P.length];return Math.abs((p[0]-a[0])*(b[1]-p[1])-(p[1]-a[1])*(b[0]-p[0]))>E;});
+  if(P.length<=4)return null;
+  for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];if(Math.abs(a[0]-b[0])>1e-4&&Math.abs(a[1]-b[1])>1e-4)return null;}
+  const dedans=(x,y)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if(((a[1]>y)!==(b[1]>y))&&(x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0]))c=!c;}return c;};
+  const uniq=a=>a.sort((u,w)=>u-w).filter((u,i,t)=>!i||u-t[i-1]>1e-4),X=uniq(P.map(p=>p[0])),Y=uniq(P.map(p=>p[1])),nx=X.length-1,ny=Y.length-1;
+  if(nx*ny>400)return null;
+  const plein=[];for(let i=0;i<nx;i++){plein[i]=[];for(let j=0;j<ny;j++)plein[i][j]=dedans((X[i]+X[i+1])/2,(Y[j]+Y[j+1])/2);}
+  const ok=(i0,i1,j0,j1)=>{if(i0<0||j0<0||i1>nx||j1>ny)return false;for(let i=i0;i<i1;i++)for(let j=j0;j<j1;j++)if(!plein[i][j])return false;return true;};
+  const rects=[];for(let i0=0;i0<nx;i0++)for(let i1=i0+1;i1<=nx;i1++)for(let j0=0;j0<ny;j0++)for(let j1=j0+1;j1<=ny;j1++){
+    if(!ok(i0,i1,j0,j1)||ok(i0-1,i1,j0,j1)||ok(i0,i1+1,j0,j1)||ok(i0,i1,j0-1,j1)||ok(i0,i1,j0,j1+1))continue;rects.push({x0:X[i0],x1:X[i1],y0:Y[j0],y1:Y[j1]});}
+  if(rects.length<2)return null;
+  /* 2 pans : une arête du contour est un pignon si elle est, entière, le petit côté d'un des rectangles (un bout d'aile) */
+  const pignon=[];if(G.forme==='deuxpans')for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],hz=Math.abs(a[1]-b[1])<1e-4,lo=hz?Math.min(a[0],b[0]):Math.min(a[1],b[1]),hi=hz?Math.max(a[0],b[0]):Math.max(a[1],b[1]),c=hz?a[1]:a[0];
+    if(rects.some(R=>{const L=R.x1-R.x0,H=R.y1-R.y0;return hz?(L<H-1e-4&&Math.abs(R.x0-lo)<1e-4&&Math.abs(R.x1-hi)<1e-4&&(Math.abs(R.y0-c)<1e-4||Math.abs(R.y1-c)<1e-4))
+      :(H<L-1e-4&&Math.abs(R.y0-lo)<1e-4&&Math.abs(R.y1-hi)<1e-4&&(Math.abs(R.x0-c)<1e-4||Math.abs(R.x1-c)<1e-4));}))pignon.push({hz,lo,hi,c});}
+  const surPignon=(hz,c,lo,hi)=>pignon.some(e=>e.hz===hz&&Math.abs(e.c-c)<1e-4&&lo>=e.lo-1e-4&&hi<=e.hi+1e-4);
+  const pans=[],idx=(g,s)=>{let k=pans.findIndex(q=>Math.abs(q.g[0]-g[0])<E&&Math.abs(q.g[1]-g[1])<E&&Math.abs(q.s-s)<1e-6);if(k<0){k=pans.length;pans.push({g,s});}return k;};
+  rects.forEach(R=>{R.q=[];if(!surPignon(false,R.x0,R.y0,R.y1))R.q.push(idx([1,0],R.x0));if(!surPignon(false,R.x1,R.y0,R.y1))R.q.push(idx([-1,0],-R.x1));
+    if(!surPignon(true,R.y0,R.x0,R.x1))R.q.push(idx([0,1],R.y0));if(!surPignon(true,R.y1,R.x0,R.x1))R.q.push(idx([0,-1],-R.y1));
+    R.boite=[[-1,0,-R.x0],[1,0,R.x1],[0,-1,-R.y0],[0,1,R.y1]];});
+  const val=(k,p)=>pans[k].g[0]*p[0]+pans[k].g[1]*p[1]-pans[k].s,dans=(R,p)=>p[0]>=R.x0-1e-6&&p[0]<=R.x1+1e-6&&p[1]>=R.y0-1e-6&&p[1]<=R.y1+1e-6;
+  const D=p=>{let d=null;rects.forEach(R=>{if(!dans(R,p)||!R.q.length)return;const h=Math.min(...R.q.map(k=>val(k,p)));if(d===null||h>d)d=h;});return Math.max(0,d===null?0:d);};
+  const aire=C=>{let a=0;for(let i=0;i<C.length;i++){const u=C[i],w=C[(i+1)%C.length];a+=u[0]*w[1]-w[0]*u[1];}return Math.abs(a)/2;};
+  const couper=(C,H)=>H.reduce((E2,h)=>E2.length>2?v3Couper(E2,h[0],h[1],h[2]):E2,C);
+  const decoupe=C=>{const out=[];rects.forEach((R,r)=>R.q.forEach(k=>{const q=pans[k];
+    let morceaux=[couper(C,R.boite.concat(R.q.filter(k2=>k2!==k).map(k2=>[q.g[0]-pans[k2].g[0],q.g[1]-pans[k2].g[1],q.s-pans[k2].s])))];
+    rects.forEach((R2,r2)=>{if(r2===r||!R2.q.length)return;if(R2.q.includes(k)&&r2>r)return;
+      const H=R2.boite.concat(R2.q.filter(k2=>k2!==k).map(k2=>[q.g[0]-pans[k2].g[0],q.g[1]-pans[k2].g[1],q.s-pans[k2].s]));
+      morceaux=morceaux.flatMap(M=>{if(M.length<3)return [];const res=[];for(let j=0;j<H.length;j++){const m=couper(M,H.slice(0,j).concat([[-H[j][0],-H[j][1],-H[j][2]]]));if(m.length>2&&aire(m)>1e-6)res.push(m);}return res;});});
+    morceaux.forEach(M=>{if(M.length>2&&aire(M)>1e-6)out.push({C:M,q,k});});}));return out;};
+  const interne=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return dedans((a[0]+b[0])/2+0.02*dy/l,(a[1]+b[1])/2-0.02*dx/l);};
+  return {pans,D,decoupe,interne,rects};}
 /* un contour découpé en ses pans : la région où chaque pan est le plus bas */
 function v3Decoupe(C,pans){return pans.length?pans.map((q,k)=>{let E=C;pans.forEach((r,j)=>{if(j!==k&&E.length>2)E=v3Couper(E,q.g[0]-r.g[0],q.g[1]-r.g[1],q.s-r.s);});return {C:E,q,k};}).filter(x=>x.C.length>2):[{C,q:null,k:-1}];}
 function v3Toiture(){
@@ -11247,7 +11288,7 @@ function v3Toiture(){
   const reg={forme:G.forme,pente:G.pente,dir:G.dir,base,ep:EP,pans:0,pignons:0,parties:0,velux:0,couverture:couv.slice(5),ite:0,appentis:0};
   /* la texture de la couverture : u le long de l'égout, v en remontant le rampant (les rangs de tuiles sont parallèles à l'égout) */
   const tm=V3_MATS[couv].motif||1,cs=Math.cos((G.pente||0)*Math.PI/180)||1,uv=q=>q?(p=>[(-q.g[1]*p[0]+q.g[0]*p[1])/tm,val(q,p)/cs/tm]):(p=>[p[0]/tm,p[1]/tm]);
-  decoupe(contour).forEach(({C,q,k})=>{v3Nappe(B,couv,'toit:rive',C,zb,EP,normale(q),(a,b)=>{if(!q)return false;const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];return pans.some((r,j)=>j!==k&&Math.abs(val(r,mid)-val(q,mid))<1e-6);},uv(q));reg.pans++;});
+  decoupe(contour).forEach(({C,q,k})=>{v3Nappe(B,couv,'toit:rive',C,zb,EP,normale(q),F.interne||((a,b)=>{if(!q)return false;const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];return pans.some((r,j)=>j!==k&&Math.abs(val(r,mid)-val(q,mid))<1e-6);}),uv(q));reg.pans++;});
   /* les pignons : chaque mur extérieur du dernier niveau (son corps et ses raccords) monte jusque sous les pans */
   if(pans.length){
     v3CorpsExt(lvT,m).forEach(C=>decoupe(C).forEach(x=>{reg.pignons+=v3Remplir(B,'toit:pignon',x.C,base,zb);}));
