@@ -248,6 +248,7 @@ fieldset.ro .row>span:has(>.fin.n:disabled)>.fin.n{background:transparent}
 .fin:focus{outline:0;border-color:var(--brand);box-shadow:var(--focus)}
 .fin.n{width:110px;text-align:right;font-family:"Geist Mono",monospace}
 .seg{display:flex;background:var(--canvas);border-radius:var(--r-m);padding:3px;gap:2px}
+.segFormat{flex-wrap:wrap}.segFormat button{flex:0 0 auto;white-space:nowrap} /* D94 : les formats de carreaux passent à la ligne */
 .seg.wrap{flex-wrap:wrap}.seg.wrap button{min-width:80px}
 .seg button{flex:1;border:0;background:transparent;border-radius:var(--r-s);padding:7px 4px;font-size:12px;font-weight:600;color:var(--ink2);cursor:pointer;line-height:1.2}
 .seg button:hover:not(.on){background:rgba(255,255,255,.6);color:var(--ink)}
@@ -8101,7 +8102,7 @@ function renderSelection(lv){
     ${plie('op-modele','Modèle',`${OPENINGS[o.type].label} · <span class="mono">${uLL(OPENINGS[o.type].w,OPENINGS[o.type].h)}</span>`,bibOuvertures(o.type,k=>`setOpeningProp('type','${k}')`))}
     <!-- La menuiserie telle qu'elle est se remplit d'abord : c'est de là que part la décision. -->
     <!-- revue : l'intertitre « Menuiserie » ne s'affiche que s'il a quelque chose dessous (une porte simple en Plan final n'a ni matériau ni état) -->
-    ${(menu=>menu.trim()?`<div class="ph mt">Menuiserie${estPlanFinal()?'':' '+(ost(o)==='creer'||ost(o)==='remplacer'?'(neuve)':'actuelle')}</div>${menu}`:'')(`${matsFor(o).length?(matsFor(o).length===1?`<div class="row"><label>Matériau</label><span class="chip">${MENUIS_MAT[matsFor(o)[0]]}</span></div><div class="tip" style="margin-top:4px">Une baie vitrée se réalise <b>en aluminium</b> (seul profil qui tient les grandes dimensions).</div>`:`<div class="row"><label>Matériau</label><select class="fin" style="width:auto" onchange="setOpeningProp('mat',this.value)"><option value="" ${!o.mat?'selected':''}>À préciser</option>${matsFor(o).map(k=>`<option value="${k}" ${o.mat===k?'selected':''}>${MENUIS_MAT[k]}</option>`).join('')}</select></div>`):''}${ost(o)!=='creer'&&ost(o)!=='remplacer'&&!estPlanFinal()?`<div class="row"><label>État</label><span class="seg" style="display:inline-flex">${Object.entries(MENUIS_ETAT).map(([k,l])=>`<button class="${o.etat===k?'on':''}${k==='vetuste'?' st-demolir':''}" onclick="setOpeningProp('etat','${k}')">${l}</button>`).join('')}</span></div>${o.etat==='vetuste'&&ost(o)!=='remplacer'?`<div class="tip q" style="margin-top:6px">Menuiserie vétuste : passe-la <b>« ${LEX.etat.remplacer} »</b> pour la chiffrer en neuve.</div>`:''}`:''}`)}
+    ${(menu=>menu.trim()?`<div class="ph mt">Menuiserie${estPlanFinal()?'':' '+(ost(o)==='creer'||ost(o)==='remplacer'?'(neuve)':'actuelle')}</div>${menu}`:'')(`${matsFor(o).length?(matsFor(o).length===1?`<div class="row"><label>Matériau</label><span class="chip">${MENUIS_MAT[matsFor(o)[0]]}</span></div><div class="tip" style="margin-top:4px">Une baie vitrée se réalise <b>en aluminium</b> (seul profil qui tient les grandes dimensions).</div>`:`<div class="row"><label>Matériau</label><select class="fin" style="width:auto" onchange="setOpeningProp('mat',this.value)"><option value="" ${!o.mat?'selected':''}>À préciser</option>${matsFor(o).map(k=>`<option value="${k}" ${o.mat===k?'selected':''}>${MENUIS_MAT[k]}</option>`).join('')}</select></div>`):''}${couleurMenuisHTML(o)}${ost(o)!=='creer'&&ost(o)!=='remplacer'&&!estPlanFinal()?`<div class="row"><label>État</label><span class="seg" style="display:inline-flex">${Object.entries(MENUIS_ETAT).map(([k,l])=>`<button class="${o.etat===k?'on':''}${k==='vetuste'?' st-demolir':''}" onclick="setOpeningProp('etat','${k}')">${l}</button>`).join('')}</span></div>${o.etat==='vetuste'&&ost(o)!=='remplacer'?`<div class="tip q" style="margin-top:6px">Menuiserie vétuste : passe-la <b>« ${LEX.etat.remplacer} »</b> pour la chiffrer en neuve.</div>`:''}`:''}`)}
     ${ost(o)!=='creer'&&ost(o)!=='boucher'?blocDecisionExistant(OPENINGS[o.type].kind==='gap'?'passage':'opening',k=>`setOpeningProp('st','${k}')`,ost(o),OPENINGS[o.type].kind==='gap'?`Ce que tu décides de ce passage.`:`Ce que tu décides de cette menuiserie.`):''}
     ${ost(o)==='boucher'?`<div class="tip" style="margin-top:10px">Cette ouverture est <b>bouchée</b> : il n'y a plus de menuiserie à décrire, seulement un trou à refermer. Ses dimensions donnent la surface à reboucher.</div>`:''}
     <!-- D41 : les dimensions viennent APRÈS la décision — elles se règlent surtout en glissant sur le plan, et la décision doit se voir sans défiler. -->
@@ -10278,6 +10279,13 @@ const TEINTES_SOL={bois:TEINTES_BOIS,stratifie:TEINTES_BOIS,vinyle:TEINTES_BOIS,
   lino:[['Gris','#A3A29D'],['Beige','#CDBFA8'],['Vert','#8FA08A'],['Anthracite','#55565A']]};
 const TEINTES_FAIENCE=[['Beige','#E1D6C4'],['Gris','#B9B9B6'],['Vert d\'eau','#B7CDC4'],['Bleu','#9DB2C8'],['Terre cuite','#C2876A'],['Anthracite','#4F5257']];
 const TEINTE_MUR_DEFAUT='#EDEBE6',TEINTE_FAIENCE_DEFAUT='#F2F1ED';
+/* D94 · le FORMAT des carreaux (sol carrelé, faïence) et la COULEUR des menuiseries : des variantes gratuites, comme les
+   teintes (décision de Dani, 05/12/2026) — elles changent le dessin du plan en 3D, ni les quantités ni le prix.
+   r.carreauFormat (absent = 60 × 60), r.faienceFormat (absent = 20 × 20), o.coul (absent = la couleur du matériau). */
+const FORMATS_CARRELAGE=[['30','30 × 30'],['45','45 × 45'],['60','60 × 60'],['60x120','60 × 120'],['20x120','20 × 120 imitation parquet']],FORMAT_CARRELAGE_DEFAUT='60';
+const FORMATS_FAIENCE=[['20','20 × 20'],['30x60','30 × 60'],['7x15','7,5 × 15 métro']],FORMAT_FAIENCE_DEFAUT='20';
+const formatOk=(liste,f)=>liste.some(x=>x[0]===f)?f:null;
+const COULEURS_MENUIS=[['Blanc','#F3F3EF'],['Gris clair','#CDD0CC'],['Gris anthracite','#3B4045'],['Noir','#232427'],['Chêne doré','#A8773F']];
 function hexOk(c){return typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)?c.toUpperCase():null;}
 function teintesVues(m){return estPlanFinal()||(m||mode())!=='existant';}
 /* le sol que l'on CONÇOIT (sa teinte se choisit) : le sol neuf des travaux, ou le sol d'un Plan final */
@@ -10308,7 +10316,8 @@ function teintesPieceHTML(lv,f,r){if(!r||!RT[r.type]||RT[r.type].ext||!teintesVu
     <div class="row teinteLig"><label>Murs</label></div>${pastillesHTML('Couleur des murs',TEINTES_MUR,r.murTeinte,`setTeinte('murs','',`,TEINTE_MUR_DEFAUT)}
     ${nP?`<div class="row" style="margin-top:6px"><span class="val">${nP===1?'1 pan d\'une autre couleur':nP+' pans d\'une autre couleur'}</span><button type="button" class="ib s" onclick="setTeinte('pans','',null)">Tout remettre à la couleur de la pièce</button></div>`:''}
     ${ls?`<div class="row teinteLig" style="margin-top:10px"><label>Sol · ${esc(sc)}</label></div>${pastillesHTML('Teinte du sol',ls,r.solTeintes&&r.solTeintes[g],`setTeinte('sol','${g}',`,(V3_SOLS[g]||V3_SOLS.defaut).c)}`:''}
-    ${r.faience?`<div class="row teinteLig" style="margin-top:10px"><label>Faïence</label></div>${pastillesHTML('Teinte de la faïence',TEINTES_FAIENCE,r.faienceTeinte,`setTeinte('faience','',`,TEINTE_FAIENCE_DEFAUT)}`:''}
+    ${g==='carrelage'?formatsHTML('Format des carreaux',FORMATS_CARRELAGE,r.carreauFormat||FORMAT_CARRELAGE_DEFAUT,'sol'):''}
+    ${r.faience?`<div class="row teinteLig" style="margin-top:10px"><label>Faïence</label></div>${pastillesHTML('Teinte de la faïence',TEINTES_FAIENCE,r.faienceTeinte,`setTeinte('faience','',`,TEINTE_FAIENCE_DEFAUT)}${formatsHTML('Format de la faïence',FORMATS_FAIENCE,r.faienceFormat||FORMAT_FAIENCE_DEFAUT,'faience')}`:''}
     <div class="tip" style="margin-top:8px">Pour le plan et la vue 3D : <b>ne change ni les quantités ni le prix</b>.${sc||r.faience?'':estPlanFinal()?' La teinte du sol se choisit une fois le sol choisi.':' La teinte du sol se choisit une fois le sol neuf choisi.'} Un pan d'une autre couleur : clique le mur, puis choisis la couleur de sa face.</div>`;}
 /* la fiche du mur : la couleur de chacune de ses faces, pièce par pièce */
 function teintesMurHTML(w,lv){if(isVirtual(w)||!teintesVues())return '';const m=mode(),faces=(facesCache[lv.id]||[]).filter(f=>f.room&&RT[f.room.type]&&!RT[f.room.type].ext);
@@ -10322,6 +10331,17 @@ function setTeinte(quoi,cle,val){const r=L().rooms.find(x=>x.id===sel?.id);if(!r
   else if(quoi==='sol'&&TEINTES_SOL[cle]){const o=Object.assign({},r.solTeintes);if(c)o[cle]=c;else delete o[cle];if(Object.keys(o).length)r.solTeintes=o;else delete r.solTeintes;}
   else if(quoi==='faience'){if(c)r.faienceTeinte=c;else delete r.faienceTeinte;}
   afterChange();}
+function formatsHTML(nom,liste,cur,quoi){return `<div class="row" style="margin-top:8px"><label>Format</label></div><div class="seg segFormat" role="group" aria-label="${esc(nom)}">${liste.map(([k,l])=>`<button type="button" class="${cur===k?'on':''}" aria-pressed="${cur===k}" onclick="setFormat('${quoi}','${k}')">${esc(l)}</button>`).join('')}</div>`;}
+function setFormat(quoi,val){const r=L().rooms.find(x=>x.id===sel?.id);if(!r)return;history.push(snapshot());
+  if(quoi==='sol'){const f=formatOk(FORMATS_CARRELAGE,val);if(f&&f!==FORMAT_CARRELAGE_DEFAUT)r.carreauFormat=f;else delete r.carreauFormat;}
+  else if(quoi==='faience'){const f=formatOk(FORMATS_FAIENCE,val);if(f&&f!==FORMAT_FAIENCE_DEFAUT)r.faienceFormat=f;else delete r.faienceFormat;}
+  afterChange();}
+/* D94 : la couleur d'une menuiserie (gratuite) ; « Par défaut » = la couleur de son matériau */
+function couleurMenuisDefaut(o){const k=matDeOuvertureLue(o);return k==='alu'?'#4A4F5B':k==='bois'?'#A47652':'#F3F3EF';}
+function matDeOuvertureLue(o){const mats=matsFor(o);if(!mats.length)return null;const def=(state.chantier||CHANTIER_DEF).finition==='premium'?'alu':'pvc';return mats.includes(o.mat)?o.mat:mats.includes(def)?def:mats[0];}
+function couleurMenuisHTML(o){if(!matsFor(o).length||!(estPlanFinal()||ost(o)==='creer'||ost(o)==='remplacer'))return '';
+  return `<div class="row teinteLig" style="margin-top:8px"><label>Couleur</label></div>${pastillesHTML('Couleur de la menuiserie',COULEURS_MENUIS,o.coul,'setCouleurMenuis(',couleurMenuisDefaut(o))}<div class="tip" style="margin-top:4px">Pour le plan et la vue 3D : <b>ne change pas le prix</b>.</div>`;}
+function setCouleurMenuis(val){const o=L().openings.find(x=>x.id===sel?.id);if(!o)return;const c=hexOk(val);history.push(snapshot());if(c)o.coul=c;else delete o.coul;afterChange();}
 function setPanTeinte(rid,wid,val){const r=L().rooms.find(x=>x.id===rid);if(!r)return;const c=hexOk(val);history.push(snapshot());
   const o=Object.assign({},r.panTeintes);if(c)o[wid]=c;else delete o[wid];if(Object.keys(o).length)r.panTeintes=o;else delete r.panTeintes;afterChange();}
 
@@ -10815,8 +10835,9 @@ function v3Mat(k){if(v3.mats[k])return v3.mats[k];const T=window.THREE;let M;
   else if(k==='doublageCoupe')M=new T.MeshBasicMaterial({color:V3_COUL.coupeDoublage,toneMapped:false});
   else if(k==='doublage')M=new T.MeshStandardMaterial({color:V3_COUL.doublage,roughness:0.95,metalness:0});
   else if(/^(peau|faience):.*Coupe$/.test(k))return v3.mats[k]=v3Mat('murCoupe'); /* D81 : la tranche d'un revêtement, à l'encre */
-  else if(/^faience:/.test(k))return v3.mats[k]=v3MatSol('faience',hexOk(k.slice(8)));
+  else if(/^faience:/.test(k)){const [c,f]=k.slice(8).split('@');return v3.mats[k]=v3MatSol('faience',hexOk(c),f||null);} /* D94 : « faience:#teinte@format » */
   else if(/^peau:#[0-9A-F]{6}$/.test(k)){M=new T.MeshStandardMaterial({color:k.slice(5),roughness:0.9,metalness:0});v3AOMur(M);}
+  else if(/^men:(pvc|alu|bois):#[0-9A-F]{6}$/.test(k)){const d=V3_MATS[k.slice(0,k.lastIndexOf(':'))];M=new T.MeshStandardMaterial({color:k.slice(k.lastIndexOf(':')+1),roughness:d.r,metalness:d.m||0});} /* D94 */
   else if(V3_MATS[k]&&V3_MATS[k].motif)M=new T.MeshStandardMaterial({map:v3TextureToit(k.slice(5)),roughness:V3_MATS[k].r,metalness:V3_MATS[k].m||0}); /* D72 : la couverture, en texture dessinée */
   else if(V3_MATS[k]){const d=V3_MATS[k];M=new T.MeshStandardMaterial({color:d.c,roughness:d.r,metalness:d.m||0});if(d.verre){M.transparent=true;M.opacity=d.verre;M.depthWrite=false;}} /* D72 : menuiseries, équipements, toiture */
   else M=new T.MeshStandardMaterial({color:V3_COUL.mur,roughness:0.92,metalness:0});
@@ -10859,8 +10880,8 @@ function v3Bruit(n,p,oct,seed){const h=v3Hasard(seed),out=new Float32Array(n*n);
   for(let k=0;k<out.length;k++)out[k]/=tot;return out;}
 function v3Hex(hex){const v=parseInt(String(hex).replace('#',''),16)||0;return [v>>16,(v>>8)&255,v&255];}
 /* la matière d'un genre de sol (et d'une teinte choisie) : trois textures de N pixels, qui se répètent */
-function v3Matiere(genre,teinte){
-  const d=V3_SOLS[genre]||V3_SOLS.defaut,N=v3.leger?256:isMobile()?512:1024,k=N/1024,h=v3Hasard(genre.length*131+7),base=v3Hex(teinte||d.c);
+function v3Matiere(genre,teinte,fmt){
+  const d=v3SolFormat(genre,fmt),N=v3.leger?256:isMobile()?512:1024,k=N/1024,h=v3Hasard(genre.length*131+7),base=v3Hex(teinte||d.c);
   const mk=()=>{const c=document.createElement('canvas');c.width=c.height=N;return c;},cC=mk(),cH=mk(),cR=mk(),C=cC.getContext('2d'),Hh=cH.getContext('2d'),R=cR.getContext('2d');
   const coul=(f,w)=>`rgb(${Math.max(0,Math.min(255,Math.round(base[0]*f*(1+w))))},${Math.max(0,Math.min(255,Math.round(base[1]*f)))},${Math.max(0,Math.min(255,Math.round(base[2]*f*(1-w))))})`;
   const gris=v=>{const x=Math.max(0,Math.min(255,Math.round(v)));return `rgb(${x},${x},${x})`;};
@@ -10882,12 +10903,14 @@ function v3Matiere(genre,teinte){
           C.fillStyle=d.joint||fonce;C.fillRect(X,y,jw,L);Hh.fillStyle=gris(70);Hh.fillRect(X,y,jw,L);Hh.fillStyle=gris(150);Hh.fillRect(X+jw,y,jw,L);R.fillStyle=gris(240);R.fillRect(X,y,jw,L);});
         x+=l;}
       C.fillStyle=d.joint||fonce;C.fillRect(0,y,N,jw);Hh.fillStyle=gris(70);Hh.fillRect(0,y,N,jw);Hh.fillStyle=gris(150);Hh.fillRect(0,y+jw,N,jw);R.fillStyle=gris(240);R.fillRect(0,y,N,jw);}}
-  else if(d.motif==='dalles'){const n=d.dalles,L=N/n,jw=Math.max(1,d.jw*k);
-    for(let i=0;i<n;i++)for(let j=0;j<n;j++){const f=1+(h()-0.5)*d.vari*2,w=(h()-0.5)*d.vari*0.4;C.fillStyle=coul(f,w);C.fillRect(i*L,j*L,L,L);Hh.fillStyle=gris(205);Hh.fillRect(i*L,j*L,L,L);
-      R.fillStyle=gris((d.r+(h()-0.5)*0.06)*255);R.fillRect(i*L,j*L,L,L);}
-    const jt=d.joint,b2=jw/2;
-    for(let i=0;i<=n;i++){const p=i*L;[[C,jt],[Hh,gris(60)],[R,gris(235)]].forEach(([g,c])=>{g.fillStyle=c;g.fillRect(p-b2,0,jw,N);g.fillRect(0,p-b2,N,jw);});
-      Hh.fillStyle=gris(150);Hh.fillRect(p+b2,0,1.5*k+1,N);Hh.fillRect(0,p+b2,N,1.5*k+1);Hh.fillRect(p-b2-1.5*k-1,0,1.5*k+1,N);Hh.fillRect(0,p-b2-1.5*k-1,N,1.5*k+1);}}
+  else if(d.motif==='dalles'){const nx=d.nx||d.dalles,ny=d.ny||d.dalles,Lx=N/nx,Ly=N/ny,jw=Math.max(1,d.jw*k),b2=jw/2,dec=d.decale||0,bv=1.5*k+1,jt=d.joint;
+    /* D94 : des carreaux de Lx × Ly, les rangées décalées de `decale` (60 × 120, métro) ; les joints suivent chaque carreau */
+    for(let j=0;j<ny;j++){const y=j*Ly,ox=(j%2)*dec*Lx;
+      for(let i=0;i<nx;i++){const f=1+(h()-0.5)*d.vari*2,w=(h()-0.5)*d.vari*0.4,rr=d.r+(h()-0.5)*0.06;
+        trois(ox+i*Lx,Lx,X=>{C.fillStyle=coul(f,w);C.fillRect(X,y,Lx,Ly);Hh.fillStyle=gris(205);Hh.fillRect(X,y,Lx,Ly);R.fillStyle=gris(rr*255);R.fillRect(X,y,Lx,Ly);});}
+      const hz=(yy)=>{[[C,jt],[Hh,gris(60)],[R,gris(235)]].forEach(([g,c])=>{g.fillStyle=c;g.fillRect(0,yy-b2,N,jw);});Hh.fillStyle=gris(150);Hh.fillRect(0,yy+b2,N,bv);Hh.fillRect(0,yy-b2-bv,N,bv);};
+      hz(y);if(j===0)hz(N);
+      for(let i=0;i<=nx;i++){const p=ox+i*Lx;[p,p-N].forEach(px=>{if(px<-jw||px>N+jw)return;[[C,jt],[Hh,gris(60)],[R,gris(235)]].forEach(([g,c])=>{g.fillStyle=c;g.fillRect(px-b2,y,jw,Ly);});Hh.fillStyle=gris(150);Hh.fillRect(px+b2,y,bv,Ly);Hh.fillRect(px-b2-bv,y,bv,Ly);});}}}
   /* le bruit : des nuances larges (a1), un grain fin (a2), et la brillance qui varie (rv) */
   /* D93 : le relief fin vient d'un bruit LISSÉ (n2), plus d'un tirage par pixel : au soleil, un relief pixel par pixel
      scintillait (des points blancs sur le carrelage). n3 : des nuances moyennes (a3), la pierre d'un carreau, le veinage d'un bois. */
@@ -10905,7 +10928,13 @@ function v3Matiere(genre,teinte){
   const normal=new T.DataTexture(nm,N,N,T.RGBAFormat);normal.magFilter=T.LinearFilter;normal.minFilter=T.LinearMipmapLinearFilter;normal.generateMipmaps=true;normal.needsUpdate=true;
   [map,rough,normal].forEach(t=>{t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=an;});
   return {map,rough,normal};}
-function v3MatSol(genre,teinte){const k='sol:'+genre+(teinte?':'+teinte:'');if(v3.mats[k])return v3.mats[k];const T=window.THREE,d=V3_SOLS[genre]||V3_SOLS.defaut,X=v3Matiere(genre,teinte);
+/* D94 : la matière d'un format de carreaux, tirée de celle du genre */
+function v3SolFormat(genre,fmt){const d=V3_SOLS[genre]||V3_SOLS.defaut;if(!fmt)return d;
+  if(genre==='carrelage')return fmt==='30'?{...d,taille:2.4,dalles:8,jw:2.2}:fmt==='45'?{...d,taille:2.7,dalles:6,jw:2.4}:fmt==='60x120'?{...d,taille:2.4,nx:2,ny:4,decale:0.5,jw:2.2,vari:0.035}
+    :fmt==='20x120'?{c:'#A98A6C',taille:2.4,motif:'lames',lames:12,lmin:0.49,lmax:0.5,contraste:8,grain:0.55,jw:2.2,joint:'#8E8174',r:0.4,a1:0.04,a2:0.01,a3:0.03,relief:2.6,env:0.75}:d;
+  if(genre==='faience')return fmt==='30x60'?{...d,taille:1.2,nx:2,ny:4,decale:0.5,jw:1.6}:fmt==='7x15'?{...d,taille:0.6,nx:4,ny:8,decale:0.5,jw:1.6,relief:3.4,r:0.1,vari:0.04}:d;
+  return d;}
+function v3MatSol(genre,teinte,fmt){const k='sol:'+genre+(teinte?':'+teinte:'')+(fmt?'@'+fmt:'');if(v3.mats[k])return v3.mats[k];const T=window.THREE,d=v3SolFormat(genre,fmt),X=v3Matiere(genre,teinte,fmt);
   const M=v3.leger?new T.MeshStandardMaterial({map:X.map,roughness:d.r!=null?d.r:0.8,metalness:0}) /* sans carte graphique : la couleur seule */
     :new T.MeshStandardMaterial({map:X.map,normalMap:X.normal,normalScale:new T.Vector2(0.7,0.7),roughnessMap:X.rough,roughness:1,metalness:0});M.userData.taille=d.taille;M.userData.envBase=d.env!=null?d.env:1;return v3.mats[k]=M;}
 /* ── D93 · la façade : la face extérieure des murs n'est plus un aplat. Un enduit taloché (grain fin en relief, nuances
@@ -10955,7 +10984,7 @@ function v3Sols(lv,i,m,faces,y0,grp){
     const P=(f.polyInt&&f.polyInt.length>2?f.polyInt:f.poly);
     const cours=faces.filter(g=>g!==f&&g.poly.every(p=>pointIn(p,f.poly)||f.poly.some(q=>same(p,q)))&&g.poly.some(p=>pointIn(p,f.poly))).map(g=>g.poly),trT=v3TremiesDe(tremies,P);
     const parts=trT.length?v3Retirer(P,trT).map(Q=>[Q,cours.filter(h=>h.every(p=>pointIn(p,Q)))]):[[P,cours]],trous=cours.concat(trT);
-    const genre=v3GenreSol(typ,RT[r.type].ext),M0=v3MatSol(genre,v3TeinteSol(r,genre,typ,m)),geo=v3PlancherGeo(parts,y0+(i?0.012:0.003),M0.userData.taille,v3SensPiece(P));if(!geo)return;const M=v3MatAO(M0,P,geo); /* D80 : les lames le long du grand côté, l'ombre au pied des murs */ /* à l'étage, le sol passe 12 mm au-dessus du haut des murs du dessous (pas de scintillement) */
+    const genre=v3GenreSol(typ,RT[r.type].ext),M0=v3MatSol(genre,v3TeinteSol(r,genre,typ,m),v3FormatSol(r,genre,typ,m)),geo=v3PlancherGeo(parts,y0+(i?0.012:0.003),M0.userData.taille,v3SensPiece(P));if(!geo)return;const M=v3MatAO(M0,P,geo); /* D80 : les lames le long du grand côté, l'ombre au pied des murs */ /* à l'étage, le sol passe 12 mm au-dessus du haut des murs du dessous (pas de scintillement) */
     const nom=roomName(r),me=new T.Mesh(geo,M);me.receiveShadow=true;me.userData={kind:'sol',roomId:r.id,niveau:i,sol:typ,genre,nom};grp.add(me);
     v3.registre.sols.push({roomId:r.id,niveau:i,sol:typ,genre,aire:parts.reduce((s,[Q,H])=>s+Math.abs(polyArea(Q))-H.reduce((s2,t)=>s2+Math.abs(polyArea(t)),0),0),trous:trous.length,
       nom,type:r.type,x:f.label.x,y:f.label.y,poly:P,trousP:trous});me.userData.poly=P;});} /* D73 : le nom et le repère de la pièce (la visite y entre) ; D74 : son contour (le point libre, le survol) */
@@ -11016,7 +11045,7 @@ function v3Maillages(seaux,grp,i,genre){const T=window.THREE;
     geo.setAttribute('position',new T.Float32BufferAttribute(s.pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(s.nor,3));
     if(s.uv&&s.uv.length*3===s.pos.length*2)geo.setAttribute('uv',new T.Float32BufferAttribute(s.uv,2));geo.computeBoundingSphere();
     if(/^(mur|cloison|doublage|facade0?)(~\w+)?$/.test(k)||/^peau:#[0-9A-F]{6}$/.test(k))v3HauteurMur(geo,i); /* D80 : l'ombre au pied des murs */
-    if(/^faience:/.test(k)&&!/Coupe$/.test(k))geo.setAttribute('uv',new T.Float32BufferAttribute(v3UVParois(s,V3_SOLS.faience.taille),2)); /* D81 */
+    if(/^faience:/.test(k)&&!/Coupe$/.test(k))geo.setAttribute('uv',new T.Float32BufferAttribute(v3UVParois(s,v3SolFormat('faience',k.split('@')[1]||null).taille),2)); /* D81, D94 : la taille du motif suit le format */
     const verre=v3EstVerre(k),me=new T.Mesh(geo,v3Mat(k));me.castShadow=!/Coupe$/.test(k)&&!verre;me.receiveShadow=!verre;if(verre)me.renderOrder=2;
     me.userData={kind:genre||v3Genre(k),cle:k,niveau:i};grp.add(me);});}
 /* ── les briques : un contour orienté, un solide, un pavé, un prisme, un profil ── */
@@ -11079,7 +11108,7 @@ function v3IteCote(w,s,P,m){const io=isoOnSideAt(w,s,P);return io&&io.mode==='it
 function v3MatMenuis(o,m){if(!estPlanFinal()&&m==='existant'&&ost(o)==='remplacer')return 'men:blanc';
   /* la lecture de matDeOuverture, sans chantier() (qui crée state.chantier s'il manque) : la 3D n'écrit rien */
   const mats=matsFor(o);if(!mats.length)return 'men:blanc';const def=(state.chantier||CHANTIER_DEF).finition==='premium'?'alu':'pvc',k=mats.includes(o.mat)?o.mat:mats.includes(def)?def:mats[0];
-  return V3_MATS['men:'+k]?'men:'+k:'men:blanc';}
+  const base=V3_MATS['men:'+k]?'men:'+k:'men:blanc',c=hexOk(o.coul);return c&&base!=='men:blanc'?base+':'+c:base;} /* D94 : la couleur choisie */
 function v3Menuiserie(B,lv,w,o,m,y0,H,coupe,i){
   const d=OPENINGS[o.type];if(!d||d.kind==='gap')return null;
   const t=wallT(w),Lw=wallLen(w);if(t<=0||Lw<1e-4)return null;
@@ -12059,7 +12088,7 @@ function v3Plinthes(B,lv,m,faces,y0,i){const HP=0.07,EP=0.012,yb=y0+(i?0.012:0.0
    restent ceux de D74. La peau n'arrête pas le visiteur (ce sont ses murs qui l'arrêtent). */
 function v3Revetements(B,lv,m,faces,y0,i,hspP,H,coupe){if(!teintesVues(m))return;const obs=v3.registre.obstacles;v3.registre.obstacles=null;
   try{faces.forEach(f=>{const r=f.room;if(!r||!RT[r.type]||RT[r.type].ext)return;const fa=faienceDe(lv,f),aCoul=!!(r.murTeinte||r.panTeintes);if(!fa&&!aCoul)return;
-    const hp=(hspP&&hspP[r.id])||H,tf=hexOk(r.faienceTeinte),cF='faience:'+(tf||'');
+    const hp=(hspP&&hspP[r.id])||H,tf=hexOk(r.faienceTeinte),ff=formatOk(FORMATS_FAIENCE,r.faienceFormat),cF='faience:'+(tf||'')+(ff&&ff!==FORMAT_FAIENCE_DEFAUT?'@'+ff:''); /* D94 : son format */
     const eaux=fa?lv.items.filter(it=>(it.type==='douche'||it.type==='baignoire')&&ist(it)!=='demolir'&&pointIn(v(it.x,it.y),f.poly)):[];
     bordsDePiece(lv,f,m).forEach(e=>{const col=teinteMurDe(r,e.w.id);if(!fa&&!col)return;const mouil=[];
       eaux.forEach(it=>{const c=Math.cos(it.rot||0),s=Math.sin(it.rot||0),C=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>v(it.x+(c*x*it.w-s*y*it.h)/2,it.y+(s*x*it.w+c*y*it.h)/2));
@@ -12094,6 +12123,7 @@ function v3AOPurger(){if(!v3.ao)return;const g=v3.aoGen||0;v3.ao.forEach((e,k)=>
 /* le sens des lames d'une pièce : le long de son plus grand côté */
 function v3SensPiece(P){let best=0,a=0;for(let k=0;k<P.length;k++){const p=P[k],q=P[(k+1)%P.length],L=Math.hypot(q.x-p.x,q.y-p.y);if(L>best){best=L;a=Math.atan2(q.y-p.y,q.x-p.x);}}return a;}
 /* D81 : la teinte choisie du sol conçu (pas celle d'un sol gardé ni de l'état actuel) */
+function v3FormatSol(r,genre,typ,m){if(genre!=='carrelage'||!r||!teintesVues(m)||typ!==solConcu(r))return null;const f=formatOk(FORMATS_CARRELAGE,r.carreauFormat);return f&&f!==FORMAT_CARRELAGE_DEFAUT?f:null;}
 function v3TeinteSol(r,genre,typ,m){if(!r||!teintesVues(m)||typ!==solConcu(r))return null;return hexOk(r.solTeintes&&r.solTeintes[genre]);}
 /* la caméra suit le visiteur : ses yeux à 1,60 m du sol du niveau */
 function v3Regard(){const V=v3.vis;if(!V||!v3.cam)return;v3.cam.position.set(V.x,(v3.altitudes[v3.niveau]||0)+V3_YEUX,V.z);v3.cam.rotation.set(V.pitch,V.yaw,0,'YXZ');v3.cam.updateMatrixWorld();v3.aRendre=true;v3PlacerBaies();}
