@@ -1223,7 +1223,7 @@ body:not(.planFinal) .pfSeul,body.gratuit.planFinal .proSeul,body.sansReno .reno
 @media (max-width:600px){.top .pnom{display:none}} /* au téléphone (consultation), le nom n'est pas dans la barre : sa pastille non plus */
 /* D69 · Plan final, l'interface épurée : la barre d'options ne s'ouvre que pour un outil qui a des options (la Sélection
    n'en a pas) — sans elle ni bande de contexte, la tête du plan disparaît et le plan prend toute la hauteur */
-@media (min-width:601px){body.planFinal.ctxHaut .tetePlan:has(>.optbar:empty){display:none}}
+@media (min-width:601px){body.planFinal.ctxHaut .tetePlan.optvide{display:none}} /* D91 : marqueur posé par renderOptions, plus `:has(>.optbar:empty)` — Safari ne le réévaluait pas quand la barre se remplissait (Sélection → Murs : barre restée cachée, capture de Dani du 05/12) */
 /* le pied d'un Plan final : à la place du budget, le récapitulatif du plan (surface habitable, pièces, ouvertures) */
 .recappf{display:flex;flex-direction:column;gap:2px;padding:11px 14px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--white)}
 .recappf .rk{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:var(--fs-s);font-weight:700;color:var(--ink2)}
@@ -6488,7 +6488,7 @@ function renderOptions(){const el=document.getElementById('optbar');if(!el)retur
   /* D88 · l'étiquette de l'outil en tête de barre (pas pour Sélection et Zone : leur barre n'est qu'une aide) */
   if(h&&tool!=='select'&&tool!=='zone'){const t=TOOLS.find(x=>x[0]===tool);if(t)h=`<span class="obtag" aria-hidden="true">${ico(t[3])}${t[1]}</span>`+h;}if(h===el._h){majZonePlan();return;}
   const meme=el._outil===tool,sx=defileOptbar(el).scrollLeft;
-  avecFocus(el,()=>{el.innerHTML=MAC?toucheMac(h):h;});el._h=h;el._outil=tool;{const t=TOOLS.find(x=>x[0]===tool);el.setAttribute('aria-label','Options de l\'outil '+(t?(t[4]||t[1]):''));}
+  avecFocus(el,()=>{el.innerHTML=MAC?toucheMac(h):h;});el._h=h;el._outil=tool;{const tp=document.getElementById('tetePlan');if(tp)tp.classList.toggle('optvide',!h);} /* D91 */{const t=TOOLS.find(x=>x[0]===tool);el.setAttribute('aria-label','Options de l\'outil '+(t?(t[4]||t[1]):''));}
   const sc=defileOptbar(el);el.classList.toggle('a-fixe',sc!==el);if(sc!==el)el.scrollLeft=0;
   if(meme)sc.scrollLeft=sx;else{sc.scrollLeft=0;const on=sc.querySelector('.lib2 .it.on,.seg.barre.ep .miniep.on'); /* D65 : l'épaisseur choisie du doublage aussi */if(on){const q=on.getBoundingClientRect(),r=sc.getBoundingClientRect();if(q.right>r.right-40)sc.scrollLeft+=q.right-r.right+40;}} /* D63 : le modèle choisi s'arrête avant le chevron et le bord estompé */
   majZonePlan();bordsOptbar();}
