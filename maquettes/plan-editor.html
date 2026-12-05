@@ -3308,7 +3308,12 @@ function retirerDoublageAu(w,side,t){
   const i=l.findIndex(io=>(io.side||1)===side && (isoEntier(io)||isoCouvreT(io,t)));
   if(i<0)return false;
   history.push(snapshot());
-  l.splice(i,1);
+  /* D92 : un doublage est continu derrière les cloisons, donc il couvre souvent plusieurs pièces.
+     Le clic retire la part de LA PIÈCE visée ; ce qui dépasse de part et d'autre reste posé. */
+  {const io=l[i],[ta,tb]=tronconDeLaPiece(w,t),i0=isoT0(io),i1=isoT1(io),reste=[];
+    if(i0<ta-1e-4)reste.push({...io,id:uid(),t0:i0,t1:ta});
+    if(i1>tb+1e-4)reste.push({...io,id:uid(),t0:tb,t1:i1});
+    l.splice(i,1,...reste);}
   syncNewDormants(w);
   afterChange();
   return true;
@@ -3339,8 +3344,24 @@ function poserDoublage(w,side,t0,t1){
      posée, et pour que la bande reparte de l'axe du mur voisin au lieu de sa face. */
   l.push({id:uid(),e:DBL_CFG.e,mat:DBL_CFG.mat,mode:DBL_CFG.mode,sys:DBL_CFG.mode==='ite'?'enduit':'ossature',side,
           t0:a,t1:b,...(st?{st}:{})});
+  fusionnerDoublages(w,side);
   syncNewDormants(w);
   afterChange();
+}
+/* D92 · L'isolant est CONTINU. Sur chantier, on double d'abord tous les murs extérieurs, puis les
+   cloisons viennent buter contre la plaque : la laine passe derrière elles, sans pont thermique.
+   Posé pièce par pièce, le doublage naissait en tronçons qui s'arrêtaient à chaque cloison (une
+   coupure d'isolant à chaque jonction, Dani 05/12/2026). Deux tronçons voisins de la même face,
+   du même isolant, se soudent donc en un seul, sauf au droit d'un mur PORTEUR : lui arrête le
+   doublage (même règle que `retraitContreDoublage`). La cloison se raccourcit alors d'elle-même. */
+function porteurAu(lv,w,t){return lv.walls.some(o=>o!==w&&!isVirtual(o)&&isPorteur(o)&&[o.a,o.b].some(q=>distSeg(q,w.a,w.b)<=Math.max(wallT(o),wallT(w))/2+0.02&&Math.abs(projT(q,w.a,w.b)-t)<2e-3));}
+function fusionnerDoublages(w,side,lv=L()){
+  const l=isoList(w),memes=(a,b)=>a.e===b.e&&a.mat===b.mat&&(a.mode||'iti')===(b.mode||'iti')&&(a.sys||'')===(b.sys||'')&&(a.st||'')===(b.st||'');
+  for(let encore=true;encore;){encore=false;
+    const f=l.filter(io=>(io.side||1)===side).sort((x,y)=>isoT0(x)-isoT0(y));
+    for(let i=0;i<f.length-1;i++){const a=f[i],b=f[i+1];
+      if(!memes(a,b)||Math.abs(isoT1(a)-isoT0(b))>1e-4||porteurAu(lv,w,isoT1(a)))continue;
+      a.t0=isoT0(a);a.t1=isoT1(b);l.splice(l.indexOf(b),1);encore=true;break;}}
 }
 /* Les points d'arrêt possibles : les deux bouts, et chaque endroit où un autre mur touche.
    En pleine précision : un arrondi à 4 décimales placait l'arrêt à un demi-millimètre de la vraie
