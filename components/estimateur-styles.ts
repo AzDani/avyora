@@ -211,7 +211,8 @@ export const EST_CSS = `
 .av-estim .views button.on{background:var(--brand);color:#fff}
 
 /* barre live (sticky, nuit) */
-.av-estim-live{position:sticky;bottom:16px;z-index:20;margin-top:18px;border-radius:var(--radius-panel);background:linear-gradient(140deg,#1E1B4B,#241f5e);color:#edebff;box-shadow:0 22px 54px -22px rgba(30,27,75,.7);border:1px solid rgba(255,255,255,.08)}
+/* Safari : la barre collante a sa propre couche (translateZ), sinon elle garde des restes de son ancien texte par-dessus le nouveau (05/12, bandeau « 2 pièces » resté affiché pour 7). */
+.av-estim-live{position:sticky;transform:translateZ(0);will-change:transform;bottom:16px;z-index:20;margin-top:18px;border-radius:var(--radius-panel);background:linear-gradient(140deg,#1E1B4B,#241f5e);color:#edebff;box-shadow:0 22px 54px -22px rgba(30,27,75,.7);border:1px solid rgba(255,255,255,.08)}
 .av-estim-live .live-in{padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .av-estim-live .lbl{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#c4b5fd;font-weight:600}
 .av-estim-live .big{font-family:var(--font-geist-mono),ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:600;font-size:26px;line-height:1;color:#fff}
