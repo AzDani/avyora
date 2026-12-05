@@ -2225,7 +2225,7 @@ let guides = [];            // guides d'alignement calculés par snapPoint
 let coteLabels = [];        // étiquettes de cotes cliquables (écran)
 let coteEditEl = null;      // champ d'édition d'une cote
 let hitScale = 1;           // zones de saisie plus larges au doigt
-let clipboard = null;       // équipements copiés : tableau d'items avec positions relatives
+let clipboard = null;       // D90 : ce qui est copié (murs, ouvertures, équipements, notes, cotes, pièces), figé, avec son centre
 let multi = [];             // ids des équipements en sélection multiple
 let msel = [];              // sélection rectangle mixte : [{kind,id}] (murs, ouvertures, équipements, notes, cotes)
 const inMsel=(kind,id)=>sel?.kind==='marquee'&&msel.some(m=>m.kind===kind&&m.id===id);
@@ -5622,7 +5622,11 @@ function cotesTemporairesEquip(it){if(it.type==='escalier')return;const c=Math.c
     if(best&&best.r>0.02)drawDim(best.p0,add(best.p0,mul(best.dir,best.r)),SEL_C,true);});}
 /* ---- les actions de l'élément choisi : UNE liste, lue par la barre d'actions et par le menu du clic droit ---- */
 /* g = fiche | etat | geste | suppr ; menuSeul = au menu seulement ; la touche est celle que le clavier connaît */
-function actionsSel(){if(!sel||sel.kind==='room')return [];const lv=L(),m=mode(),A=[];
+function actionsSel(){const lv=L(),m=mode(),A=[];
+  /* D90 : clic droit dans le vide → « Coller ici » ; sur une pièce → la copier ou la dupliquer (murs, ouvertures, équipements) */
+  const coller=()=>clipboard&&m!=='final'?[{id:'coller',lib:'Coller ici',ic:null,fn:collerIci,touche:'Ctrl V',g:'geste',menuSeul:true}]:[];
+  if(!sel)return coller();
+  if(sel.kind==='room')return m==='final'?[]:[{id:'copier',lib:'Copier la pièce',ic:null,fn:copierSel,touche:'Ctrl C',g:'geste',menuSeul:true},{id:'dupliquer',lib:'Dupliquer la pièce',ic:'copie',fn:dupliquerSel,touche:'Ctrl D',g:'geste',menuSeul:true},...coller()];
   const geste=(id,lib,ic,fn,touche,menuSeul)=>A.push({id,lib,ic,fn,touche,g:'geste',menuSeul:!!menuSeul});
   const ficheMenu=!panneauPlie(); /* D63 : panneau replié (tablette), la fiche se demande aussi depuis la barre d'actions */
   if(m==='final'){if(sel.kind!=='marquee')A.push({id:'fiche',lib:'Voir sa fiche',ic:'info',fn:ouvrirFiche,touche:'Entrée',g:'fiche',menuSeul:true});
@@ -5633,7 +5637,7 @@ function actionsSel(){if(!sel||sel.kind==='room')return [];const lv=L(),m=mode()
   if(k==='item'){const its=selectedItems();if(!its.length)return [];const e0=ist(its[0]),tous=its.every(x=>ist(x)===e0);
     etats('item',tous?e0:null,e=>its.length>1?setItemsEtat(e):setItemProp('st',e),(tous&&e0==='creer')||!!lv.neuf);
     geste('pivoter','Pivoter de 90°','pivoter',rotateItem,'R');geste('dupliquer','Dupliquer','copie',duplicateItem,'Ctrl D');geste('copier','Copier',null,copyItems,'Ctrl C',true); /* pas l'icône de Dupliquer : deux actions, deux dessins (ou aucun) */
-    if(clipboard&&clipboard.length)geste('coller','Coller ici',null,()=>{const c0=clipboard[0];pasteItems(ctxPoint||v(c0.x+0.3,c0.y+0.3));},'Ctrl V',true);}
+    if(clipboard)geste('coller','Coller ici',null,collerIci,'Ctrl V',true);}
   else if(k==='opening'){const o=lv.openings.find(x=>x.id===sel.id);if(!o)return [];const def=OPENINGS[o.type]||{},w=findWall(o.wallId);
     if(w&&wst(w)!=='demolir')etats(def.kind==='gap'?'passage':'opening',ost(o),e=>setOpeningProp('st',e),ost(o)==='creer'||!!lv.neuf);
     if(['door','door2','doorwin','slide'].includes(def.kind))geste('sens','Ouvre de l\'autre côté','retournerV',()=>setOpeningProp('side',-(o.side||1)));
@@ -5641,6 +5645,8 @@ function actionsSel(){if(!sel||sel.kind==='room')return [];const lv=L(),m=mode()
   else if(k==='wall'){const w=findWall(sel.id);if(!w)return [];
     if(!isVirtual(w))etats('wall',wst(w),e=>setWallProp('st',e),wst(w)==='creer'||!!lv.neuf);
     const J=!isVirtual(w)&&jonctionsInterieures(lv,w).length>0;geste('couper',J?'Couper aux jonctions':'Couper en 2','ciseaux',J?couperAuxJonctions:splitWall);}
+  /* D90 : murs, ouvertures, notes, cotes et sélections au cadre se copient et se dupliquent aussi (menu du clic droit) */
+  if(k!=='item'){geste('dupliquer','Dupliquer','copie',dupliquerSel,'Ctrl D',true);geste('copier','Copier',null,copierSel,'Ctrl C',true);if(clipboard)geste('coller','Coller ici',null,collerIci,'Ctrl V',true);}
   /* Suppr : en vue Travaux, sur ce qui existe, il MARQUE (D38) — c'est alors le choix d'état qui porte la touche */
   const ls=libSuppr(),efface=/^(Tout )?supprimer$/i.test(ls);
   if(k==='marquee')A.push({id:'suppr',lib:ls,ic:efface?'corbeille':null,fn:deleteSel,touche:'Suppr',g:'suppr',texte:true});
@@ -5704,7 +5710,7 @@ function menuCtxHTML(A){return ['fiche','etat','geste','suppr'].map(g=>A.filter(
     return `<button type="button" role="menuitem" tabindex="-1" onclick="faireActionCtx('${a.id}')">${a.ic?ico(a.ic):'<span class="icv" aria-hidden="true"></span>'}<span>${a.lib}</span>${kb}</button>`;}).join('')).filter(Boolean).join('<div class="msep" role="separator"></div>');}
 function itemsCtx(){const m=document.getElementById('ctxMenu');return m&&!m.hidden?[...m.querySelectorAll('[role^=menuitem]')]:[];}
 /* pos = {x, y} (clic droit, coordonnées de la fenêtre) ou null (clavier : sous l'élément choisi, focus sur la 1re action) */
-function ouvrirMenuCtx(pos){const m=document.getElementById('ctxMenu');if(!m||!sel)return false;const A=actionsSel();if(!A.length)return false;
+function ouvrirMenuCtx(pos){const m=document.getElementById('ctxMenu');if(!m||(!sel&&!pos))return false;const A=actionsSel();if(!A.length)return false;
   fermerMenus(false);cacherBulle();const r=cv.getBoundingClientRect(),ae=document.activeElement;
   menuCtx={retour:ae&&ae!==document.body&&ae!==m&&!m.contains(ae)?ae:cv,at:pos?W2(v(pos.x-r.left,pos.y-r.top)):null,clavier:!pos};
   m.innerHTML=menuCtxHTML(A);m.hidden=false;majBarreSel();
@@ -5719,7 +5725,9 @@ function fermerMenuCtx(rendre){const m=document.getElementById('ctxMenu');if(!me
   if(rendre&&r&&r.isConnected)try{r.focus({preventScroll:true});}catch{}try{majBarreSel();}catch{}}
 function faireActionCtx(id){ctxPoint=menuCtx&&menuCtx.at;fermerMenuCtx(true);try{faireActionSel(id);}finally{ctxPoint=null;}}
 /* le clic droit sur un élément, avec la Sélection : il est choisi (s'il ne l'était pas déjà), puis son menu s'ouvre */
-function clicDroitObjet(raw,e){if(tool!=='select'||isMobile()||chain.length)return false;const h=hitTest(raw);if(!h||h.kind==='room')return false;
+function clicDroitObjet(raw,e){if(tool!=='select'||isMobile()||chain.length)return false;const h=hitTest(raw);
+  /* D90 : dans le vide, avec quelque chose de copié, le menu propose « Coller ici » */
+  if(!h){if(!clipboard||mode()==='final')return false;closeCoteEdit();multi=[];msel=[];sel=null;renderPanel();draw();return ouvrirMenuCtx({x:e.clientX,y:e.clientY});}
   const dedans=(sel&&sel.kind===h.kind&&sel.id===h.id)||(h.kind==='item'&&multi.length>1&&multi.includes(h.id))||inMsel(h.kind,h.id);
   if(!dedans){closeCoteEdit();multi=[];msel=[];_visee=h.kind==='wall'?(()=>{const w=findWall(h.id);return w?{id:h.id,t:projT(raw,w.a,w.b)}:null;})():null;sel=h;panelTab='details';renderPanel();draw();}
   return ouvrirMenuCtx({x:e.clientX,y:e.clientY});}
@@ -5855,9 +5863,70 @@ cv.addEventListener('dblclick',e=>{
    Avant travaux, c'est un autre objet relevé : sans la décision de l'original. */
 function copieEquip(it,extra){const c={...JSON.parse(JSON.stringify(it)),id:uid(),...(extra||{})};delete c.pid;
   if(mode()==='projet')c.st='creer';else if(c.st!=='creer')delete c.st;return c;}
-function duplicateItem(){if(enLectureSeule())return;const its=selectedItems();if(!its.length)return;history.push(snapshot());const cs=its.map(it=>copieEquip(it,{x:it.x+0.3,y:it.y+0.3}));L().items.push(...cs);multi=cs.length>1?cs.map(c=>c.id):[];sel={kind:'item',id:cs[0].id};afterChange();}
-function copyItems(){const its=selectedItems();if(!its.length)return;const cx=its.reduce((s,i)=>s+i.x,0)/its.length,cy=its.reduce((s,i)=>s+i.y,0)/its.length;clipboard=its.map(it=>({...it,dx:it.x-cx,dy:it.y-cy}));toast(its.length>1?its.length+' équipements copiés':ITEMS[its[0].type].label+' copié',true);}
-function pasteItems(at){if(!clipboard?.length)return;if(enLectureSeule())return;history.push(snapshot());const cs=clipboard.map(c=>{const {dx,dy,...rest}=c;return copieEquip(rest,{x:at.x+dx,y:at.y+dy});});L().items.push(...cs);multi=cs.length>1?cs.map(c=>c.id):[];sel={kind:'item',id:cs[0].id};if(tool!=='select')tool='select';afterChange();}
+/* D90 · copier, coller, dupliquer TOUT élément du plan (demande de Dani du 05/12/2026 : avant, les équipements seulement).
+   Le presse-papiers garde une copie FIGÉE (modifier l'original ensuite ne change pas ce qui est copié). On colle sous la
+   souris, sur le niveau ouvert (copier au RDC, coller à l'étage). Un mur part avec ses ouvertures ; une pièce avec ses
+   murs, leurs ouvertures, les équipements posés dedans et sa fiche (nom, type) ; une porte ou une fenêtre seule se colle
+   sur le mur visé. Tout passe par copieEl : nouvel identifiant, et en vue Travaux, l'état « à créer » (comme copieEquip). */
+function copieEl(o,extra,sansEtat){const c={...JSON.parse(JSON.stringify(o)),id:uid(),...(extra||{})};delete c.pid;delete c.surMur;
+  if(sansEtat)return c;if(mode()==='projet')c.st='creer';else if(c.st!=='creer')delete c.st;return c;}
+function elementsSel(){if(!sel)return null;const lv=L(),E={walls:[],openings:[],items:[],texts:[],dims:[],rooms:[]};
+  const W=id=>{const w=lv.walls.find(x=>x.id===id);if(w&&!E.walls.includes(w))E.walls.push(w);},O=id=>{const o=lv.openings.find(x=>x.id===id);if(o&&!E.openings.includes(o))E.openings.push(o);},
+    I=id=>{const x=lv.items.find(y=>y.id===id);if(x&&!E.items.includes(x))E.items.push(x);},T=id=>{const x=TX(lv).find(y=>y.id===id);if(x&&!E.texts.includes(x))E.texts.push(x);},
+    D=id=>{const x=lv.dims.find(y=>y.id===id);if(x&&!E.dims.includes(x))E.dims.push(x);};
+  const k=sel.kind;
+  if(k==='marquee')msel.forEach(m=>{const f={wall:W,opening:O,item:I,text:T,dim:D}[m.kind];if(f)f(m.id);});
+  else if(k==='wall')W(sel.id);else if(k==='opening')O(sel.id);else if(k==='item')selectedItems().forEach(x=>I(x.id));
+  else if(k==='text')T(sel.id);else if(k==='dim')D(sel.id);
+  else if(k==='room'){const f=(facesCache[lv.id]||[]).find(g=>g.room&&g.room.id===sel.id);if(!f)return null;
+    (f.edges||[]).forEach(e=>{if(e)W(e.wall);});lv.items.forEach(x=>{if(pointIn(x,f.poly))I(x.id);});
+    const r=(lv.rooms||[]).find(x=>x.id===sel.id);if(r)E.rooms.push({...r,anchor:r.anchor||f.label||null});}
+  lv.openings.forEach(o=>{if(E.walls.some(w=>w.id===o.wallId))O(o.id);}); /* un mur part avec ses ouvertures */
+  return E;}
+function libCopie(C,v){const nS=(C.seules||[]).length,n=C.walls.length+C.openings.length+nS+C.items.length+C.texts.length+C.dims.length,ac=(f,pl)=>v+(f?'ée':'é')+(pl?'s':'');
+  if((C.rooms||[]).length===1&&C.walls.length)return 'Pièce '+ac(1)+', avec ses murs, ses ouvertures et ses équipements';
+  if(C.walls.length===1&&n===1+C.openings.length)return 'Mur '+ac(0)+(C.openings.length===1?', avec son ouverture':C.openings.length?', avec ses '+C.openings.length+' ouvertures':'');
+  if(n===1){if(C.items.length){const d=ITEMS[C.items[0].type];return (C.items[0].nom||(d&&d.label)||'Équipement')+' '+ac(0);}if(C.texts.length)return 'Note '+ac(1);if(C.dims.length)return 'Cote '+ac(1);return 'Ouverture '+ac(1);}
+  if(n===C.items.length)return n+' équipements '+ac(0,1);
+  return n+' éléments '+ac(0,1);}
+/* la sélection, figée : les éléments (copies profondes) et leur centre ; une ouverture sans son mur garde sa place et le sens du mur */
+function figerSel(){const E=elementsSel();if(!E)return null;const lv=L(),P=[];
+  E.walls.forEach(w=>P.push(w.a,w.b));E.items.forEach(x=>P.push(x));E.texts.forEach(x=>P.push(x));E.dims.forEach(x=>P.push(x.a,x.b));
+  const seules=[];E.openings.forEach(o=>{if(E.walls.some(w=>w.id===o.wallId))return;const w=lv.walls.find(x=>x.id===o.wallId);if(!w)return;
+    const p=add(w.a,mul(sub(w.b,w.a),o.t)),u=norm(sub(w.b,w.a));P.push(p);seules.push({...o,px:p.x,py:p.y,ux:u.x,uy:u.y});});
+  if(!P.length)return null;const c={x:P.reduce((t,q)=>t+q.x,0)/P.length,y:P.reduce((t,q)=>t+q.y,0)/P.length};
+  const C=JSON.parse(JSON.stringify({walls:E.walls,openings:E.openings.filter(o=>E.walls.some(w=>w.id===o.wallId)),seules,items:E.items,texts:E.texts,dims:E.dims,rooms:E.rooms,c}));
+  return C;}
+/* colle C au point `at` (son centre y vient), sur le niveau ouvert ; rend vrai si quelque chose a été posé */
+function collerA(at,C){if(!C)return false;if(enLectureSeule())return false;const lv=L(),d=sub(at,C.c),dep=q=>q?{...q,x:q.x+d.x,y:q.y+d.y}:q;
+  const ouvS=[];(C.seules||[]).forEach(o=>{const q=dep({x:o.px,y:o.py}),nw=nearestWall(q,0.6,lv,true);if(!nw)return;const {px,py,ux,uy,...r}=o;ouvS.push(copieEl(r,{wallId:nw.wall.id,t:Math.max(0.02,Math.min(0.98,nw.t))}));});
+  if(!C.walls.length&&!C.items.length&&!C.texts.length&&!C.dims.length&&!ouvS.length){if((C.seules||[]).length)toast('Vise un mur pour y coller '+(C.seules.length>1?'les ouvertures':'l\'ouverture'));return false;}
+  history.push(snapshot());const ids={};
+  const ws=C.walls.map(w=>{const c=copieEl(w,{a:dep(w.a),b:dep(w.b)});ids[w.id]=c.id;return c;});
+  const os=C.openings.map(o=>copieEl(o,{wallId:ids[o.wallId]})).concat(ouvS);
+  const is=C.items.map(x=>copieEl(x,{x:x.x+d.x,y:x.y+d.y}));
+  const ts=C.texts.map(x=>copieEl(x,{x:x.x+d.x,y:x.y+d.y},true));
+  const ds=C.dims.map(x=>copieEl(x,{a:dep(x.a),b:dep(x.b)},true));
+  const rs=(C.rooms||[]).map(r=>copieEl(r,{anchor:dep(r.anchor)},true));
+  lv.walls.push(...ws);lv.openings.push(...os);lv.items.push(...is);TX(lv).push(...ts);lv.dims.push(...ds);if(rs.length)(lv.rooms||(lv.rooms=[])).push(...rs);
+  const nv=[...ws.map(x=>({kind:'wall',id:x.id})),...os.map(x=>({kind:'opening',id:x.id})),...is.map(x=>({kind:'item',id:x.id})),...ts.map(x=>({kind:'text',id:x.id})),...ds.map(x=>({kind:'dim',id:x.id}))];
+  multi=[];msel=[];
+  if(nv.length===1)sel={kind:nv[0].kind,id:nv[0].id};
+  else if(nv.every(x=>x.kind==='item')){multi=nv.map(x=>x.id);sel={kind:'item',id:nv[0].id};}
+  else{msel=nv;sel={kind:'marquee'};}
+  if(tool!=='select')tool='select';afterChange();return true;}
+function copierSel(){const C=figerSel();if(!C){toast('Choisis d\'abord ce que tu veux copier');return;}clipboard=C;toast(libCopie(C,'copi'),true);}
+/* coller : sous la souris (ou au point du clic droit) ; juste sur l'original, un peu à côté pour qu'on le voie */
+function collerIci(){const C=clipboard;if(!C)return;let at=ctxPoint||hover||v(C.c.x+0.3,C.c.y+0.3);if(dist(at,C.c)<0.2)at=v(C.c.x+0.3,C.c.y+0.3);collerA(at,C);}
+/* dupliquer : une copie juste à côté, sans toucher au presse-papiers ; une ouverture seule glisse le long de son mur */
+function dupliquerSel(){if(enLectureSeule())return;const C=figerSel();if(!C)return;
+  const seul=!C.walls.length&&!C.items.length&&!C.texts.length&&!C.dims.length;
+  if(seul){C.seules.forEach(o=>{const g=(o.w||0.9)+0.3;o.px+=o.ux*g;o.py+=o.uy*g;});collerA(v(C.c.x,C.c.y),C);}
+  else collerA(v(C.c.x+0.3,C.c.y+0.3),C);}
+/* noms d'avant (barre d'actions, fiches, aide) : ils font désormais la même chose pour tout élément */
+function duplicateItem(){dupliquerSel();}
+function copyItems(){copierSel();}
+function pasteItems(at){if(at)collerA(at,clipboard);else collerIci();}
 // Entrée pendant le tracé : avec une longueur tapée → pose le mur ; sans → ferme la pièce (ou termine)
 function commitTypedLength(){
   const ref=chain[chain.length-1];const val=lireTape(lenBuf);lenBuf='';
@@ -6067,10 +6136,10 @@ window.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
   if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return;}
   if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();redo();return;}
-  // copier / coller / dupliquer un équipement
-  if((e.ctrlKey||e.metaKey)&&k==='c'&&sel?.kind==='item'){e.preventDefault();copyItems();return;}
-  if((e.ctrlKey||e.metaKey)&&k==='v'&&clipboard?.length){e.preventDefault();const c0=clipboard[0];pasteItems(hover||v(c0.x+0.3,c0.y+0.3));return;}
-  if((e.ctrlKey||e.metaKey)&&k==='d'&&sel?.kind==='item'){e.preventDefault();duplicateItem();return;}
+  // D90 · copier / coller / dupliquer : tout élément (murs, pièces, ouvertures, équipements, notes, cotes)
+  if((e.ctrlKey||e.metaKey)&&k==='c'&&sel){e.preventDefault();copierSel();return;}
+  if((e.ctrlKey||e.metaKey)&&k==='v'&&clipboard){e.preventDefault();collerIci();return;}
+  if((e.ctrlKey||e.metaKey)&&k==='d'&&sel){e.preventDefault();dupliquerSel();return;}
   if((e.ctrlKey||e.metaKey)&&k==='a'&&tool==='select'){e.preventDefault();const ids=L().items.map(i=>i.id);if(ids.length){multi=ids;sel={kind:'item',id:ids[0]};render();}return;}
   /* D38 : Ctrl/Cmd + lettre ne change jamais d'outil — Cmd+C passait sur « Cote » et perdait la
      sélection, Ctrl+P sur « Ouvertures ». Ctrl/Cmd+S enregistre, comme partout. */
@@ -6250,7 +6319,7 @@ function bulleOutil(t){const nom=t[4]||t[1];return nom+(t[2]&&raccourcisOn?' ('+
    partout d'elle-même. Les gestes sont écrits une seule fois, ici. */
 const KEYS_GESTES=[
   ['Pendant le tracé',[['Maj','Force les angles droits'],['3,5 puis Entrée','Pose un mur de la longueur tapée'],['Entrée','Ferme la pièce'],['Échap','Annule le geste en cours (le tracé se termine sans fermer), puis revient à la Sélection, puis désélectionne · ferme une fenêtre'],['Clic droit','Termine et revient à la Sélection · sur un élément, avec la Sélection : le menu de ses actions']]],
-  ['Modifier',[['Suppr','Supprime · en vue '+nomVue('projet')+', marque à démolir, à boucher ou à déposer (ce que tu y as créé s\'efface)'],['R','Pivote l\'équipement de 90° · poignée ronde : rotation libre, par pas de 15°'],['Flèches','Déplace l\'élément choisi de 5 cm (Maj : 50 cm) · une ouverture coulisse le long de son mur'],['Alt + flèches','Dans le plan : passe d\'un élément à l\'autre (Option + flèches sur Mac) · Entrée ouvre sa fiche · Tab sort du plan'],['Maj + clic','Ajoute à la sélection · Maj + glisser dans le vide : rectangle'],['Maj + F10','Le menu des actions de l\'élément choisi (aussi la touche Menu du clavier)'],['Ctrl A','Sélectionne tous les équipements'],['Ctrl C / V / D','Copie, colle, duplique des équipements'],['Ctrl Z / Y','Annule, rétablit'],['Ctrl S','Enregistre dans « Mes plans »']]],
+  ['Modifier',[['Suppr','Supprime · en vue '+nomVue('projet')+', marque à démolir, à boucher ou à déposer (ce que tu y as créé s\'efface)'],['R','Pivote l\'équipement de 90° · poignée ronde : rotation libre, par pas de 15°'],['Flèches','Déplace l\'élément choisi de 5 cm (Maj : 50 cm) · une ouverture coulisse le long de son mur'],['Alt + flèches','Dans le plan : passe d\'un élément à l\'autre (Option + flèches sur Mac) · Entrée ouvre sa fiche · Tab sort du plan'],['Maj + clic','Ajoute à la sélection · Maj + glisser dans le vide : rectangle'],['Maj + F10','Le menu des actions de l\'élément choisi (aussi la touche Menu du clavier)'],['Ctrl A','Sélectionne tous les équipements'],['Ctrl C / V / D','Copie, colle, duplique ce qui est choisi : murs, pièces, portes et fenêtres, équipements, notes, cotes'],['Ctrl Z / Y','Annule, rétablit'],['Ctrl S','Enregistre dans « Mes plans »']]],
   ['Se déplacer',[['Molette','Zoom (pincer sur tablette)'],['Glisser dans le vide','Déplace la vue (aussi : Espace + glisser, ou clic milieu)'],['3','Vue 3D du plan : vue aérienne, ou visite à hauteur d\'yeux (ZQSD ou flèches) · Échap ou 3 : retour au plan']]], /* D71 ; D73 : la visite */
 ];
 function keysHTML(){const grp=(t,l)=>`<div class="kgrp"><div class="ph">${t}</div><div class="keys">${l.map(([k,d])=>`<kbd>${k}</kbd><span>${d}</span>`).join('')}</div></div>`;
