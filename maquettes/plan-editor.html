@@ -10545,7 +10545,7 @@ function v3Init(){
   try{r=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});}catch(e){v3Message('webgl');return false;}
   /* D80 : un rendu sans carte graphique (SwiftShader, llvmpipe…) passe en qualité légère : ombres et matières plus petites, un pixel par pixel */
   try{const gl=r.getContext(),x=gl.getExtension('WEBGL_debug_renderer_info');v3.leger=/swiftshader|llvmpipe|softpipe|software|basic render/i.test(x?String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)):'');}catch(e){v3.leger=false;}
-  r.setPixelRatio(v3.leger?1:Math.min(2,window.devicePixelRatio||1));r.shadowMap.enabled=true;r.shadowMap.type=v3.leger?T.PCFShadowMap:T.PCFSoftShadowMap;
+  r.setPixelRatio(v3.leger?1:Math.min(2,window.devicePixelRatio||1));r.shadowMap.enabled=true;r.localClippingEnabled=true; /* D95 : la coupe des vrais meubles */r.shadowMap.type=v3.leger?T.PCFShadowMap:T.PCFSoftShadowMap;
   if(T.ColorManagement)T.ColorManagement.legacyMode=false;r.outputEncoding=T.sRGBEncoding; /* les couleurs écrites (#1E1B4B…) sont celles qu'on voit */
   /* D74 : un rendu filmique (ACES) — les blancs ne brûlent plus, les murs à l'ombre gardent leur blanc cassé ; l'encre des coupes
      et le survol n'y passent pas (toneMapped:false) : #1E1B4B reste #1E1B4B */
@@ -10645,7 +10645,7 @@ function v3Rafraichir(){
 function v3EpPlancher(i){const lv=state.levels[i];if(!lv)return V3_PLANCHER;const it=lv.items.find(x=>x.type==='escalier'&&x.link!==false&&itemActive(x,v3.vue)&&x.stair&&x.stair.plancher!=null);
   const p=it?+it.stair.plancher:NaN;return p>=0&&p<1.5?p:V3_PLANCHER;}
 function v3Altitudes(){const Y=[];let y=0;state.levels.forEach((lv,i)=>{Y[i]=y;y+=(lv.height||2.5)+v3EpPlancher(i);});return Y;}
-function v3Liberer(o){o.traverse(x=>{if(x.geometry)x.geometry.dispose();});} /* D80 : les matières à ombre des sols vivent dans v3.ao (v3MatAO), libérées avec un tour de retard */
+function v3Liberer(o){o.traverse(x=>{if(x.geometry&&!x.userData.partage)x.geometry.dispose();});} /* D95 : la géométrie d'un vrai meuble est partagée par toutes ses copies (v3.modeles) : elle reste */ /* D80 : les matières à ombre des sols vivent dans v3.ao (v3MatAO), libérées avec un tour de retard */
 function v3Construire(){
   const T=window.THREE;
   v3Surligner(null); /* la pièce survolée partage la géométrie de son sol, libérée plus bas */
@@ -10714,7 +10714,13 @@ function v3ConstruireNiveau(lv,i,y0,H,haut,coupe,bas){
     const rt=v3Retour(B,lv,W,o,m,y0,Hw,coupe,i,r?r.yc:0);if(rt)v3.registre.retours.push(rt);});
   /* D72 : les équipements, l'escalier, la structure (une fenêtre de toit va dans la toiture quand elle est montrée) */
   const toitIci=i===state.levels.length-1&&!!v3.toitF;
-  lv.items.forEach(it=>{if(!itemDrawn(it,m)||(toitIci&&it.type==='velux'))return;const mk=v3Marque(seaux),ta=tg(ist(it)),Bt=ta?(k=>B(v3EstVerre(k)?k:k+ta)):B;v3Equipement(Bt,it,lv,i,y0,H,haut,coupe);
+  const poses=[];
+  lv.items.forEach(it=>{if(!itemDrawn(it,m)||(toitIci&&it.type==='velux'))return;const mk=v3Marque(seaux),ta=tg(ist(it)),Bt=ta?(k=>B(v3EstVerre(k)?k:k+ta)):B;
+    /* D95 : un vrai meuble quand son modèle est là (jamais pour un meuble marqué travaux : il garde sa couleur) ; le dessin, calculé à
+       part, donne toujours la boîte du registre (visite, obstacles) */
+    if(!ta&&v3MobilierPret(it)){const tmp={};v3Equipement(k=>tmp[k]||(tmp[k]={pos:[],nor:[]}),it,lv,i,y0,H,haut,coupe);v3PoserMobilier(B,poses,it,i,y0,coupe);
+      v3.registre.equipements.push({id:it.id,type:it.type,niveau:i,boite:v3Emprise(tmp,{}),modele:true});return;}
+    v3Equipement(Bt,it,lv,i,y0,H,haut,coupe);
     v3.registre.equipements.push({id:it.id,type:it.type,niveau:i,boite:v3Emprise(seaux,mk)});});
   /* D74 : le plancher (son épaisseur, sa trémie) et le garde-corps de la trémie, à l'étage */
   if(i>0){v3DalleSous(B,lv,i,m,faces);v3GardeCorps(B,lv,i,m,y0,coupe);}
@@ -10722,6 +10728,7 @@ function v3ConstruireNiveau(lv,i,y0,H,haut,coupe,bas){
   v3Plinthes(B,lv,m,faces,y0,i); /* D80 */
   v3SeparerFacade(seaux,faces,i); /* D93 : la face extérieure des murs, en enduit */
   v3Maillages(seaux,grp,i);
+  poses.forEach(o=>{o.traverse(x=>{if(x.isMesh)x.userData.niveau=i;});grp.add(o);}); /* D95 */
   v3Sols(lv,i,m,faces,y0,grp);
   if(v3.mode==='visite'&&i===v3.niveau)v3Plafonds(lv,i,m,faces,y0,H,grp); /* D73 */
   return grp;}
@@ -11029,8 +11036,8 @@ const V3_MATS={
   'men:garage':{c:'#D6D9DF',r:0.5,m:0.05},'men:joint':{c:'#A6ABB6',r:0.6},'men:pierre':{c:'#CFCBC2',r:0.85},'men:poignee':{c:'#C9CDD3',r:0.35,m:0.1},
   'eq:ceramique':{c:'#F7F7F5',r:0.22},'eq:creux':{c:'#D5D9E1',r:0.3},'eq:inox':{c:'#C3C8CF',r:0.35,m:0.1},'eq:bac':{c:'#9AA0AA',r:0.35,m:0.1},'eq:chrome':{c:'#D9DDE3',r:0.3,m:0.1},
   'eq:meuble':{c:'#DADCE5',r:0.55},'eq:plan':{c:'#5A5652',r:0.45},'eq:noir':{c:'#25242C',r:0.3},'eq:electro':{c:'#F2F3F5',r:0.35},
-  'eq:bois':{c:'#86654A',r:0.62},'eq:armoire':{c:'#DCD2C2',r:0.6},'eq:tissu':{c:'#8F94AB',r:0.95},'eq:linge':{c:'#F1F0EC',r:0.95},
-  'eq:couette':{c:'#AEB3D0',r:0.95},'eq:anthracite':{c:'#34363F',r:0.5,m:0.05},'rep:blanc':{c:'#F2F3F5',r:0.35},'rep:noir':{c:'#34363F',r:0.5,m:0.05},'eq:gris':{c:'#C8CBD2',r:0.55},'eq:verre':{c:'#C4DCE4',r:0.05,m:0.1,verre:0.3},
+  'eq:bois':{c:'#86654A',r:0.62},'eq:armoire':{c:'#DCD2C2',r:0.6},'eq:tissu':{c:'#77736C',r:0.95},'eq:linge':{c:'#F3F2EE',r:0.95},'eq:plaid':{c:'#66755F',r:0.95},'eq:pied':{c:'#2E2C2A',r:0.5},
+  'eq:couette':{c:'#D8D3C8',r:0.95},'eq:anthracite':{c:'#34363F',r:0.5,m:0.05},'rep:blanc':{c:'#F2F3F5',r:0.35},'rep:noir':{c:'#34363F',r:0.5,m:0.05},'eq:gris':{c:'#C8CBD2',r:0.55},'eq:verre':{c:'#C4DCE4',r:0.05,m:0.1,verre:0.3},
   'esc:bois':{c:'#B48E66',r:0.65},'esc:beton':{c:'#C6C4BE',r:0.85},'esc:metal':{c:'#6B7080',r:0.5,m:0.1},
   'str:acier':{c:'#6B7080',r:0.5,m:0.1},'str:bois':{c:'#A47A53',r:0.7},'str:beton':{c:'#C0BEB8',r:0.85},
   'plancher':{c:'#D6D2CA',r:0.9},'plinthe':{c:'#F4F3EF',r:0.45},'gc:acier':{c:'#5B6070',r:0.5,m:0.1},
@@ -11184,6 +11191,55 @@ function v3FormeWC(a,y0,y1,y2){const P=[[-a,y0]],bz=(p0,p1,p2,p3,t)=>{const m=1-
   for(let k=1;k<=6;k++){const t=k/6;P.push([bz(-a,-a,-a*0.6,0,t),bz(y0,y1,y2,y2,t)]);}for(let k=1;k<=6;k++){const t=k/6;P.push([bz(0,a*0.6,a,a,t),bz(y2,y2,y1,y0,t)]);}return P;}
 function v3Echelle(C,k,cx,cy){return C.map(([x,y])=>[cx+(x-cx)*k,cy+(y-cy)*k]);}
 const v3MatStruct=it=>'str:'+structMat(it);
+/* ── D95 · le mobilier en vrais modèles (Poly Haven, CC0 : public/plans/mobilier/CREDITS.txt) ──
+   Servis par le site (/plans/mobilier, ~0,1 à 1,3 Mo chacun), chargés à la PREMIÈRE ouverture de la 3D et seulement pour les meubles
+   présents dans le plan. Ailleurs (l'artefact, la batterie : aucune adresse), en rendu léger, ou si un fichier ne vient pas : le meuble
+   dessiné, comme avant. Le modèle prend l'emprise de la 2D (largeur × profondeur) et la hauteur du meuble (mobHaut) ; rien n'est écrit.
+   Repère des fichiers : l'avant vers +Z, comme l'avant d'un meuble du plan (+y local) ; `q` : un quart de tour (le long côté sur Z). */
+const V3_MODELES={fauteuil:{f:'modern_arm_chair_01'},table_basse:{f:'modern_coffee_table_01',q:1},table:{f:'wooden_table_02'},chaise:{f:'dining_chair_02'},
+  chevet:{f:'side_table_01'},meuble_tv:{f:'modern_wooden_cabinet'},buffet:{f:'modern_wooden_cabinet'}};
+const V3_CHAISE_MODELE='dining_chair_02';
+function v3BaseMobilier(){const b=window.AVYORA_MOBILIER;if(typeof b==='string'&&b)return b;return SITE?'/plans/mobilier/':null;}
+function v3ChargerGLTF(){if(window.THREE&&window.THREE.GLTFLoader)return Promise.resolve();if(v3.chGLTF)return v3.chGLTF;
+  v3.chGLTF=new Promise((res,rej)=>{const s=document.createElement('script');s.src=V3_THREE+'examples/js/loaders/GLTFLoader.js';s.async=true;
+    s.onload=()=>window.THREE.GLTFLoader?res():rej(new Error('incomplet'));s.onerror=()=>{s.remove();rej(new Error('réseau'));};document.head.appendChild(s);})
+    .catch(e=>{v3.chGLTF=null;throw e;});
+  return v3.chGLTF;}
+/* le modèle f s'il est prêt ; sinon il est demandé (une fois) et la 3D se refait à son arrivée */
+function v3Modele(f){if(v3.leger||!window.THREE)return null;const base=v3BaseMobilier();if(!base)return null;
+  const M=v3.modeles||(v3.modeles={}),m=M[f];if(m)return m.etat==='pret'?m:null;
+  M[f]={etat:'charge'};
+  v3ChargerGLTF().then(()=>new Promise((res,rej)=>new window.THREE.GLTFLoader().load(base+f+'.glb',res,undefined,rej))).then(gl=>{
+    const o=gl.scene;o.updateMatrixWorld(true);
+    o.traverse(x=>{if(x.isMesh){x.castShadow=true;x.receiveShadow=true;x.userData={kind:'equipement',partage:true};}});
+    M[f]={etat:'pret',o,bb:new window.THREE.Box3().setFromObject(o)};v3MobilierArrive();},
+    ()=>{M[f]={etat:'erreur'};});
+  return null;}
+/* plusieurs fichiers arrivent ensemble : une seule reconstruction */
+function v3MobilierArrive(){clearTimeout(v3.tMob);v3.tMob=setTimeout(()=>{if(v3.ouvert&&v3.renderer){v3.sig='';try{v3Rafraichir();}catch(e){}}},80);}
+function v3MobilierPret(it){const c=V3_MODELES[it.type];if(!c)return false;const f=[c.f];if(it.type==='table')f.push(V3_CHAISE_MODELE);
+  return f.map(v3Modele).every(Boolean);}
+/* la matière d'un meuble tranchée à la hauteur yc (monde) : une copie par matière et par hauteur */
+function v3MatTranchee(M,yc){const T=window.THREE,C=v3.matsCoupe||(v3.matsCoupe=new Map()),k=M.uuid+'@'+yc.toFixed(3);let x=C.get(k);
+  if(!x){if(C.size>240){C.forEach(m=>m.dispose());C.clear();}x=M.clone();x.clippingPlanes=[new T.Plane(new T.Vector3(0,-1,0),yc)];x.clipShadows=true;C.set(k,x);}
+  return x;}
+/* une copie du modèle f dans le repère R : son centre en (cx, cy), tourné de rl (le sens de it.rot), à Wt × Dt × Ht (null : sa taille) */
+function v3Poser(poses,f,q,R,cx,cy,rl,Wt,Dt,Ht,yc){const T=window.THREE,m=v3.modeles[f],bb=m.bb;
+  let bx=bb.max.x-bb.min.x,bz=bb.max.z-bb.min.z;const by=bb.max.y-bb.min.y;if(q)[bx,bz]=[bz,bx];
+  const sy=Ht?Ht/by:1,M=new T.Matrix4().makeBasis(new T.Vector3(...R.ex),new T.Vector3(0,1,0),new T.Vector3(...R.ey)).setPosition(R.o[0],R.o[1],R.o[2]);
+  M.multiply(new T.Matrix4().makeRotationY(-rl).setPosition(cx,0,cy)).multiply(new T.Matrix4().makeScale(Wt?Wt/bx:1,sy,Dt?Dt/bz:1))
+   .multiply(new T.Matrix4().makeRotationY(q?Math.PI/2:0)).multiply(new T.Matrix4().makeTranslation(-(bb.min.x+bb.max.x)/2,-bb.min.y,-(bb.min.z+bb.max.z)/2));
+  const g=new T.Group();g.matrixAutoUpdate=false;g.matrix.copy(M);g.userData={kind:'equipement',modele:f};const o=m.o.clone();g.add(o);
+  if(yc!=null&&R.o[1]+by*sy>yc-1e-4)o.traverse(x=>{if(x.isMesh)x.material=Array.isArray(x.material)?x.material.map(a=>v3MatTranchee(a,yc)):v3MatTranchee(x.material,yc);});
+  g.updateMatrixWorld(true);poses.push(g);}
+/* une chaise de table : le dossier en yd, l'assise vers s (+1 : vers +y), comme v3Chaise */
+function v3PoserChaise(poses,R,x,yd,s,yc){const bb=v3.modeles[V3_CHAISE_MODELE].bb;v3Poser(poses,V3_CHAISE_MODELE,0,R,x,yd+s*(bb.max.z-bb.min.z)/2,s>0?0:Math.PI,null,null,null,yc);}
+function v3PoserMobilier(B,poses,it,i,y0,coupe){const T=it.type,d=ITEMS[T],c=V3_MODELES[T],w=it.w||d.w,h=it.h||d.h,D=h/2,sol=i?0.012:0.003;
+  const R=v3Repere(it.x,it.y,it.rot,y0+sol,coupe==null?null:coupe-sol),yc=coupe==null?null:y0+coupe,ht=mobHaut(it);
+  v3Poser(poses,c.f,c.q,R,0,0,0,w,h,ht,yc);
+  if(T==='table')[-w*0.28,0,w*0.28].forEach(x=>{v3PoserChaise(poses,R,x,-D-0.28,1,yc);v3PoserChaise(poses,R,x,D+0.28,-1,yc);}); /* les chaises de la 2D, trois de chaque côté */
+  if(T==='meuble_tv'){const P=(k,x0,x1,b0,b1,z0,z1)=>v3Pave(B,k,R,x0,x1,b0,b1,z0,z1),top=ht,sw=Math.min(w*0.8,1.4),ye=-D+Math.min(0.08,h*0.2); /* l'écran, posé dessus (le même que le dessin) */
+    P('eq:anthracite',-0.14,0.14,Math.max(-D,ye-0.04),Math.min(D,ye+0.09),top,top+0.015);P('eq:anthracite',-0.02,0.02,ye+0.01,ye+0.03,top+0.015,top+0.07);P('eq:anthracite',-sw/2,sw/2,ye,ye+0.035,top+0.07,top+0.07+sw*0.56);}}
 function v3Equipement(B,it,lv,i,y0,H,haut,coupe){
   const T=it.type,d=ITEMS[T];if(!d)return;
   const w=it.w||d.w,h=it.h||d.h,W=w/2,D=h/2,sol=i?0.012:0.003,Hc=H-sol,R=v3Repere(it.x,it.y,it.rot,y0+sol,coupe==null?null:coupe-sol);
@@ -11235,25 +11291,34 @@ function v3Equipement(B,it,lv,i,y0,H,haut,coupe){
   case 'seche_serviette':{P('eq:electro',-W,-W+0.03,-0.015,0.015,0.15,1.45);P('eq:electro',W-0.03,W,-0.015,0.015,0.15,1.45);for(let z=0.25;z<1.42;z+=0.1)P('eq:electro',-W+0.03,W-0.03,-0.01,0.01,z,z+0.02);break;}
   case 'clim':{const z0=Math.min(2.0,Hc-0.32);P('eq:electro',-W,W,-D,D,z0,z0+0.28);P('eq:creux',-W+0.05,W-0.05,D,D+0.003,z0+0.03,z0+0.07);break;}
   case 'pac_ext':{P('eq:gris',-W,W,-D,D,0.06,0.72);[-1,1].forEach(j=>P('eq:anthracite',j*W*0.8-0.03,j*W*0.8+0.03,-D,D,0,0.06));v3Profil(B,'eq:anthracite',R,v3Rond(-w*0.18,0.4,Math.min(0.26,h*0.75),20),D,D+0.012);break;}
-  case 'lit':case 'lit1':{const deux=T==='lit';
-    [[-W+0.05,D-0.05],[W-0.05,D-0.05]].forEach(([x,y])=>Pm('eq:bois',x-0.03,x+0.03,y-0.03,y+0.03,0,0.08));
-    Pm('eq:bois',-W,W,-D+0.06,D,0.08,0.3);Pm('eq:bois',-W,W,-D,-D+0.06,0,0.95);Pm('eq:linge',-W+0.02,W-0.02,-D+0.07,D-0.02,0.3,0.52);
-    (deux?[-w*0.24,w*0.24]:[0]).forEach(x=>{const pw=deux?w*0.42:w*0.8;Cm('eq:linge',v3RectArr(x-pw/2,-D+0.09,x+pw/2,-D+0.4,0.06),0.52,0.63);});
-    Pm('eq:couette',-W-0.012,W+0.012,-D+0.55,D+0.012,0.36,0.57);break;}
-  case 'armoire':{Pm('eq:armoire',-W,W,-D,D,0,2.0);const n=Math.max(2,Math.round(w/0.5));
-    for(let q=1;q<n;q++){const x=-W+w*q/n;Pm('eq:creux',x-0.003,x+0.003,D,D+0.003,0.04,1.96);}
-    for(let q=0;q<n;q++){const x=-W+w*(q+0.5)/n+(q%2?-1:1)*(w/n/2-0.06);Pm('eq:chrome',x-0.008,x+0.008,D,D+0.03,0.95,1.2);}break;}
-  case 'canape':case 'fauteuil':{const ac=T==='fauteuil'?Math.min(0.16,w*0.2):0.2,dd=T==='fauteuil'?Math.min(0.2,h*0.25):0.22; /* le fauteuil : un canapé à une place, aux accoudoirs plus fins */
-    [[-W+0.06,-D+0.06],[W-0.06,-D+0.06],[-W+0.06,D-0.06],[W-0.06,D-0.06]].forEach(([x,y])=>Pm('eq:bois',x-0.025,x+0.025,y-0.025,y+0.025,0,0.06));
-    Pm('eq:tissu',-W+ac,W-ac,-D+ac,D-0.02,0.06,0.4);Pm('eq:tissu',-W,W,-D,-D+dd,0.06,0.82);Pm('eq:tissu',-W,-W+ac,-D,D,0.06,0.62);Pm('eq:tissu',W-ac,W,-D,D,0.06,0.62);
-    const n=T==='fauteuil'?1:w>1.7?3:2,lc=(w-2*ac)/n;for(let q=0;q<n;q++)Pm('eq:tissu',-W+ac+q*lc+0.006,-W+ac+(q+1)*lc-0.006,-D+dd,D-0.02,0.4,0.46);break;}
-  case 'canape_angle':{ /* l'angle : deux dossiers, un accoudoir au bout, l'assise et la méridienne (le retour à droite, ou à gauche) */
-    const sg=it.retour==='g'?-1:1,pd=Math.min(1.0,h*0.6),pw=Math.min(1.0,w*0.42),dd=0.22,ac=0.2,X=(k,a,b,ya,yb,za,zb)=>Pm(k,Math.min(sg*a,sg*b),Math.max(sg*a,sg*b),ya,yb,za,zb);
-    X('eq:tissu',-W,W,-D,-D+dd,0.06,0.82);X('eq:tissu',W-dd,W,-D+dd,D,0.06,0.82);X('eq:tissu',-W,-W+ac,-D+dd,-D+pd,0.06,0.62);
-    X('eq:tissu',-W+ac,W-pw,-D+dd,-D+pd-0.02,0.06,0.4);X('eq:tissu',W-pw,W-dd,-D+dd,D-0.02,0.06,0.4);
-    const n=Math.max(1,Math.round((w-ac-pw)/0.75)),lc=(w-ac-pw)/n;for(let q=0;q<n;q++)X('eq:tissu',-W+ac+q*lc+0.006,-W+ac+(q+1)*lc-0.006,-D+dd,-D+pd-0.02,0.4,0.46);
-    X('eq:tissu',W-pw+0.006,W-dd,-D+dd,D-0.02,0.4,0.46);
-    [[-W+0.06,-D+0.06],[W-0.06,-D+0.06],[-W+0.06,-D+pd-0.06],[W-0.06,D-0.06],[W-pw+0.06,D-0.06]].forEach(([x,y])=>X('eq:bois',x-0.025,x+0.025,y-0.025,y+0.025,0,0.06));break;}
+  case 'lit':case 'lit1':{const deux=T==='lit',Rr=(x0,y0,x1,y1,r)=>v3RectArr(x0,y0,x1,y1,r,3); /* D95 : un lit garni — sommier tapissier, tête de lit rembourrée, matelas, couette au rabat, oreillers, plaid */
+    [[-W+0.07,D-0.07],[W-0.07,D-0.07],[-W+0.07,-D+0.14],[W-0.07,-D+0.14]].forEach(([x,y])=>Cm('eq:pied',v3Rond(x,y,0.022,8),0,0.08,1));
+    Cm('eq:tissu',Rr(-W+0.01,-D+0.08,W-0.01,D-0.01,0.03),0.08,0.3,1);Cm('eq:tissu',Rr(-W,-D,W,-D+0.08,0.03),0.08,0.95,1);
+    for(let q=1;q<(deux?6:4);q++){const x=-W+w*q/(deux?6:4);Pm('eq:creux',x-0.004,x+0.004,-D+0.08,-D+0.083,0.36,0.92);} /* les côtes du capitonnage */
+    Cm('eq:linge',Rr(-W+0.03,-D+0.09,W-0.03,D-0.03,0.07),0.3,0.52,1);
+    (deux?[-w*0.24,w*0.24]:[0]).forEach(x=>{const pw=deux?Math.min(0.7,w*0.42):Math.min(0.62,w*0.8);Cm('eq:linge',Rr(x-pw/2,-D+0.1,x+pw/2,-D+0.27,0.08),0.52,0.68,1);Cm('eq:linge',Rr(x-pw/2+0.03,-D+0.25,x+pw/2-0.03,-D+0.4,0.07),0.52,0.62,1);});
+    if(deux)Cm('eq:plaid',Rr(-0.22,-D+0.38,0.22,-D+0.5,0.05),0.52,0.66,1); /* un coussin devant les oreillers */
+    Cm('eq:couette',Rr(-W-0.012,-D+0.55,W+0.012,D+0.012,0.04),0.36,0.57,1);Cm('eq:linge',Rr(-W-0.008,-D+0.5,W+0.008,-D+0.66,0.04),0.4,0.585,1); /* la couette et son rabat */
+    Cm('eq:plaid',Rr(-W-0.01,D-0.5,W+0.01,D-0.12,0.03),0.43,0.6,1);break;} /* le plaid, au pied */
+  case 'armoire':{Pm('eq:pied',-W+0.02,W-0.02,-D+0.02,D-0.04,0,0.06);Pm('eq:armoire',-W,W,-D,D-0.02,0.06,1.97);Pm('eq:armoire',-W-0.008,W+0.008,-D,D+0.008,1.97,2.0); /* D95 : socle en retrait, corniche */
+    const n=Math.max(2,Math.round(w/0.5)),lp=(w-0.01)/n;
+    for(let q=0;q<n;q++){const x0=-W+0.005+q*lp+0.002,x1=x0+lp-0.004;Pm('eq:armoire',x0,x1,D-0.02,D,0.075,1.955); /* chaque porte, en saillie, séparée par un joint */
+      const x=q%2?x0+0.05:x1-0.05;Pm('eq:anthracite',x-0.007,x+0.007,D,D+0.025,0.85,1.3);}break;} /* la poignée barre, côté ouverture */
+  case 'canape':case 'fauteuil':{const ac=T==='fauteuil'?Math.min(0.16,w*0.2):0.2,dd=T==='fauteuil'?Math.min(0.2,h*0.25):0.22,Rr=(x0,y0,x1,y1,r)=>v3RectArr(x0,y0,x1,y1,r,3); /* le fauteuil : un canapé à une place, aux accoudoirs plus fins ; D95 : des volumes arrondis, des coussins */
+    [[-W+0.07,-D+0.07],[W-0.07,-D+0.07],[-W+0.07,D-0.07],[W-0.07,D-0.07]].forEach(([x,y])=>Cm('eq:pied',v3Rond(x,y,0.022,8),0,0.08,1));
+    Cm('eq:tissu',Rr(-W+0.02,-D+0.02,W-0.02,D-0.03,0.04),0.08,0.26,1);Cm('eq:tissu',Rr(-W,-D,W,-D+dd,0.06),0.08,0.82,1);
+    Cm('eq:tissu',Rr(-W,-D,-W+ac,D,0.07),0.08,0.62,1);Cm('eq:tissu',Rr(W-ac,-D,W,D,0.07),0.08,0.62,1);
+    const n=T==='fauteuil'?1:w>1.7?3:2,lc=(w-2*ac)/n;for(let q=0;q<n;q++){const x0=-W+ac+q*lc+0.008,x1=-W+ac+(q+1)*lc-0.008;
+      Cm('eq:tissu',Rr(x0,-D+dd+0.14,x1,D-0.015,0.06),0.26,0.45,1);Cm('eq:tissu',Rr(x0+0.01,-D+dd-0.01,x1-0.01,-D+dd+0.15,0.07),0.45,0.8,1);} /* l'assise, le dossier */
+    if(T==='canape')[-1,1].forEach(j=>{const x=j*(W-ac-0.24);Cm('eq:plaid',Rr(x-0.2,-D+dd+0.12,x+0.2,-D+dd+0.24,0.05),0.45,0.8,1);});break;} /* deux coussins aux bouts */
+  case 'canape_angle':{ /* l'angle : deux dossiers, un accoudoir au bout, l'assise et la méridienne (le retour à droite, ou à gauche) ; D95 : arrondis, coussins */
+    const sg=it.retour==='g'?-1:1,pd=Math.min(1.0,h*0.6),pw=Math.min(1.0,w*0.42),dd=0.22,ac=0.2,X=(k,a,b,ya,yb,za,zb,r)=>{const x0=Math.min(sg*a,sg*b),x1=Math.max(sg*a,sg*b);if(r)Cm(k,v3RectArr(x0,ya,x1,yb,r,3),za,zb,1);else Pm(k,x0,x1,ya,yb,za,zb);};
+    X('eq:tissu',-W,W,-D,-D+dd,0.08,0.82,0.06);X('eq:tissu',W-dd,W,-D+dd-0.02,D,0.08,0.82,0.06);X('eq:tissu',-W,-W+ac,-D+dd-0.02,-D+pd,0.08,0.62,0.07);
+    X('eq:tissu',-W+ac-0.02,W-pw+0.02,-D+dd-0.02,-D+pd-0.02,0.08,0.26,0.03);X('eq:tissu',W-pw,W-dd+0.02,-D+dd-0.02,D-0.02,0.08,0.26,0.03);
+    const n=Math.max(1,Math.round((w-ac-pw)/0.75)),lc=(w-ac-pw)/n;for(let q=0;q<n;q++){X('eq:tissu',-W+ac+q*lc+0.008,-W+ac+(q+1)*lc-0.008,-D+dd+0.14,-D+pd-0.03,0.26,0.45,0.06);X('eq:tissu',-W+ac+q*lc+0.018,-W+ac+(q+1)*lc-0.018,-D+dd-0.01,-D+dd+0.15,0.45,0.8,0.07);}
+    X('eq:tissu',W-pw+0.008,W-dd-0.008,-D+dd+0.14,D-0.03,0.26,0.45,0.06);X('eq:tissu',W-pw+0.018,W-dd-0.018,-D+dd-0.01,-D+dd+0.15,0.45,0.8,0.07);
+    X('eq:plaid',W-dd-0.16,W-dd-0.04,-D+dd+0.2,-D+dd+0.6,0.45,0.8,0.05);X('eq:plaid',-W+ac+0.04,-W+ac+0.44,-D+dd+0.13,-D+dd+0.25,0.45,0.8,0.05); /* deux coussins */
+    [[-W+0.07,-D+0.07],[W-0.07,-D+0.07],[-W+0.07,-D+pd-0.07],[W-0.07,D-0.07],[W-pw+0.07,D-0.07]].forEach(([x,y])=>Cm('eq:pied',v3Rond(sg*x,y,0.022,8),0,0.08,1));break;}
   case 'chevet':{pieds('eq:bois',0.04,0.04,0.015,0.12);Pm('eq:bois',-W,W,-D,D,0.12,0.5);Pm('eq:creux',-W+0.03,W-0.03,D,D+0.003,0.3,0.306);Pm('eq:chrome',-0.04,0.04,D,D+0.02,0.38,0.395);break;}
   case 'commode':{Pm('eq:anthracite',-W+0.03,W-0.03,-D+0.03,D-0.03,0,0.08);Pm('eq:armoire',-W,W,-D,D,0.08,0.83);Pm('eq:bois',-W-0.01,W+0.01,-D,D+0.015,0.83,0.85);
     [0.33,0.58].forEach(z=>Pm('eq:creux',-W+0.01,W-0.01,D,D+0.003,z,z+0.006));[0.2,0.455,0.705].forEach(z=>[-0.5,0.5].forEach(j=>Pm('eq:chrome',j*W-0.05,j*W+0.05,D,D+0.02,z,z+0.012)));break;}

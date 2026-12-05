@@ -1,0 +1,10 @@
+Mobilier 3D de la vue 3D de l'éditeur de plan (AVYORA)
+Modèles de Poly Haven (https://polyhaven.com), licence CC0 1.0 (domaine public).
+Textures réduites à 512 px et intégrées au fichier .glb.
+
+modern_arm_chair_01.glb     Modern Arm Chair 01      Vibrant Nordic
+modern_coffee_table_01.glb  Modern Coffee Table 01   Amin
+wooden_table_02.glb         Wooden Table 02          Serhii Khromov
+dining_chair_02.glb         Dining Chair 02          James Ray Cock
+side_table_01.glb           Side Table 01            James Ray Cock
+modern_wooden_cabinet.glb   Modern Wooden Cabinet    Patrik Pangerl
