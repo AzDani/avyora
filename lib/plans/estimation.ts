@@ -78,7 +78,7 @@ const obj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v
 
 /** Le plan et son contrat, relus en base sous RLS, puis revalidés comme à l'import. */
 async function lirePlanEtContrat(sb: Sb, planId: string): Promise<PlanLu | Echec> {
-  const { data, error } = await sb.from("floor_plans").select("id, nom, workflow, contrat").eq("id", planId).maybeSingle();
+  const { data, error } = await sb.from("floor_plans").select("id, nom, workflow, contrat").eq("id", planId).is("supprime_le", null).maybeSingle();
   if (error) throw new ErreurPlans("estimation-plan");
   if (!data) return { ok: false, code: "introuvable" };
   const ligne = data as { id: string; nom: string | null; workflow: string; contrat: unknown };

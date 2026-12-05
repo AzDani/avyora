@@ -185,9 +185,21 @@ export type PlanMaj = z.infer<typeof planMajSchema>;
 
 export const planIdSchema = z.uuid();
 
+/** 0027 : le nom d'un dossier de « Tes plans » (1 à 120 caractères, sans balise). */
+export const dossierNomSchema = z.object({
+  nom: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .refine((x) => !/[<>]/.test(x)),
+});
+
 /**
  * Les colonnes de `floor_plans` que la SESSION a le droit de modifier (`grant update (nom, etat, vue,
  * resume)` de 0004). `majPlan` n'écrit rien d'autre par la session ; le test de routes simule ce droit
  * avec cette même liste.
  */
 export const COLONNES_SESSION = ["nom", "etat", "vue", "resume"] as const;
+/** 0027 : le rangement (dossier, numéro de lot) et la corbeille, ajoutés au droit UPDATE de la session. */
+export const COLONNES_SESSION_RANGEMENT = ["dossier_id", "lot", "supprime_le"] as const;

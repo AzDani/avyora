@@ -16,7 +16,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 /* `grant update (nom, etat, vue, resume) on floor_plans to authenticated` (0004) : la liste de la production. */
-import { COLONNES_SESSION } from "@/lib/plans/schema";
+import { COLONNES_SESSION, COLONNES_SESSION_RANGEMENT } from "@/lib/plans/schema";
 
 /* ─── Données ─────────────────────────────────────────────────────────────── */
 
@@ -37,12 +37,12 @@ const SECRET = 'relation "public.floor_plans" — détail interne à ne jamais r
 /* ─── Supabase simulé ─────────────────────────────────────────────────────── */
 
 type Ligne = Record<string, unknown>;
-type Base = { floor_plans: Ligne[]; project_plans: Ligne[]; projects: Ligne[] };
+type Base = { floor_plans: Ligne[]; project_plans: Ligne[]; projects: Ligne[]; plan_dossiers: Ligne[] };
 type Client = "session" | "admin";
 type Appel = { client: Client; table?: string; op: string; colonnes?: string; args?: unknown; filtres?: string[] };
 
 const S = {
-  base: { floor_plans: [], project_plans: [], projects: [] } as Base,
+  base: { floor_plans: [], project_plans: [], projects: [], plan_dossiers: [] } as Base,
   user: null as User | null,
   panne: false,
   appels: [] as Appel[],
@@ -63,6 +63,7 @@ function visible(client: Client, table: keyof Base, l: Ligne): boolean {
   if (!uid) return false;
   if (table === "floor_plans") return l.owner_id === uid;
   if (table === "projects") return l.owner_id === uid;
+  if (table === "plan_dossiers") return l.owner_id === uid;
   const p = S.base.projects.find((x) => x.id === l.project_id);
   return !!p && p.owner_id === uid;
 }
@@ -107,20 +108,31 @@ class Requete implements PromiseLike<{ data: unknown; error: unknown; count?: nu
   insert(v: Ligne) { this.op = "insert"; this.valeurs = v; return this; }
   eq(c: string, v: unknown) { this.filtres.push((l) => l[c] === v); this.noms.push(`${c}=${String(v)}`); return this; }
   in(c: string, vs: unknown[]) { this.filtres.push((l) => vs.includes(l[c])); this.noms.push(`${c} in`); return this; }
+  /* 0027 : corbeille (supprime_le) — is(col, null), not(col, "is", null), lt(col, date) */
+  is(c: string, v: unknown) { this.filtres.push((l) => (l[c] ?? null) === v); return this; }
+  not(c: string, _op: string, v: unknown) { this.filtres.push((l) => (l[c] ?? null) !== v); return this; }
+  lt(c: string, v: string) { this.filtres.push((l) => typeof l[c] === "string" && (l[c] as string) < v); return this; }
   order(col: string, o: { ascending?: boolean } = {}) { this.tri = { col, asc: o.ascending !== false }; return this; }
   limit(n: number) { this.max = n; return this; }
   maybeSingle() { this.unique = true; return this; }
+  single() { this.unique = true; return this; }
 
   private executer(): { data: unknown; error: unknown; count?: number | null } {
     S.appels.push({ client: this.client, table: this.table, op: this.op, colonnes: this.colonnes ?? undefined, args: this.valeurs ?? undefined, filtres: [...this.noms] });
     if (S.panne) return { data: null, error: { message: SECRET, code: "42P01" } };
     if (this.client === "session" && this.op === "update" && this.table === "floor_plans") {
-      const interdites = Object.keys(this.valeurs!).filter((k) => !(COLONNES_SESSION as readonly string[]).includes(k));
+      const interdites = Object.keys(this.valeurs!).filter((k) => ![...COLONNES_SESSION, ...COLONNES_SESSION_RANGEMENT].includes(k as never));
       if (interdites.length) return { data: null, error: { message: "permission denied for table floor_plans", code: "42501" } };
     }
     const lignes = S.base[this.table];
     const cibles = lignes.filter((l) => visible(this.client, this.table, l) && this.filtres.every((f) => f(l)));
 
+    if (this.op === "insert" && this.table === "plan_dossiers" && this.client === "session" && S.user) {
+      /* 0027 : grant insert (nom), owner_id = auth.uid() par défaut */
+      const l = { id: nouvelId(), owner_id: S.user.id, nom: this.valeurs!.nom, created_at: new Date().toISOString() };
+      S.base.plan_dossiers.push(l);
+      return { data: projeter(l, this.colonnes ?? "*"), error: null };
+    }
     if (this.op === "insert") {
       /* 0004 : aucune politique INSERT sur floor_plans, revoke insert pour authenticated. */
       return { data: null, error: { message: "new row violates row-level security policy", code: "42501" } };
@@ -139,6 +151,10 @@ class Requete implements PromiseLike<{ data: unknown; error: unknown; count?: nu
     }
     if (this.op === "delete") {
       S.base[this.table] = lignes.filter((l) => !cibles.includes(l));
+      if (this.table === "plan_dossiers") {
+        /* 0027 : on delete set null */
+        for (const f of S.base.floor_plans) if (cibles.some((c) => c.id === f.dossier_id)) f.dossier_id = null;
+      }
       if (this.table === "floor_plans") {
         for (const pp of S.base.project_plans) if (cibles.some((c) => c.id === pp.plan_id)) pp.plan_id = null;
       }
@@ -253,7 +269,7 @@ const creer = (extra: Record<string, unknown> = {}, etat?: unknown) =>
   corps({ nom: "Ma maison", etat: etat ?? (S.user?.app_metadata?.plan === "pro" ? ETAT_RENO : ETAT_FINAL), ...extra });
 
 beforeEach(() => {
-  S.base = { floor_plans: [], project_plans: [], projects: [] };
+  S.base = { floor_plans: [], project_plans: [], projects: [], plan_dossiers: [] };
   S.user = null;
   S.panne = false;
   S.appels = [];
@@ -505,7 +521,7 @@ describe("GET /api/plans", () => {
     expect(plans.map((p) => p.estimations)).toEqual([2, 0]);
     expect(json).toMatchObject({ limite: null, utilises: 2 });
     for (const p of plans) {
-      expect(Object.keys(p).sort()).toEqual(["apercu", "estimations", "id", "nom", "resume", "revision", "updated_at", "workflow"]);
+      expect(Object.keys(p).sort()).toEqual(["apercu", "dossier_id", "estimations", "id", "lot", "nom", "resume", "revision", "updated_at", "workflow"]);
     }
     expect(JSON.stringify(json)).not.toContain('"etat"');
     expect(JSON.stringify(json)).not.toContain('"levels"');
@@ -516,7 +532,7 @@ describe("GET /api/plans", () => {
   it("gratuit : limite 1", async () => {
     const r = await routes();
     S.user = GRATUIT;
-    expect((await lire(await r.liste.GET())).json).toEqual({ plans: [], limite: 1, utilises: 0 });
+    expect((await lire(await r.liste.GET())).json).toEqual({ plans: [], limite: 1, utilises: 0, dossiers: [], corbeille: [] });
   });
 });
 
@@ -695,7 +711,37 @@ describe("PATCH /api/plans/[id]", () => {
 /* ─── Suppression ────────────────────────────────────────────────────────── */
 
 describe("DELETE /api/plans/[id]", () => {
-  it("204, et les estimations reliées perdent le lien ; un autre compte → 404", async () => {
+  it("0027 : 204 = à la corbeille (le lien reste), restaurable ; effacé pour de bon depuis la corbeille seulement ; un autre compte → 404", async () => {
+    const r = await routes();
+    const restaurer = (await import("@/app/api/plans/[id]/restaurer/route")).POST;
+    S.user = PRO;
+    const id = (await lire(await r.liste.POST(creer()))).json!.id as string;
+    S.base.projects.push({ id: "p1", owner_id: PRO.id, nom: "Réno", created_at: "2026-10-12T11:00:00Z", reponses: {} });
+    S.base.project_plans.push({ project_id: "p1", plan_id: id });
+
+    S.user = AUTRE;
+    expect(await lire(await r.un.DELETE(rien(), ctx(id)))).toMatchObject({ status: 404, json: { code: "introuvable" } });
+    expect(S.base.floor_plans[0].supprime_le ?? null).toBeNull();
+
+    S.user = PRO;
+    expect((await r.un.DELETE(rien(), ctx(id))).status).toBe(204);
+    expect(S.base.floor_plans).toHaveLength(1);
+    expect(typeof S.base.floor_plans[0].supprime_le).toBe("string");
+    expect(S.base.project_plans).toEqual([{ project_id: "p1", plan_id: id }]);
+    /* à la corbeille : plus lisible, plus dans la liste, plus compté */
+    expect((await r.un.GET(rien(), ctx(id))).status).toBe(404);
+    const liste = (await lire(await r.liste.GET())).json!;
+    expect(liste.plans).toEqual([]);
+    expect((liste.corbeille as { id: string }[]).map((c) => c.id)).toEqual([id]);
+
+    expect((await restaurer(rien(), ctx(id))).status).toBe(200);
+    expect(S.base.floor_plans[0].supprime_le ?? null).toBeNull();
+    /* effacer pour de bon ne touche pas un plan hors corbeille */
+    expect((await r.un.DELETE(new Request(URL_BASE + "?definitif=1"), ctx(id))).status).toBe(404);
+    expect(S.base.floor_plans).toHaveLength(1);
+  });
+
+  it("définitif (depuis la corbeille) : 204, et les estimations reliées perdent le lien", async () => {
     const r = await routes();
     S.user = PRO;
     const id = (await lire(await r.liste.POST(creer()))).json!.id as string;
@@ -707,12 +753,54 @@ describe("DELETE /api/plans/[id]", () => {
     expect(S.base.floor_plans).toHaveLength(1);
 
     S.user = PRO;
-    const rep = await r.un.DELETE(rien(), ctx(id));
+    expect((await r.un.DELETE(rien(), ctx(id))).status).toBe(204);
+    const rep = await r.un.DELETE(new Request(URL_BASE + "?definitif=1"), ctx(id));
     expect(rep.status).toBe(204);
     expect(await rep.text()).toBe("");
     expect(S.base.floor_plans).toHaveLength(0);
     expect(S.base.project_plans).toEqual([{ project_id: "p1", plan_id: null }]);
     expect(S.base.projects).toHaveLength(1);
+  });
+});
+
+/* ─── 0027 : dossiers (lots) ─────────────────────────────────────────────── */
+
+describe("dossiers de plans (0027)", () => {
+  it("créer, ranger (Lot 1, Lot 2), renommer ; supprimer le dossier GARDE les plans ; dossier d'un autre compte → 404", async () => {
+    const r = await routes();
+    const dossiers = await import("@/app/api/plans/dossiers/route");
+    const unDossier = await import("@/app/api/plans/dossiers/[id]/route");
+    const ranger = (await import("@/app/api/plans/ranger/route")).POST;
+    const json = (corps: unknown, method = "POST") =>
+      new Request(URL_BASE, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+    S.user = PRO;
+    const a = (await lire(await r.liste.POST(creer()))).json!.id as string;
+    const b = (await lire(await r.liste.POST(creer()))).json!.id as string;
+
+    expect((await dossiers.POST(json({ nom: "<b>" }))).status).toBe(400);
+    const c = await lire(await dossiers.POST(json({ nom: "  Immeuble rue Haute  " })));
+    expect(c.status).toBe(201);
+    const d = (c.json!.dossier as { id: string; nom: string });
+    expect(d.nom).toBe("Immeuble rue Haute");
+
+    expect(await lire(await ranger(json({ ids: [a, b], dossier: d.id })))).toMatchObject({ status: 200, json: { ranges: 2 } });
+    const liste = (await lire(await r.liste.GET())).json!;
+    expect(liste.dossiers).toEqual([{ id: d.id, nom: "Immeuble rue Haute" }]);
+    const lots = Object.fromEntries((liste.plans as { id: string; lot: number; dossier_id: string }[]).map((p) => [p.id, [p.dossier_id, p.lot]]));
+    expect(lots).toEqual({ [a]: [d.id, 1], [b]: [d.id, 2] });
+
+    expect((await unDossier.PATCH(json({ nom: "Immeuble A" }, "PATCH"), ctx(d.id))).status).toBe(200);
+    expect(S.base.plan_dossiers[0].nom).toBe("Immeuble A");
+
+    S.user = AUTRE;
+    expect((await ranger(json({ ids: [a], dossier: d.id }))).status).toBe(404);
+    expect((await unDossier.DELETE(rien(), ctx(d.id))).status).toBe(404);
+
+    S.user = PRO;
+    expect((await unDossier.DELETE(rien(), ctx(d.id))).status).toBe(204);
+    expect(S.base.plan_dossiers).toHaveLength(0);
+    expect(S.base.floor_plans).toHaveLength(2);
+    expect(S.base.floor_plans.map((f) => [f.dossier_id ?? null, f.lot ?? null])).toEqual([[null, null], [null, null]]);
   });
 });
 

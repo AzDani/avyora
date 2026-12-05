@@ -105,6 +105,10 @@ class Requete implements PromiseLike<{ data: unknown; error: unknown }> {
   }
   eq(c: string, v: unknown) { this.filtres.push((l) => lireChemin(l, c) === v); this.noms.push(`${c}=${String(v)}`); return this; }
   in(c: string, vs: unknown[]) { this.filtres.push((l) => vs.includes(l[c])); this.noms.push(`${c} in`); return this; }
+  /* 0027 : corbeille (supprime_le) — is(col, null), not(col, "is", null), lt(col, date) */
+  is(c: string, v: unknown) { this.filtres.push((l) => (l[c] ?? null) === v); return this; }
+  not(c: string, _op: string, v: unknown) { this.filtres.push((l) => (l[c] ?? null) !== v); return this; }
+  lt(c: string, v: string) { this.filtres.push((l) => typeof l[c] === "string" && (l[c] as string) < v); return this; }
   limit(n: number) { this.max = n; return this; }
   maybeSingle() { this.unique = "maybe"; return this; }
   single() { this.unique = "single"; return this; }

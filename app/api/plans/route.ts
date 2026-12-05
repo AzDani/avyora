@@ -16,8 +16,8 @@ export async function GET() {
   try {
     const user = await getUser();
     if (!user) return erreur("connexion_requise");
-    const { plans, utilises } = await listerPlans();
-    return repondre({ plans, limite: estPro(user) ? null : 1, utilises });
+    const { plans, utilises, dossiers, corbeille } = await listerPlans();
+    return repondre({ plans, limite: estPro(user) ? null : 1, utilises, dossiers, corbeille });
   } catch {
     return erreur("erreur");
   }

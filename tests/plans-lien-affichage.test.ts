@@ -77,6 +77,9 @@ function session() {
         select(c: string, o?: { head?: boolean }) { a.colonnes = c; tete = !!o?.head; return q; },
         eq(c: string, v: unknown) { a.filtres.push(`${c}=`); tests.push((l) => (l as Record<string, unknown>)[c] === v); return q; },
         in(c: string, vs: unknown[]) { a.filtres.push(`${c} in ${vs.length}`); tests.push((l) => vs.includes((l as Record<string, unknown>)[c])); return q; },
+        is(c: string, v: unknown) { tests.push((l) => ((l as Record<string, unknown>)[c] ?? null) === v); return q; },
+        not(c: string, _op: string, v: unknown) { tests.push((l) => ((l as Record<string, unknown>)[c] ?? null) !== v); return q; },
+        lt() { return q; },
         order() { return q; },
         limit() { return q; },
         maybeSingle() {

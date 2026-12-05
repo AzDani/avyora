@@ -35,13 +35,13 @@ export async function lienEchoue(etape: string, userId: string | null, payload: 
 async function resoudrePlan(sb: Sb, origine: OrigineReliable): Promise<PlanResolu | null> {
   const id = planIdSchema.safeParse(origine.planId);
   if (id.success) {
-    const { data, error } = await sb.from("floor_plans").select("id, nom").eq("id", id.data.toLowerCase()).maybeSingle();
+    const { data, error } = await sb.from("floor_plans").select("id, nom").eq("id", id.data.toLowerCase()).is("supprime_le", null).maybeSingle();
     if (error) throw new Error("resoudre-id");
     if (data) return data as PlanResolu;
   }
   const local = editeurIdSchema.safeParse(origine.planLocal);
   if (local.success) {
-    const { data, error } = await sb.from("floor_plans").select("id, nom").eq("editeur_id", local.data).maybeSingle();
+    const { data, error } = await sb.from("floor_plans").select("id, nom").eq("editeur_id", local.data).is("supprime_le", null).maybeSingle();
     if (error) throw new Error("resoudre-local");
     if (data) return data as PlanResolu;
   }
@@ -89,7 +89,7 @@ export async function relierEstimationsOrphelines(sb: Sb, userId: string, planId
   try {
     const local = editeurIdSchema.safeParse(editeurId);
     if (!local.success) return 0;
-    const { data: plan, error: e0 } = await sb.from("floor_plans").select("id, nom").eq("id", planId).maybeSingle();
+    const { data: plan, error: e0 } = await sb.from("floor_plans").select("id, nom").eq("id", planId).is("supprime_le", null).maybeSingle();
     if (e0) throw new Error("orphelines-plan");
     if (!plan) return 0;
     const p = plan as PlanResolu;

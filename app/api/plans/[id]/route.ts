@@ -2,7 +2,7 @@ import { FEATURES } from "@/lib/features";
 import { getUser, estPro } from "@/lib/auth";
 import { verifierLimite } from "@/lib/ratelimit";
 import { refusOrigine, MAJEURE_CONTRAT_PLAN, planImportSchema } from "@/lib/validation";
-import { estimationsDuPlan, lireEntete, lirePlan, majPlan, supprimerPlan } from "@/lib/plans/data";
+import { effacerPlan, estimationsDuPlan, lireEntete, lirePlan, majPlan, supprimerPlan } from "@/lib/plans/data";
 import { PLAN_CONTRAT_OCTETS_MAX, PLAN_CORPS_MAX, planIdSchema, planMajSchema } from "@/lib/plans/schema";
 import { octetsJsonb } from "@/lib/plans/jsonb";
 import { problemeProfond } from "@/lib/plans/schema";
@@ -104,7 +104,8 @@ export async function PATCH(req: Request, ctx: Ctx) {
   }
 }
 
-/** Suppression. L'« Annuler » de 8 s de l'éditeur reste côté client : cet appel part à l'expiration. */
+/** Suppression : le plan part à la CORBEILLE (0027, 15 jours). `?definitif=1` l'efface pour de bon, depuis la
+    corbeille seulement. L'« Annuler » de 8 s (éditeur, « Tes plans ») reste côté client et passe par /restaurer. */
 export async function DELETE(req: Request, ctx: Ctx) {
   const horsSite = refusOrigine(req); // CSRF
   if (horsSite) return horsSite;
@@ -115,7 +116,8 @@ export async function DELETE(req: Request, ctx: Ctx) {
     const id = await idValide(ctx);
     if (!id) return erreur("introuvable");
     if (!(await verifierLimite("plan", user.id))) return erreur("trop_de_requetes");
-    if (!(await supprimerPlan(id))) return erreur("introuvable");
+    const definitif = new URL(req.url).searchParams.get("definitif") === "1";
+    if (!(await (definitif ? effacerPlan(id) : supprimerPlan(id)))) return erreur("introuvable");
     return new Response(null, { status: 204, headers: { "Cache-Control": "private, no-store" } });
   } catch {
     return erreur("erreur");

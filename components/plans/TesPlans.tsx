@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useLocale } from "@/components/i18n/LangProvider";
-import ApercuPlan from "@/components/plans/ApercuPlan";
+import { CartePlan } from "@/components/plans/CartePlan";
+import GestionPlans, { type CarteCompte, type CorbeilleCompte, type DossierCompte } from "@/components/plans/GestionPlans";
 import ClaimPlan from "@/components/plans/ClaimPlan";
 import { dictPlans, formatsPlans, type DictPlans } from "@/lib/i18n/plans";
 import type { ApercuMur } from "@/lib/plans/apercu";
@@ -46,16 +47,8 @@ const CONNEXION_EDITEUR = "/connexion?next=%2Fplan";
  * La hauteur est réservée (`min-h`) : le passage d'un état à l'autre ne décale pas la page.
  */
 
-type Carte = {
-  id: string;
-  nom: string;
-  workflow: "final_plan" | "renovation";
-  resume: { m2?: number; pieces?: number } | null;
-  apercu: ApercuMur[] | null;
-  updated_at: string;
-  estimations: number;
-};
-type Liste = { plans: Carte[]; limite: number | null; utilises: number };
+type Carte = CarteCompte;
+type Liste = { plans: Carte[]; limite: number | null; utilises: number; dossiers: DossierCompte[]; corbeille: CorbeilleCompte[] };
 type Vue =
   | { v: "chargement" }
   | { v: "invite" }
@@ -68,7 +61,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function lireListe(j: unknown): Liste | null {
   if (!j || typeof j !== "object") return null;
-  const o = j as { plans?: unknown; limite?: unknown; utilises?: unknown };
+  const o = j as { plans?: unknown; limite?: unknown; utilises?: unknown; dossiers?: unknown; corbeille?: unknown };
   if (!Array.isArray(o.plans)) return null;
   const plans: Carte[] = [];
   for (const p of o.plans) {
@@ -84,10 +77,24 @@ function lireListe(j: unknown): Liste | null {
       apercu: Array.isArray(c.apercu) ? (c.apercu as ApercuMur[]) : null,
       updated_at: typeof c.updated_at === "string" ? c.updated_at : "",
       estimations: Number(c.estimations) || 0,
+      revision: Number(c.revision) || 0,
+      dossier_id: typeof c.dossier_id === "string" && UUID.test(c.dossier_id) ? c.dossier_id : null,
+      lot: Number(c.lot) > 0 ? Number(c.lot) : null,
     });
   }
+  const dossiers: DossierCompte[] = [];
+  for (const d of Array.isArray(o.dossiers) ? o.dossiers : []) {
+    const c = d && typeof d === "object" ? (d as Record<string, unknown>) : null;
+    if (c && typeof c.id === "string" && UUID.test(c.id) && typeof c.nom === "string") dossiers.push({ id: c.id, nom: c.nom });
+  }
+  const corbeille: CorbeilleCompte[] = [];
+  for (const d of Array.isArray(o.corbeille) ? o.corbeille : []) {
+    const c = d && typeof d === "object" ? (d as Record<string, unknown>) : null;
+    if (c && typeof c.id === "string" && UUID.test(c.id) && typeof c.supprime_le === "string")
+      corbeille.push({ id: c.id, nom: typeof c.nom === "string" ? c.nom : "", supprime_le: c.supprime_le });
+  }
   const limite = typeof o.limite === "number" ? o.limite : null;
-  return { plans, limite, utilises: Number(o.utilises) || plans.length };
+  return { plans, limite, utilises: Number(o.utilises) || plans.length, dossiers, corbeille };
 }
 
 export default function TesPlans({ connecte: connecteServeur = false }: { connecte?: boolean }) {
@@ -198,6 +205,7 @@ export default function TesPlans({ connecte: connecteServeur = false }: { connec
           locaux={vue.locaux}
           telephone={telephone}
           onAjouter={ajouter}
+          onRecharger={charger}
           reprise={reprise ? <ClaimPlan key={reprise} pro={vue.liste.limite === null} onFini={() => void charger()} /> : null}
         />
       ) : vue.v === "local" ? (
@@ -306,133 +314,6 @@ export function EnvoyerLien({ t, secondaire = false }: { t: DictPlans; secondair
   );
 }
 
-/* ─── Une carte de plan ──────────────────────────────────────────────────────── */
-
-function CartePlan({
-  t,
-  nom,
-  workflow,
-  murs,
-  m2,
-  pieces,
-  date,
-  ouvert,
-  children,
-}: {
-  t: DictPlans;
-  nom: string;
-  workflow: "final_plan" | "renovation";
-  murs: ApercuMur[] | null;
-  m2: number;
-  pieces: number;
-  date?: string;
-  ouvert?: boolean;
-  children?: React.ReactNode;
-}) {
-  const locale = useLocale();
-  const f = formatsPlans(locale);
-  const ligne = [pieces > 0 && m2 > 0 ? t.commun.m2(f.m2(m2)) : "", pieces > 0 ? t.commun.pieces(pieces) : ""]
-    .filter(Boolean)
-    .join(" · ");
-  return (
-    <li className="card flex min-w-0 flex-col overflow-hidden">
-      <div className="flex h-28 items-center justify-center border-b border-line bg-surface-2 p-3">
-        {murs && murs.length ? (
-          <ApercuPlan murs={murs} className="h-full w-full" />
-        ) : (
-          <span className="flex flex-col items-center gap-1.5 text-faint">
-            <svg width="26" height="26" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M2.5 7.2 8 2.6l5.5 4.6V13a.8.8 0 0 1-.8.8H3.3a.8.8 0 0 1-.8-.8V7.2Z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
-              <path d="M6.3 13.8V9.6h3.4v4.2" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
-            </svg>
-            <span className="text-[12px]">{t.commun.planVide}</span>
-          </span>
-        )}
-      </div>
-      <div className="flex flex-1 flex-col gap-1.5 p-4">
-        <p className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="truncate font-semibold text-ink" title={nom}>
-            {nom}
-          </span>
-          {ouvert && <span className="text-[12px] text-faint">· {t.hub.ouvert}</span>}
-        </p>
-        <p className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
-          {/* D89 · rénovation éteinte : un seul type de plan, pas de pastille « Plan final » (Dani, 05/12/2026) */}
-          {(workflow !== "final_plan" || FEATURES.planRenovation) && (
-            <span className={workflow === "final_plan" ? "badge-brand" : "chip"}>
-              {workflow === "final_plan" ? t.commun.typeFinal : t.commun.typeReno}
-            </span>
-          )}
-          {ligne && <span className="data">{ligne}</span>}
-        </p>
-        {date && <p className="text-[12px] text-faint">{t.commun.modifie(f.date(date))}</p>}
-        {children && <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">{children}</div>}
-      </div>
-    </li>
-  );
-}
-
-/* ─── Les estimations nées d'un plan (chargées à la demande) ─────────────────── */
-
-type Estim = { id: string; nature: "neuf" | "renovation"; created_at: string };
-
-function Estimations({ t, planId, n }: { t: DictPlans; planId: string; n: number }) {
-  const locale = useLocale();
-  const f = formatsPlans(locale);
-  const [etat, setEtat] = useState<"ferme" | "charge" | "erreur" | Estim[]>("ferme");
-  const ouvrir = async () => {
-    if (Array.isArray(etat)) {
-      setEtat("ferme");
-      return;
-    }
-    setEtat("charge");
-    try {
-      const r = await fetch(`/api/plans/${encodeURIComponent(planId)}`, { headers: { Accept: "application/json" } });
-      const j = r.ok ? ((await r.json()) as { estimations?: unknown }) : null;
-      const l = Array.isArray(j?.estimations) ? (j!.estimations as Record<string, unknown>[]) : null;
-      if (!l) throw new Error("estimations");
-      setEtat(
-        l
-          .filter((e) => typeof e.id === "string" && UUID.test(e.id))
-          .map((e) => ({
-            id: e.id as string,
-            nature: e.nature === "neuf" ? "neuf" : "renovation",
-            created_at: typeof e.created_at === "string" ? e.created_at : "",
-          })),
-      );
-    } catch {
-      setEtat("erreur");
-    }
-  };
-  return (
-    <div className="w-full">
-      <button
-        type="button"
-        className="text-[13px] font-medium text-brand-700 hover:underline"
-        aria-expanded={Array.isArray(etat)}
-        onClick={() => void ouvrir()}
-      >
-        {t.hub.estimations(n)}
-      </button>
-      {etat === "charge" && <p className="mt-1 text-[12px] text-faint">{t.hub.estimationsChargement}</p>}
-      {etat === "erreur" && <p className="mt-1 text-[12px] text-muted">{t.hub.estimationsErreur}</p>}
-      {Array.isArray(etat) && (
-        <ul className="mt-1 space-y-1">
-          {etat.map((e) => (
-            <li key={e.id}>
-              <Link href={`/projets/${encodeURIComponent(e.id)}`} className="text-[13px] text-ink hover:text-brand-700">
-                {(e.nature === "neuf" ? t.hub.estimationNeuf : t.hub.estimationReno) +
-                  (e.created_at ? ` · ${f.date(e.created_at)}` : "")}{" "}
-                →
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 /* ─── Connecté : les plans du compte ─────────────────────────────────────────── */
 
 function Compte({
@@ -441,6 +322,7 @@ function Compte({
   locaux,
   telephone,
   onAjouter,
+  onRecharger,
   reprise,
 }: {
   t: DictPlans;
@@ -448,12 +330,11 @@ function Compte({
   locaux: PlanLocal[];
   telephone: boolean;
   onAjouter: (p: PlanLocal) => void;
+  onRecharger: () => Promise<void>;
   reprise: React.ReactNode;
 }) {
-  const [tous, setTous] = useState(false);
   const gratuit = liste.limite !== null;
   const aLaLimite = gratuit && liste.utilises >= (liste.limite ?? 1);
-  const visibles = tous ? liste.plans : liste.plans.slice(0, VISIBLES);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -461,41 +342,13 @@ function Compte({
         {gratuit && <p className="text-[13px] text-muted">{t.commun.gratuit}</p>}
       </div>
       {reprise}
-      {liste.plans.length === 0 ? (
-        <p className="card p-5 text-[14px] text-muted">{locaux.length ? t.hub.aucunPlanCourt : t.hub.aucunPlan}</p>
+      {liste.plans.length === 0 && liste.dossiers.length === 0 ? (
+        <>
+          <p className="card p-5 text-[14px] text-muted">{locaux.length ? t.hub.aucunPlanCourt : t.hub.aucunPlan}</p>
+          {liste.corbeille.length > 0 && <GestionPlans t={t} plans={[]} dossiers={[]} corbeille={liste.corbeille} onRecharger={onRecharger} />}
+        </>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {visibles.map((p) => {
-            const nom = p.nom.trim() || t.commun.sansNom;
-            return (
-              <CartePlan
-                key={p.id}
-                t={t}
-                nom={nom}
-                workflow={p.workflow}
-                murs={p.apercu}
-                m2={p.resume?.m2 ?? 0}
-                pieces={p.resume?.pieces ?? 0}
-                date={p.updated_at}
-              >
-                <a
-                  href={`/plan?id=${encodeURIComponent(p.id)}`}
-                  className="btn btn-outline py-2"
-                  aria-label={t.hub.ouvrirAria(nom)}
-                  {...clicPlan("vitrine_haut")}
-                >
-                  {t.hub.ouvrir}
-                </a>
-                {p.estimations > 0 && <Estimations t={t} planId={p.id} n={p.estimations} />}
-              </CartePlan>
-            );
-          })}
-        </ul>
-      )}
-      {liste.plans.length > VISIBLES && (
-        <button type="button" className="btn btn-ghost py-2" onClick={() => setTous((x) => !x)} aria-expanded={tous}>
-          {tous ? t.hub.voirMoins : t.hub.voirTous(liste.plans.length)}
-        </button>
+        <GestionPlans t={t} plans={liste.plans} dossiers={liste.dossiers} corbeille={liste.corbeille} onRecharger={onRecharger} />
       )}
       <div className="flex flex-wrap items-center gap-3">
         {telephone ? (

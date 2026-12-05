@@ -35,7 +35,19 @@ export type PlanCarte = {
   revision: number;
   updated_at: string;
   estimations: number;
+  /** 0027 : le dossier du plan (null : « Plans seuls ») et son numéro de lot dans ce dossier. */
+  dossier_id: string | null;
+  lot: number | null;
 };
+
+/** 0027 : un dossier de « Tes plans » (plusieurs lots d'un même ensemble, ex. un immeuble). */
+export type DossierPlans = { id: string; nom: string };
+
+/** 0027 : un plan à la corbeille, effacé pour de bon `CORBEILLE_JOURS` jours après `supprime_le`. */
+export type PlanCorbeille = { id: string; nom: string; resume: ResumePlan | Record<string, never>; supprime_le: string };
+
+/** Décision de Dani (05/12/2026) : 15 jours à la corbeille, puis effacé. */
+export const CORBEILLE_JOURS = 15;
 
 export type EstimationReliee = { id: string; nom: string; nature: "neuf" | "renovation"; created_at: string };
 
@@ -53,21 +65,42 @@ export type PlanComplet = {
 /** Nombre de plans du compte (sous RLS : les siens). */
 export async function compterPlans(): Promise<number> {
   const sb = await supabaseServer();
-  const { count, error } = await sb.from("floor_plans").select("id", { count: "exact", head: true });
+  const { count, error } = await sb.from("floor_plans").select("id", { count: "exact", head: true }).is("supprime_le", null);
   if (error) throw new ErreurPlans("compter");
   return count ?? 0;
 }
 
 /** Les cartes de « Mes plans » : JAMAIS l'état (la liste reste en kilo-octets). */
-export async function listerPlans(): Promise<{ plans: PlanCarte[]; utilises: number }> {
+export async function listerPlans(): Promise<{
+  plans: PlanCarte[];
+  utilises: number;
+  dossiers: DossierPlans[];
+  corbeille: PlanCorbeille[];
+}> {
   const sb = await supabaseServer();
+  /* La corbeille se vide ici, à la lecture : ce qui y dort depuis plus de 15 jours part pour de bon (RLS : les siens). */
+  const limite = new Date(Date.now() - CORBEILLE_JOURS * 86_400_000).toISOString();
+  const { error: e0 } = await sb.from("floor_plans").delete().lt("supprime_le", limite);
+  if (e0) throw new ErreurPlans("purger");
   const { data, count, error } = await sb
     .from("floor_plans")
-    .select("id, nom, workflow, resume, apercu, revision, updated_at", { count: "exact" })
+    .select("id, nom, workflow, resume, apercu, revision, updated_at, dossier_id, lot", { count: "exact" })
+    .is("supprime_le", null)
     .order("updated_at", { ascending: false })
     .limit(PLANS_LISTE_MAX);
   if (error) throw new ErreurPlans("lister");
   const lignes = (data ?? []) as Omit<PlanCarte, "estimations">[];
+  const [{ data: ds, error: e3 }, { data: cb, error: e4 }] = await Promise.all([
+    sb.from("plan_dossiers").select("id, nom").order("created_at", { ascending: true }).limit(100),
+    sb
+      .from("floor_plans")
+      .select("id, nom, resume, supprime_le")
+      .not("supprime_le", "is", null)
+      .order("supprime_le", { ascending: false })
+      .limit(PLANS_LISTE_MAX),
+  ]);
+  if (e3) throw new ErreurPlans("lister-dossiers");
+  if (e4) throw new ErreurPlans("lister-corbeille");
 
   const parPlan = new Map<string, number>();
   if (lignes.length) {
@@ -90,8 +123,12 @@ export async function listerPlans(): Promise<{ plans: PlanCarte[]; utilises: num
       revision: l.revision,
       updated_at: l.updated_at,
       estimations: parPlan.get(l.id) ?? 0,
+      dossier_id: l.dossier_id ?? null,
+      lot: l.lot ?? null,
     })),
     utilises: count ?? lignes.length,
+    dossiers: ((ds ?? []) as DossierPlans[]).map((d) => ({ id: d.id, nom: d.nom })),
+    corbeille: ((cb ?? []) as PlanCorbeille[]).map((p) => ({ id: p.id, nom: p.nom, resume: p.resume ?? {}, supprime_le: p.supprime_le })),
   };
 }
 
@@ -101,6 +138,7 @@ export async function lirePlan(id: string): Promise<PlanComplet | null> {
     .from("floor_plans")
     .select("id, nom, workflow, etat, vue, resume, revision, updated_at")
     .eq("id", id)
+    .is("supprime_le", null)
     .maybeSingle();
   if (error) throw new ErreurPlans("lire");
   return (data as PlanComplet | null) ?? null;
@@ -109,7 +147,7 @@ export async function lirePlan(id: string): Promise<PlanComplet | null> {
 /** Ce qu'il faut savoir d'un plan avant de l'écrire : son type et sa révision. */
 export async function lireEntete(id: string): Promise<{ workflow: WorkflowPlan; revision: number } | null> {
   const sb = await supabaseServer();
-  const { data, error } = await sb.from("floor_plans").select("workflow, revision").eq("id", id).maybeSingle();
+  const { data, error } = await sb.from("floor_plans").select("workflow, revision").eq("id", id).is("supprime_le", null).maybeSingle();
   if (error) throw new ErreurPlans("entete");
   return (data as { workflow: WorkflowPlan; revision: number } | null) ?? null;
 }
@@ -228,7 +266,7 @@ export async function majPlan(
 
   if (!Object.keys(serveur).length) {
     const sb = await supabaseServer();
-    let q = sb.from("floor_plans").update(ligne).eq("id", id);
+    let q = sb.from("floor_plans").update(ligne).eq("id", id).is("supprime_le", null);
     if (!force) q = q.eq("revision", attendue);
     const { data, error } = await q.select("revision");
     if (error) throw new ErreurPlans("maj");
@@ -249,7 +287,8 @@ export async function majPlan(
     .from("floor_plans")
     .update({ ...ligne, ...serveur })
     .eq("id", id)
-    .eq("owner_id", ownerId);
+    .eq("owner_id", ownerId)
+    .is("supprime_le", null);
   if (!force) q = q.eq("revision", attendue);
   const { data, error } = await q.select("revision");
   if (error) throw new ErreurPlans("maj-serveur");
@@ -262,12 +301,93 @@ export async function majPlan(
   return { ok: false, code: "conflit", revision: apres.revision };
 }
 
-/** Suppression sous RLS. Les liens `project_plans.plan_id` repassent à null (clé étrangère). */
+/** 0027 : « supprimer » met à la corbeille (sous RLS). Le plan garde son dossier : restauré, il y revient. */
 export async function supprimerPlan(id: string): Promise<boolean> {
   const sb = await supabaseServer();
-  const { data, error } = await sb.from("floor_plans").delete().eq("id", id).select("id");
+  const { data, error } = await sb
+    .from("floor_plans")
+    .update({ supprime_le: new Date().toISOString() })
+    .eq("id", id)
+    .is("supprime_le", null)
+    .select("id");
   if (error) throw new ErreurPlans("supprimer");
   return ((data ?? []) as unknown[]).length > 0;
+}
+
+/** Sortir un plan de la corbeille (sous RLS). */
+export async function restaurerPlan(id: string): Promise<boolean> {
+  const sb = await supabaseServer();
+  const { data, error } = await sb
+    .from("floor_plans")
+    .update({ supprime_le: null })
+    .eq("id", id)
+    .not("supprime_le", "is", null)
+    .select("id");
+  if (error) throw new ErreurPlans("restaurer");
+  return ((data ?? []) as unknown[]).length > 0;
+}
+
+/** Effacer pour de bon, depuis la corbeille SEULEMENT (sous RLS). Les liens `project_plans.plan_id` repassent à null. */
+export async function effacerPlan(id: string): Promise<boolean> {
+  const sb = await supabaseServer();
+  const { data, error } = await sb.from("floor_plans").delete().eq("id", id).not("supprime_le", "is", null).select("id");
+  if (error) throw new ErreurPlans("effacer");
+  return ((data ?? []) as unknown[]).length > 0;
+}
+
+/* ─── 0027 : les dossiers (lots) ─────────────────────────────────────────────────────────────── */
+
+/** Range des plans dans un dossier (numérotés à la suite : Lot n+1, n+2…), ou les en sort (`dossierId` null). */
+export async function rangerPlans(ids: string[], dossierId: string | null): Promise<number> {
+  const sb = await supabaseServer();
+  if (!dossierId) {
+    const { data, error } = await sb.from("floor_plans").update({ dossier_id: null, lot: null }).in("id", ids).is("supprime_le", null).select("id");
+    if (error) throw new ErreurPlans("ranger");
+    return (data ?? []).length;
+  }
+  const { data: d, error: e1 } = await sb.from("plan_dossiers").select("id").eq("id", dossierId).maybeSingle();
+  if (e1) throw new ErreurPlans("ranger-dossier");
+  if (!d) return -1;
+  const { data: dedans, error: e2 } = await sb.from("floor_plans").select("id, lot").eq("dossier_id", dossierId);
+  if (e2) throw new ErreurPlans("ranger-lots");
+  const deja = new Set(((dedans ?? []) as { id: string }[]).map((x) => x.id));
+  let lot = ((dedans ?? []) as { lot: number | null }[]).reduce((m, x) => Math.max(m, x.lot ?? 0), 0);
+  let n = 0;
+  for (const id of ids) {
+    if (deja.has(id)) continue;
+    lot = Math.min(999, lot + 1);
+    const { data, error } = await sb.from("floor_plans").update({ dossier_id: dossierId, lot }).eq("id", id).is("supprime_le", null).select("id");
+    if (error) throw new ErreurPlans("ranger");
+    n += (data ?? []).length;
+  }
+  return n;
+}
+
+export async function creerDossier(nom: string): Promise<DossierPlans | "plafond"> {
+  const sb = await supabaseServer();
+  const { data, error } = await sb.from("plan_dossiers").insert({ nom }).select("id, nom").single();
+  if (error) {
+    if (/plafond_dossiers/.test(error.message ?? "")) return "plafond";
+    throw new ErreurPlans("dossier-creer");
+  }
+  return data as DossierPlans;
+}
+
+export async function renommerDossier(id: string, nom: string): Promise<boolean> {
+  const sb = await supabaseServer();
+  const { data, error } = await sb.from("plan_dossiers").update({ nom }).eq("id", id).select("id");
+  if (error) throw new ErreurPlans("dossier-renommer");
+  return (data ?? []).length > 0;
+}
+
+/** Supprimer un dossier GARDE ses plans (décision de Dani) : la clé étrangère les remet à null ; on efface leur numéro de lot. */
+export async function supprimerDossier(id: string): Promise<boolean> {
+  const sb = await supabaseServer();
+  const { error: e1 } = await sb.from("floor_plans").update({ lot: null }).eq("dossier_id", id);
+  if (e1) throw new ErreurPlans("dossier-lots");
+  const { data, error } = await sb.from("plan_dossiers").delete().eq("id", id).select("id");
+  if (error) throw new ErreurPlans("dossier-supprimer");
+  return (data ?? []).length > 0;
 }
 
 /* ─── C8 : le lien estimation → plan, affiché sur la fiche et dans « Mes projets » ───────────── */
