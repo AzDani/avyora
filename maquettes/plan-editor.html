@@ -10700,6 +10700,7 @@ function v3ConstruireNiveau(lv,i,y0,H,haut,coupe,bas){
   if(i>0){v3DalleSous(B,lv,i,m,faces);v3GardeCorps(B,lv,i,m,y0,coupe);}
   v3Revetements(B,lv,m,faces,y0,i,cour?hsp.piece:null,H,coupe); /* D81 : couleurs et faïence */
   v3Plinthes(B,lv,m,faces,y0,i); /* D80 */
+  v3SeparerFacade(seaux,faces,i); /* D93 : la face extérieure des murs, en enduit */
   v3Maillages(seaux,grp,i);
   v3Sols(lv,i,m,faces,y0,grp);
   if(v3.mode==='visite'&&i===v3.niveau)v3Plafonds(lv,i,m,faces,y0,H,grp); /* D73 */
@@ -10806,7 +10807,8 @@ function v3Prisme(B,poly,yb,yh,cle,tranche,dessous){
 function v3Mat(k){if(v3.mats[k])return v3.mats[k];const T=window.THREE;let M;
   /* D74 : une matière « de travaux » (clé~creer, clé~demolir) est sa matière de base, à part — v3MatsTravaux l'éclaire un instant */
   const tr=/^(.*)~(creer|demolir)$/.exec(k);
-  if(tr){const b=v3Mat(tr[1]);M=b.clone();M.userData={base:b.color.clone(),teinte:new T.Color(tr[2]==='creer'?CREER:DEMOLIR)};return v3.mats[k]=M;}
+  if(tr){const b=v3Mat(tr[1]);M=b.clone();if(/^facade0?$/.test(tr[1]))v3ShaderFacade(M,tr[1]==='facade0'); /* D93 : un clone ne garde pas son shader */M.userData={base:b.color.clone(),teinte:new T.Color(tr[2]==='creer'?CREER:DEMOLIR)};return v3.mats[k]=M;}
+  if(/^facade0?$/.test(k))return v3.mats[k]=v3MatFacade(k==='facade0'); /* D93 */
   /* D74 : la coupe ne passe pas par le rendu filmique (toneMapped:false) — l'encre reste exactement #1E1B4B */
   if(k==='murCoupe')M=new T.MeshBasicMaterial({color:V3_COUL.coupe,toneMapped:false});
   else if(k==='cloisonCoupe')M=new T.MeshBasicMaterial({color:V3_COUL.coupeCloison,toneMapped:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2});
@@ -10834,14 +10836,14 @@ function v3GenreSol(f,ext){f=String(f||'').toLowerCase();
    bords des lames) et la brillance (le carrelage brille, les joints non). `taille` : les mètres couverts par un motif. `motif` :
    lames (parquet, stratifié, vinyle, terrasse), dalles (carrelage, tomettes), uni (béton, moquette, lino, terre, à définir). */
 const V3_SOLS={
-  bois:{c:'#B08C6E',taille:1.12,motif:'lames',lames:8,lmin:0.42,lmax:1.0,contraste:9,grain:1,noeuds:1,jw:2,r:0.5,a1:0.05,a2:0.02,relief:3,env:0.9},
-  stratifie:{c:'#C6A378',taille:1.14,motif:'lames',lames:6,lmin:0.98,lmax:1.0,contraste:6,grain:0.7,jw:1.5,r:0.4,a1:0.03,a2:0.015,relief:2.2,env:1},
-  vinyle:{c:'#CDBFA9',taille:1.14,motif:'lames',lames:6,lmin:0.98,lmax:1.0,contraste:4,grain:0.45,jw:1.2,r:0.48,a1:0.03,a2:0.012,relief:1.6,env:0.9},
+  bois:{c:'#B08C6E',taille:2.2,motif:'lames',lames:16,lmin:0.26,lmax:0.6,contraste:11,grain:1,noeuds:1,jw:1.6,r:0.5,a1:0.05,a2:0.02,a3:0.03,relief:3,env:0.9}, /* D93 : lames de 14 cm sur 0,55 à 1,30 m, le motif ne revient que tous les 2,2 m */
+  stratifie:{c:'#C6A378',taille:2.6,motif:'lames',lames:13,lmin:0.49,lmax:0.5,contraste:7,grain:0.7,jw:1.2,r:0.42,a1:0.03,a2:0.015,a3:0.02,relief:2.2,env:0.9},
+  vinyle:{c:'#CDBFA9',taille:2.4,motif:'lames',lames:12,lmin:0.49,lmax:0.5,contraste:5,grain:0.45,jw:1,r:0.5,a1:0.03,a2:0.012,a3:0.015,relief:1.6,env:0.8},
   terrasse:{c:'#9A8975',taille:1.16,motif:'lames',lames:8,lmin:1,lmax:1,contraste:10,grain:0.9,jw:7,joint:'#3A332C',r:0.85,a1:0.06,a2:0.03,relief:4,env:0.5},
   faience:{c:'#F2F1ED',taille:0.6,motif:'dalles',dalles:3,jw:2,joint:'#D6D2CA',vari:0.03,r:0.14,a1:0.02,a2:0.01,relief:2,env:1.3}, /* D81 : carreaux de 20 cm, au mur */
-  carrelage:{c:'#D6D1C8',taille:1.2,motif:'dalles',dalles:2,jw:3,joint:'#B3AB9F',vari:0.05,r:0.24,a1:0.035,a2:0.012,relief:3,env:1.15},
-  tomettes:{c:'#B4623A',taille:1,motif:'dalles',dalles:5,jw:4,joint:'#D8C9B2',vari:0.22,r:0.7,a1:0.08,a2:0.03,relief:3,env:0.6},
-  beton:{c:'#BCB8B0',taille:3,motif:'uni',r:0.42,rv:0.32,a1:0.13,a2:0.02,relief:0.8,env:1},
+  carrelage:{c:'#D8D2C7',taille:2.4,motif:'dalles',dalles:4,jw:2.6,joint:'#9F978B',vari:0.045,r:0.34,a1:0.03,a2:0.01,a3:0.075,relief:3.2,env:0.75}, /* D93 : 60 × 60, un grès cérame aux nuances de pierre, des joints qu'on voit de loin, moins de reflet bleu du ciel */
+  tomettes:{c:'#B4623A',taille:1,motif:'dalles',dalles:5,jw:4,joint:'#D8C9B2',vari:0.22,r:0.7,a1:0.08,a2:0.03,a3:0.06,relief:3,env:0.6},
+  beton:{c:'#BCB8B0',taille:3,motif:'uni',r:0.42,rv:0.32,a1:0.13,a2:0.02,a3:0.05,relief:0.8,env:0.85},
   moquette:{c:'#9DA2B0',taille:1,motif:'uni',r:1,a1:0.05,a2:0.14,relief:5,env:0.2},
   lino:{c:'#D6CEBF',taille:1.5,motif:'uni',r:0.55,a1:0.04,a2:0.06,relief:0.5,env:0.8},
   terre:{c:'#9C876B',taille:2,motif:'uni',r:1,a1:0.18,a2:0.08,relief:3,env:0.3},
@@ -10887,9 +10889,11 @@ function v3Matiere(genre,teinte){
     for(let i=0;i<=n;i++){const p=i*L;[[C,jt],[Hh,gris(60)],[R,gris(235)]].forEach(([g,c])=>{g.fillStyle=c;g.fillRect(p-b2,0,jw,N);g.fillRect(0,p-b2,N,jw);});
       Hh.fillStyle=gris(150);Hh.fillRect(p+b2,0,1.5*k+1,N);Hh.fillRect(0,p+b2,N,1.5*k+1);Hh.fillRect(p-b2-1.5*k-1,0,1.5*k+1,N);Hh.fillRect(0,p-b2-1.5*k-1,N,1.5*k+1);}}
   /* le bruit : des nuances larges (a1), un grain fin (a2), et la brillance qui varie (rv) */
-  const n1=v3Bruit(N,genre==='beton'?3:4,4,genre.length*17+3),cd=C.getImageData(0,0,N,N),hd=Hh.getImageData(0,0,N,N),rd=R.getImageData(0,0,N,N),P=cd.data,HD=hd.data,RD=rd.data,hb=v3Hasard(genre.length*7+11);
-  for(let q=0,px=0;q<P.length;q+=4,px++){const b=(n1[px]-0.5)*2,fin=hb()-0.5,m=1+b*d.a1+fin*d.a2*2;P[q]*=m;P[q+1]*=m;P[q+2]*=m;
-    HD[q]=HD[q+1]=HD[q+2]=Math.max(0,Math.min(255,HD[q]+b*12+fin*(d.relief>=4?40:10)));
+  /* D93 : le relief fin vient d'un bruit LISSÉ (n2), plus d'un tirage par pixel : au soleil, un relief pixel par pixel
+     scintillait (des points blancs sur le carrelage). n3 : des nuances moyennes (a3), la pierre d'un carreau, le veinage d'un bois. */
+  const n1=v3Bruit(N,genre==='beton'?3:4,4,genre.length*17+3),n2=v3Bruit(N,genre==='moquette'?128:64,2,genre.length*29+5),n3=d.a3?v3Bruit(N,d.motif==='lames'?24:12,3,genre.length*41+9):null,cd=C.getImageData(0,0,N,N),hd=Hh.getImageData(0,0,N,N),rd=R.getImageData(0,0,N,N),P=cd.data,HD=hd.data,RD=rd.data,hb=v3Hasard(genre.length*7+11);
+  for(let q=0,px=0;q<P.length;q+=4,px++){const b=(n1[px]-0.5)*2,fin=hb()-0.5,f2=(n2[px]-0.5)*2,m=1+b*d.a1+fin*d.a2*2+(n3?(n3[px]-0.5)*2*d.a3:0);P[q]*=m;P[q+1]*=m;P[q+2]*=m;
+    HD[q]=HD[q+1]=HD[q+2]=Math.max(0,Math.min(255,HD[q]+b*12+f2*(d.relief>=4?30:8)));
     if(d.rv)RD[q]=RD[q+1]=RD[q+2]=Math.max(0,Math.min(255,RD[q]+b*d.rv*255));}
   C.putImageData(cd,0,0);R.putImageData(rd,0,0);
   /* le relief : les normales, tirées des hauteurs (voisins, en boucle) */
@@ -10904,6 +10908,41 @@ function v3Matiere(genre,teinte){
 function v3MatSol(genre,teinte){const k='sol:'+genre+(teinte?':'+teinte:'');if(v3.mats[k])return v3.mats[k];const T=window.THREE,d=V3_SOLS[genre]||V3_SOLS.defaut,X=v3Matiere(genre,teinte);
   const M=v3.leger?new T.MeshStandardMaterial({map:X.map,roughness:d.r!=null?d.r:0.8,metalness:0}) /* sans carte graphique : la couleur seule */
     :new T.MeshStandardMaterial({map:X.map,normalMap:X.normal,normalScale:new T.Vector2(0.7,0.7),roughnessMap:X.rough,roughness:1,metalness:0});M.userData.taille=d.taille;M.userData.envBase=d.env!=null?d.env:1;return v3.mats[k]=M;}
+/* ── D93 · la façade : la face extérieure des murs n'est plus un aplat. Un enduit taloché (grain fin en relief, nuances
+   larges), et au rez-de-chaussée un soubassement plus sombre de 42 cm avec son arête. Dessiné, comme les sols : rien à
+   télécharger. `v3SeparerFacade` range dans le seau « facade » (« facade0 » au rez-de-chaussée) chaque face verticale d'un
+   mur dont le dehors n'est dans aucune pièce intérieure du niveau (une terrasse compte pour le dehors). ── */
+const V3_FACADE={c:'#E8E2D6',taille:1.6,soub:0.42,r:0.94,relief:2.4,env:0.5};
+function v3SeparerFacade(seaux,faces,i){const dedans=faces.filter(f=>!(f.room&&RT[f.room.type]&&RT[f.room.type].ext)).map(f=>f.poly).filter(P=>P&&P.length>2);
+  Object.keys(seaux).forEach(k=>{const mt=/^mur(~\w+)?$/.exec(k);if(!mt)return;const s=seaux[k];if(!s.pos.length)return;
+    const garde={pos:[],nor:[]},fac={pos:[],nor:[]};
+    for(let t=0;t<s.pos.length;t+=9){const nx=s.nor[t],ny=s.nor[t+1],nz=s.nor[t+2];let cible=garde;
+      if(Math.abs(ny)<0.3){const cx=(s.pos[t]+s.pos[t+3]+s.pos[t+6])/3,cz=(s.pos[t+2]+s.pos[t+5]+s.pos[t+8])/3,l=Math.hypot(nx,nz)||1,q=v(cx+nx/l*0.05,cz+nz/l*0.05);
+        if(!dedans.some(P=>pointIn(q,P)))cible=fac;}
+      for(let u=0;u<9;u++){cible.pos.push(s.pos[t+u]);cible.nor.push(s.nor[t+u]);}}
+    if(!fac.pos.length)return;s.pos=garde.pos;s.nor=garde.nor;
+    const kf='facade'+(i===0?'0':'')+(mt[1]||'');fac.uv=v3UVParois(fac,V3_FACADE.taille);
+    if(seaux[kf]){const d=seaux[kf];d.pos.push(...fac.pos);d.nor.push(...fac.nor);d.uv=(d.uv||[]).concat(fac.uv);}else seaux[kf]=fac;});}
+function v3TexFacade(){if(v3.texFacade)return v3.texFacade;const d=V3_FACADE,N=v3.leger?256:isMobile()?512:1024,base=v3Hex(d.c),T=window.THREE;
+  const n1=v3Bruit(N,3,4,71),n2=v3Bruit(N,160,2,73),n3=v3Bruit(N,20,3,79),hb=v3Hasard(83),col=new Uint8ClampedArray(N*N*4),H=new Float32Array(N*N);
+  for(let px=0,q=0;px<N*N;px++,q+=4){const b=(n1[px]-0.5)*2,g=(n2[px]-0.5)*2,t=(n3[px]-0.5)*2,m=1+b*0.035+t*0.02+g*0.025+(hb()-0.5)*0.03;
+    col[q]=base[0]*m;col[q+1]=base[1]*m;col[q+2]=base[2]*m*0.995;col[q+3]=255;H[px]=g*0.8+t*0.35;}
+  const c=document.createElement('canvas');c.width=c.height=N;c.getContext('2d').putImageData(new ImageData(col,N,N),0,0);
+  const nm=new Uint8Array(N*N*4),sc=d.relief*N/1024,at=(x,y)=>H[((y+N)%N)*N+((x+N)%N)];
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const nx=(at(x-1,y)-at(x+1,y))*sc,ny=(at(x,y-1)-at(x,y+1))*sc,l=Math.hypot(nx,ny,1),o=(y*N+x)<<2;nm[o]=(nx/l*0.5+0.5)*255;nm[o+1]=(ny/l*0.5+0.5)*255;nm[o+2]=(1/l*0.5+0.5)*255;nm[o+3]=255;}
+  const map=new T.CanvasTexture(c);map.encoding=T.sRGBEncoding;const normal=new T.DataTexture(nm,N,N,T.RGBAFormat);normal.magFilter=T.LinearFilter;normal.minFilter=T.LinearMipmapLinearFilter;normal.generateMipmaps=true;normal.needsUpdate=true;
+  const an=Math.min(8,v3.renderer.capabilities.getMaxAnisotropy());[map,normal].forEach(t=>{t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=an;});
+  return v3.texFacade={map,normal};}
+function v3ShaderFacade(M,sol){M.onBeforeCompile=sh=>{
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 aHaut;\nvarying vec2 vHaut;').replace('#include <begin_vertex>','#include <begin_vertex>\nvHaut=aHaut;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vHaut;')
+    .replace('#include <map_fragment>','#include <map_fragment>\n'+(sol?'{float sb=1.0-smoothstep('+(V3_FACADE.soub-0.004).toFixed(3)+','+(V3_FACADE.soub+0.004).toFixed(3)+',vHaut.x);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(0.62,0.61,0.6),sb);float ar=smoothstep('+(V3_FACADE.soub+0.004).toFixed(3)+','+(V3_FACADE.soub+0.012).toFixed(3)+',vHaut.x)*(1.0-smoothstep('+(V3_FACADE.soub+0.012).toFixed(3)+','+(V3_FACADE.soub+0.03).toFixed(3)+',vHaut.x));diffuseColor.rgb*=1.0-0.16*ar;}':''))
+    .replace('#include <aomap_fragment>','#include <aomap_fragment>\n{float aoH=mix(0.85,1.0,smoothstep(0.0,0.3,vHaut.y));reflectedLight.indirectDiffuse*=aoH;}');};
+  M.customProgramCacheKey=()=>'v3Facade'+(sol?'0':'');}
+function v3MatFacade(sol){const T=window.THREE,d=V3_FACADE;let M;
+  if(v3.leger)M=new T.MeshStandardMaterial({map:v3TexFacade().map,roughness:d.r,metalness:0});
+  else{const X=v3TexFacade();M=new T.MeshStandardMaterial({map:X.map,normalMap:X.normal,normalScale:new T.Vector2(0.55,0.55),roughness:d.r,metalness:0});}
+  v3ShaderFacade(M,sol);M.userData.envBase=d.env;return M;}
 /* les trémies : l'escalier du niveau du dessous (tremies) perce le plancher de celui-ci */
 function v3Tremies(lv,i,m){const below=state.levels[i-1];if(!below)return [];const out=[];
   below.items.forEach(it=>{if(it.type!=='escalier'||it.link===false||!itemActive(it,m))return;const G=stairGeom(it,below),c=Math.cos(it.rot||0),s=Math.sin(it.rot||0),W=(x,y)=>v(it.x+c*x-s*y,it.y+s*x+c*y);
@@ -10976,7 +11015,7 @@ function v3Maillages(seaux,grp,i,genre){const T=window.THREE;
   Object.keys(seaux).forEach(k=>{const s=seaux[k];if(!s.pos.length)return;const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(s.pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(s.nor,3));
     if(s.uv&&s.uv.length*3===s.pos.length*2)geo.setAttribute('uv',new T.Float32BufferAttribute(s.uv,2));geo.computeBoundingSphere();
-    if(/^(mur|cloison|doublage)(~\w+)?$/.test(k)||/^peau:#[0-9A-F]{6}$/.test(k))v3HauteurMur(geo,i); /* D80 : l'ombre au pied des murs */
+    if(/^(mur|cloison|doublage|facade0?)(~\w+)?$/.test(k)||/^peau:#[0-9A-F]{6}$/.test(k))v3HauteurMur(geo,i); /* D80 : l'ombre au pied des murs */
     if(/^faience:/.test(k)&&!/Coupe$/.test(k))geo.setAttribute('uv',new T.Float32BufferAttribute(v3UVParois(s,V3_SOLS.faience.taille),2)); /* D81 */
     const verre=v3EstVerre(k),me=new T.Mesh(geo,v3Mat(k));me.castShadow=!/Coupe$/.test(k)&&!verre;me.receiveShadow=!verre;if(verre)me.renderOrder=2;
     me.userData={kind:genre||v3Genre(k),cle:k,niveau:i};grp.add(me);});}
