@@ -13,7 +13,7 @@ import { FEATURES } from "@/lib/features";
 
 export const DROITS_EDITEUR = {
   /** DROITS.dessin.planFinal (D68 : en gratuit, on dessine son Plan final). */
-  dessinPlanFinal: "dessiner ton plan final",
+  dessinPlanFinal: "dessiner ton plan",
   /** DROITS.controle.gratuit (le même en Pro). */
   controle: "les surfaces et le contrôle du plan",
   /** DROITS.vue3d.gratuit (D71 : la même pour tous). */

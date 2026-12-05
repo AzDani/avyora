@@ -18,7 +18,7 @@
  *     sélecteur de vues, légende, onglet Suivi, « Ton projet à X % », budget, « Le chantier », toiture ;
  *   - le dessin : un Plan final se dessine à la souris (murs, ouvertures, équipements, cote) ;
  *   - la barre du haut : « Exporter le plan » à la place d'« Estimer ce plan ».
- *   - D68 (création) : en gratuit, aucune question — un Plan final vide, sa carte « Dessine ton plan final », ni
+ *   - D68 (création) : en gratuit, aucune question — un Plan final vide, sa carte « Dessine ton plan », ni
  *     exemple ni choix de type (Nouveau, plans types : Plan final) ; en Pro, l'accueil, Fichier › Nouveau plan et
  *     Mes plans › Nouveau plan ouvrent le même choix à deux cartes (Plan final, Projet rénovation), puis le point de
  *     départ ; tout à la souris, puis au clavier (Tab, Entrée, la flèche de retour, Échap qui rend le focus) ; la
@@ -33,7 +33,7 @@
  *     une barre d'état sans budget ni légende ; à la tablette, les niveaux montent dans la barre du haut s'ils y
  *     tiennent ; le panneau garde les propriétés et, à la place du budget, un récapitulatif (surface habitable, pièces
  *     et surfaces par type, ouvertures par modèle), mêmes nombres que le plan ; « Exporter le plan » (clic) ouvre le
- *     dossier des plans, sans budget ni suivi ; l'aide de la première fois (la petite carte « Dessine ton plan final »
+ *     dossier des plans, sans budget ni suivi ; l'aide de la première fois (la petite carte « Dessine ton plan »
  *     et trois gestes) : où et quand elle se montre, fermée à la souris, mémorisée au rechargement, rouverte par
  *     Aide › Premiers pas, jamais dans une rénovation, ni par-dessus la carte du plan vide, ni au téléphone ; aux
  *     largeurs 1 440, 1 280, 1 024 (Pro et gratuit), 768 et 640 rien ne déborde ; au téléphone, la consultation.
@@ -266,7 +266,7 @@ await regarder(p, "Pro · tracé d'un mur en cours"); await p.keyboard.press("Es
 /* ═════════ 4. Le dessin à la souris, en Plan final ═════════ */
 await p.evaluate(() => { closeWelcome("blank"); state = blankState(); state.workflow = WORKFLOW_FINAL; afterChange(); fitView(); setTool("mur"); render(); });
 await regarder(p, "Pro · feuille blanche, outil Murs"); await p.evaluate(() => { setTool("select"); render(); }); await regarder(p, "Pro · feuille blanche");
-t["feuille blanche · « Dessine ton plan final », commence par tes murs"] = await p.evaluate(() => { const e = document.getElementById("emptyStage"); return !e.hidden && /Dessine ton plan final/.test(e.innerText) && /Commence par tes murs/.test(e.innerText); });
+t["feuille blanche · « Dessine ton plan », commence par tes murs"] = await p.evaluate(() => { const e = document.getElementById("emptyStage"); return !e.hidden && /Dessine ton plan(?! final)/.test(e.innerText) && /Commence par tes murs/.test(e.innerText); });
 await p.evaluate(() => setTool("mur"));
 const P = (x, y) => p.evaluate(([x, y]) => { const s = S(v(x, y)); const rc = cv.getBoundingClientRect(); return { x: rc.left + s.x, y: rc.top + s.y }; }, [x, y]);
 const clic = async (x, y) => { const q = await P(x, y); await p.mouse.move(q.x, q.y); await wait(40); await p.mouse.click(q.x, q.y); await wait(120); };
@@ -391,7 +391,7 @@ p = await onglet({ pro: false });
 Object.assign(t, await p.evaluate((EX) => {
   const r = {}, vis = (el) => !!el && el.getClientRects().length > 0, e = document.getElementById("emptyStage");
   r["gratuit · arrivée : aucune fenêtre, aucune question — un Plan final vide"] = !modaleOuverte() && estPlanFinal() && planVide() && state.workflow === "final_plan";
-  r["gratuit · arrivée : la carte « Dessine ton plan final — Commence par tes murs… »"] = vis(e) && /Dessine ton plan final/.test(e.innerText) && /Commence par tes murs, puis ajoute tes portes, fenêtres et aménagements/.test(e.innerText);
+  r["gratuit · arrivée : la carte « Dessine ton plan — Commence par tes murs… »"] = vis(e) && /Dessine ton plan(?! final)/.test(e.innerText) && /Commence par tes murs, puis ajoute tes portes, fenêtres et aménagements/.test(e.innerText);
   r["gratuit · arrivée : l'accueil ne reviendra pas (drapeau posé)"] = localStorage.getItem("avyora-plan-welcome") === "1";
   r["gratuit · arrivée : la pastille « Plan final » sous le nom du plan"] = vis(document.getElementById("typePlan")) && document.getElementById("typePlan").textContent === "Plan final" && document.getElementById("pname").getAttribute("aria-describedby") === "typePlan";
   r["gratuit · l'exemple de rénovation n'est proposé nulle part (écran, menu Aide)"] = (() => { ouvrirMenu("aide"); const a = document.getElementById("aideMenu").innerText; fermerMenus(false); return !new RegExp(EX).test(document.body.innerText) && !new RegExp(EX).test(a); })();
@@ -453,7 +453,7 @@ await cliquer(p, "#m-welcome .wretour");
 t["Pro · accueil : la flèche (clic) revient au type, le focus sur la carte d'où l'on vient"] = await p.evaluate(() => document.querySelector("#m-welcome .modal").dataset.etape === "type" && /^Projet rénovation/.test(document.activeElement.innerText));
 await cliquer(p, "#m-welcome .wcard", "Plan final");
 Object.assign(t, await p.evaluate(() => { const m = document.querySelector("#m-welcome .modal"), vis = (el) => !!el && el.getClientRects().length > 0, C = [...m.querySelectorAll(".wcard")].filter(vis);
-  return { "Pro · accueil › Plan final (clic) : « Dessine ton plan final — Comment veux-tu commencer ? », feuille blanche ou plan type (D70 : la consigne n'est dite qu'une fois, dans l'aide)": m.dataset.etape === "pf" && /Dessine ton plan final/.test(m.querySelector("h3").textContent) && m.querySelector(".wsub").textContent === "Comment veux-tu commencer ?" && !/Commence par tes murs/.test(m.innerText) && C.length === 2 && /Feuille blanche/.test(C[0].innerText) && /plan type/.test(C[1].innerText) }; }));
+  return { "Pro · accueil › Plan final (clic) : « Dessine ton plan — Comment veux-tu commencer ? », feuille blanche ou plan type (D70 : la consigne n'est dite qu'une fois, dans l'aide)": m.dataset.etape === "pf" && /Dessine ton plan(?! final)/.test(m.querySelector("h3").textContent) && m.querySelector(".wsub").textContent === "Comment veux-tu commencer ?" && !/Commence par tes murs/.test(m.innerText) && C.length === 2 && /Feuille blanche/.test(C[0].innerText) && /plan type/.test(C[1].innerText) }; }));
 await lireDans(p, "#m-welcome .modal", "Pro · accueil, étape Plan final");
 await cliquer(p, "#m-welcome .wcard", "Feuille blanche");
 t["Pro · accueil › Plan final › Feuille blanche (clic) : un Plan final vide, l'outil Murs, l'exemple pas rangé"] = await p.evaluate(() => !modaleOuverte() && estPlanFinal() && planVide() && tool === "mur" && Object.keys(loadPlans()).length === 0 && localStorage.getItem("avyora-plan-welcome") === "1" && document.getElementById("typePlan").textContent === "Plan final");
@@ -534,7 +534,7 @@ await parcours("DROITS", async () => {
 p = await onglet({ graine: { "avyora-plan-welcome": "1" } });
 Object.assign(t, await p.evaluate(() => ({
   "DROITS · une ligne « Projet rénovation » : Pro seulement": DROITS.renovation && DROITS.renovation.gratuit === null && /^le projet rénovation/.test(DROITS.renovation.pro) && droitsPro().includes(DROITS.renovation.pro) && !droitsGratuit().includes(DROITS.renovation.pro),
-  "DROITS · le gratuit dessine son plan final (plus « et tes travaux »)": DROITS.dessin.gratuit === "dessiner ton plan final" && !droitsGratuit().some((d) => /tes travaux/.test(d)),
+  "DROITS · le gratuit dessine son plan (plus « et tes travaux »)": DROITS.dessin.gratuit === "dessiner ton plan" && !droitsGratuit().some((d) => /tes travaux/.test(d)),
   "DROITS · une phrase de liste, sans deux-points": !/:/.test(DROITS.renovation.pro),
 })));
 });
@@ -644,7 +644,7 @@ p = await onglet({ graine: { "avyora-plan-tuto": "fait" } });
 await cliquer(p, "#m-welcome .wcard", "Plan final"); await cliquer(p, "#m-welcome .wcard", "Feuille blanche");
 const a = await p.evaluate(AIDE);
 t["aide · après « Plan final › Feuille blanche » (outil Murs), la petite carte est là"] = !!a;
-t["aide · « Dessine ton plan final — Commence par tes murs, puis ajoute tes portes, fenêtres et aménagements. »"] = !!a && a.h4 === "Dessine ton plan final" && a.p === "Commence par tes murs, puis ajoute tes portes, fenêtres et aménagements.";
+t["aide · « Dessine ton plan — Commence par tes murs, puis ajoute tes portes, fenêtres et aménagements. »"] = !!a && a.h4 === "Dessine ton plan" && a.p === "Commence par tes murs, puis ajoute tes portes, fenêtres et aménagements.";
 t["aide · trois gestes très courts (12 mots au plus : Murs, Ouvertures, Équipements), chacun avec l'icône de son outil"] = !!a && a.li.length === 3 && /^Murs :/.test(a.li[0]) && /^Ouvertures :/.test(a.li[1]) && /^Équipements :/.test(a.li[2]) && a.li.every((x) => (x.match(/\p{L}+/gu) || []).length <= 12) && a.ico === 3;
 t["aide · en haut à gauche du plan : sous la barre d'options, à droite des outils, au-dessus de la barre d'état ; 320 px au plus"] = !!a && a.dedans && a.l <= 320;
 t["aide (D70) · une seule voix : tant qu'elle est dépliée, le « Mode d'emploi » des Murs reste replié dans le panneau"] = await p.evaluate(() => !!document.querySelector("#pbody details.mepli") && !document.querySelector("#pbody details.mepli").open);
@@ -665,7 +665,7 @@ Object.assign(t, await p.evaluate(() => { const a = document.getElementById("aid
 await p.evaluate(() => { setTool("select"); fitView(); render(); });
 await regarder(p, "Pro · une pièce, l'aide repliée");
 await cliquer(p, "#aidePF .aidepill");
-t["aide (D70) · la pastille (clic) rouvre la carte"] = await p.evaluate(() => document.getElementById("aidePF").dataset.etat === "carte" && /Dessine ton plan final/.test(document.getElementById("aidePF").innerText));
+t["aide (D70) · la pastille (clic) rouvre la carte"] = await p.evaluate(() => document.getElementById("aidePF").dataset.etat === "carte" && /Dessine ton plan(?! final)/.test(document.getElementById("aidePF").innerText));
 await clicPlan(p, coin.x + 2.5, coin.y + 2);
 t["aide (D70) · un clic dans le plan la replie de nouveau (le clic choisit ce qu'il touche)"] = await p.evaluate(() => document.getElementById("aidePF").dataset.etat === "pli" && !!sel);
 await p.evaluate(() => { sel = null; render(); });
@@ -743,7 +743,7 @@ Object.assign(t, await p.evaluate(() => { const vis = (s) => [...document.queryS
   return { "Pro · accueil (D70) : derrière le choix, une feuille blanche calme — un Plan final vide, ni exemple, ni vues, ni budget": modaleOuverte()?.id === "m-welcome" && estPlanFinal() && planVide() && !estExemple() && !vis("#modes button") && !vis("#pfoot .budget") && !vis("#budgetPlie") && /Exporter le plan/.test(document.getElementById("estBtnTop").textContent) }; }));
 await cliquer(p, "#m-welcome .mx");
 Object.assign(t, await p.evaluate(() => { const e = document.getElementById("emptyStage");
-  return { "Pro · accueil fermé par la croix au premier pas (D70) : un Plan final vide, sa carte « Dessine ton plan final », rien de rangé": !modaleOuverte() && estPlanFinal() && planVide() && !e.hidden && /Dessine ton plan final/.test(e.innerText) && Object.keys(loadPlans()).length === 0 && localStorage.getItem("avyora-plan-welcome") === "1" }; }));
+  return { "Pro · accueil fermé par la croix au premier pas (D70) : un Plan final vide, sa carte « Dessine ton plan », rien de rangé": !modaleOuverte() && estPlanFinal() && planVide() && !e.hidden && /Dessine ton plan(?! final)/.test(e.innerText) && Object.keys(loadPlans()).length === 0 && localStorage.getItem("avyora-plan-welcome") === "1" }; }));
 await regarder(p, "Pro · accueil fermé sans choisir");
 await p.reload({ waitUntil: "networkidle0" }); await wait(300);
 t["Pro · … au rechargement (D70) : ni accueil, toujours le Plan final vide"] = await p.evaluate(() => !modaleOuverte() && estPlanFinal() && planVide());
@@ -809,7 +809,7 @@ Object.assign(t, await p.evaluate(() => { const r = {}; closeModal(); loadTempla
   r["gratuit, sa rénovation · Mes plans : « Dessiner ton logement et tes travaux reste gratuit » (la phrase d'avant)"] = /Dessiner ton logement et tes travaux reste gratuit/.test(m) && !/plan final/i.test(m);
   return r; }));
 await p.evaluate(() => { lancerVisite(); }); await wait(300); await p.evaluate(() => etapeVisite(visite.E.length - 1)); await wait(300);
-t["gratuit, la visite d'une rénovation (D70) : sa dernière bulle dit « Commencer mon plan final » (un plan neuf de gratuit, D68)"] = await p.evaluate(() => /Commencer mon plan final/.test(document.querySelector("#visite .vsuiv")?.textContent || ""));
+t["gratuit, la visite d'une rénovation (D70) : sa dernière bulle dit « Commencer mon plan » (un plan neuf de gratuit, D68)"] = await p.evaluate(() => /Commencer mon plan(?! final)/.test(document.querySelector("#visite .vsuiv")?.textContent || ""));
 await p.evaluate(() => fermerVisite("passe"));
 });
 await parcours("D70, téléphone, gratuit : une rénovation vide", async () => {

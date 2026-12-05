@@ -991,6 +991,17 @@ button.chk{width:100%;font:inherit;text-align:left}
   .optbar .seg.barre button.on>.ico.mc{color:var(--brand)}
   .optbar .seg.barre.ico-seul button{padding:0 4px}
   .optbar .ib.s{height:var(--h-s);min-height:0;white-space:nowrap}
+/* D88 · barre d'options bien visible (B + C, choix de Dani du 05/12) : bandeau lavande à liseré violet, étiquette
+   de l'outil à gauche (collée au bord quand la barre défile), groupes de choix bordés de violet, le choix actif plein */
+.optbar{background:var(--brand-l);border-top:3px solid var(--brand);border-bottom:1px solid var(--brand-b);box-sizing:border-box}
+.optbar .obtag{position:sticky;left:0;z-index:2;display:inline-flex;align-items:center;gap:6px;height:var(--h-s);padding:0 10px 0 8px;border-radius:var(--r-s);background:var(--brand);color:#fff;font-size:var(--fs-s);font-weight:600;white-space:nowrap;box-shadow:calc(-1 * var(--sp-2)) 0 0 var(--brand-l)}
+.optbar .obtag .ico{color:#fff}
+.optbar .obl{color:var(--brand-d)}
+.optbar .obs{background:var(--brand-b)}
+.optbar .seg.barre{background:var(--white);box-shadow:inset 0 0 0 1.5px var(--brand)}
+.optbar .seg.barre button:hover:not(.on){background:var(--brand-l);color:var(--brand-d)}
+.optbar .seg.barre button.on{background:var(--brand);color:#fff;box-shadow:none}
+.optbar .seg.barre button.on>.ico.mc{color:#fff}
   .optbar .miniep{height:var(--h-s);min-width:32px;padding:0 6px}
   .optbar .fin.n{width:58px;height:var(--h-s);padding:0 6px;font-size:var(--fs-s)}
   .optbar .obx{font-size:var(--fs-s);color:var(--muted);font-family:var(--mono)}
@@ -1874,7 +1885,7 @@ const CONSTRUCTION_URL='https://getavyora.fr/estimation-construction-maison?sour
 const DROITS={
   /* D68 : en gratuit, on dessine son plan final ; le Projet rénovation (Avant travaux, Travaux, Après travaux, chiffré) est
      Pro. Un plan de rénovation déjà là (d'avant D68, ou d'un abonnement terminé) reste entier en gratuit : rien n'est retiré. */
-  dessin:{planFinal:'dessiner ton plan final',gratuit:'dessiner ton plan final',pro:'dessiner ton plan final',renovation:'dessiner ton logement et tes travaux'}, /* D70 : `renovation` — ce que dit une rénovation qu'un gratuit a déjà (hors des listes : mêmes droits) */
+  dessin:{planFinal:'dessiner ton plan',gratuit:'dessiner ton plan',pro:'dessiner ton plan',renovation:'dessiner ton logement et tes travaux'}, /* D70 : `renovation` — ce que dit une rénovation qu'un gratuit a déjà (hors des listes : mêmes droits) */
   renovation:{gratuit:null,pro:'le projet rénovation, pour partir de ton logement tel qu\'il est et chiffrer ce qui change'},
   controle:{gratuit:'les surfaces et le contrôle du plan',pro:'les surfaces et le contrôle du plan'},
   vue3d:{gratuit:'un premier aperçu 3D de ton plan, encore en cours d\'amélioration',pro:'un premier aperçu 3D de ton plan, encore en cours d\'amélioration'}, /* D71 : la même pour tous (rien de plus promis) */
@@ -4900,7 +4911,7 @@ function siteNouveauType(t){
   try{localStorage.setItem('avyora-plan-welcome','1');}catch{}
   const w=document.getElementById('m-welcome');if(w&&w.classList.contains('show'))closeModal();
   if(!isMobile()){if(!planVide()||workflowDe(state)!==wf)newPlan(undefined,wf);else tracerLesMurs();}
-  if(t==='renovation'&&!renoDispo())toast('Le projet rénovation n\'est pas encore ouvert : ton plan s\'ouvre en Plan final.',false,{ms:9000});
+  if(t==='renovation'&&!renoDispo())toast('Le projet rénovation n\'est pas encore ouvert : ton plan s\'ouvre normalement.',false,{ms:9000});
   else if(t==='renovation'&&!isPro())toast('Le projet rénovation est réservé à Pro : ton plan s\'ouvre en Plan final.',false,{action:'Passer Pro',fn:()=>passerPro('type'),ms:9000});}
 /* la fin du démarrage : textes « ton compte », plan ouvert dans siteLib, plan local proposé, drapeau de reprise */
 function siteDemarrerCompte(){
@@ -6404,7 +6415,9 @@ function optbarHTML(){
 /* la barre se redessine avec render() ; rien ne bouge si son contenu est le même (défilement et focus gardés) */
 /* D64 · ce qui défile dans la barre : toute la barre, ou seulement ses cartes quand une partie reste en place (Équipements) */
 const defileOptbar=ob=>ob&&(ob.querySelector('.obdefile')||ob);
-function renderOptions(){const el=document.getElementById('optbar');if(!el)return;const h=optbarHTML();if(h===el._h){majZonePlan();return;}
+function renderOptions(){const el=document.getElementById('optbar');if(!el)return;let h=optbarHTML();
+  /* D88 · l'étiquette de l'outil en tête de barre (pas pour Sélection et Zone : leur barre n'est qu'une aide) */
+  if(h&&tool!=='select'&&tool!=='zone'){const t=TOOLS.find(x=>x[0]===tool);if(t)h=`<span class="obtag" aria-hidden="true">${ico(t[3])}${t[1]}</span>`+h;}if(h===el._h){majZonePlan();return;}
   const meme=el._outil===tool,sx=defileOptbar(el).scrollLeft;
   avecFocus(el,()=>{el.innerHTML=MAC?toucheMac(h):h;});el._h=h;el._outil=tool;{const t=TOOLS.find(x=>x[0]===tool);el.setAttribute('aria-label','Options de l\'outil '+(t?(t[4]||t[1]):''));}
   const sc=defileOptbar(el);el.classList.toggle('a-fixe',sc!==el);if(sc!==el)el.scrollLeft=0;
@@ -7603,7 +7616,7 @@ const TEXTES_PF=[
   ['#ctxTop','aria-label','Niveaux'], /* D69 : pas de vue à choisir dans un Plan final */
   ['#layersBtn','data-tip','Affichage : masquer ou afficher les cotes, l\'électricité, le mobilier…'], /* D70 : un Plan final n'a pas de toiture à afficher */
   ['#layersBtn','aria-description','Affichage : masquer ou afficher les cotes, l\'électricité, le mobilier…'],
-  ['#emptyStage h4',null,'Dessine ton plan final'],
+  ['#emptyStage h4',null,'Dessine ton plan'],
   ['#emptyStage p.edesk',null,'Commence par tes murs, puis ajoute tes portes, fenêtres et aménagements.'],
   ['#emptyStage p.ephone',null,'Ce plan est vide. Pour le dessiner, ouvre AVYORA sur ordinateur ou tablette.'],
   ['#phoneBanner > span',null,'<svg class="ico" data-ico="telephone"></svg> <b>Consultation</b> : regarde ton plan, touche un élément pour voir ses détails. Pour <b>dessiner</b>, passe sur ordinateur ou tablette.'],
@@ -9293,7 +9306,7 @@ function exportPlan(){
   const WM=Array.from({length:80}).map(()=>'<span>AVYORA</span>').join('');
   const sub=document.getElementById('exportSub');if(sub)sub.innerHTML=pf?(pro?`Tes plans, <b>une page par niveau</b>, puis le contrôle du plan et les surfaces, <b>sans filigrane</b>. <b>Imprimer / PDF</b> pour tout sortir en un document.`:`Tes plans, <b>une page par niveau</b>, avec le filigrane AVYORA. <b>Imprimer / PDF</b> pour les enregistrer.`):!tout?`Tes plans (${nomVue('existant')}, ${nomVue('projet')}, ${nomVue('final')}) et le budget par corps d'état, <b>une page par élément</b>, avec le filigrane AVYORA. <b>Imprimer / PDF</b> pour les enregistrer.`:!pro?`C'est l'exemple : le dossier complet (plans, contrôle, suivi, budget, quantités), avec le filigrane AVYORA. <b>Imprimer / PDF</b> pour le voir en un document.`:`Dossier complet : chaque plan (${nomVue('existant')}, ${nomVue('projet')}, ${nomVue('final')}) sur sa page, puis le contrôle du plan, le suivi du chantier, le budget par corps d'état et les quantités, <b>sans filigrane</b>. <b>Imprimer / PDF</b> pour tout sortir en un document.`;
   const pages=[];const q=quantities();
-  state.levels.forEach((lv,i)=>modes.forEach(m=>{const src=renderLevelImage(i,m);if(!src)return;pages.push({title:pf?lv.name:lv.name+' · '+nomVue(m),sub:pf?'Plan final · le logement voulu, tel que tu l\'as dessiné':SUBS[m],body:`<img src="${src}" alt="${esc(lv.name)} ${m}">`,foot:'Plan · '+esc(lv.name)});}));
+  state.levels.forEach((lv,i)=>modes.forEach(m=>{const src=renderLevelImage(i,m);if(!src)return;pages.push({title:pf?lv.name:lv.name+' · '+nomVue(m),sub:pf?'Le logement voulu, tel que tu l\'as dessiné':SUBS[m],body:`<img src="${src}" alt="${esc(lv.name)} ${m}">`,foot:'Plan · '+esc(lv.name)});}));
   /* D48 : en gratuit, le dossier garde le budget par corps d'état (vu à l'écran) ; le reste est Pro, ou l'exemple */
   if(!tout){const px=chantierPrix();if(px.total>0)pages.push({title:'Budget travaux HT',sub:'Indicatif, hors taxes · finition '+nomFinition()+', moyenne nationale · travaux décidés sur le plan',body:`<div class="xrecap"><div class="xbig"><span>Budget travaux HT</span><b>${eur(px.total)}</b><small>${pluriel(px.nb,'tâche')} · ${px.lots.length} corps d'état</small></div><table class="mtable"><tr><th>Corps d'état</th><th style="text-align:right">Tâches</th><th style="text-align:right">Part</th><th style="text-align:right">Montant</th></tr>${px.lots.map(g=>`<tr><td>${esc(g.lot)}</td><td class="n">${g.taches.length}</td><td class="n">${g.total>0?Math.max(1,Math.round(g.total/px.total*100))+' %':'—'}</td><td class="n">${g.total>0?eur(Math.round(g.total)):'non chiffré'}</td></tr>`).join('')}<tr class="tot"><td>Total HT</td><td class="n">${px.nb}</td><td></td><td class="n">${eur(px.total)}</td></tr></table><div class="tip" style="margin-top:10px">Ta finition, ta région et la TVA n'y sont pas encore appliquées.</div></div>`,foot:'Budget · '+eur(px.total)});}
   if(tout){
@@ -9539,12 +9552,13 @@ function newPlan(apres,wf0){if(isMobile()){toast(estPlanFinal()?'Le dessin se fa
    avantDeRemplacer : le plan ouvert est rangé avant.
    ===================================================================== */
 function nomType(wf){return LEX.type[wf===WORKFLOW_FINAL?WORKFLOW_FINAL:WORKFLOW_RENO];}
-function pastilleType(wf){return `<span class="typeplan${wf===WORKFLOW_FINAL?' pf':''}">${nomType(wf)}</span>`;}
+/* D89 · rénovation éteinte : un seul type de plan, aucune pastille « Plan final » (décision de Dani du 05/12) */
+function pastilleType(wf){if(wf===WORKFLOW_FINAL&&!renoDispo())return '';return `<span class="typeplan${wf===WORKFLOW_FINAL?' pf':''}">${nomType(wf)}</span>`;}
 /* le type d'un plan créé sans qu'on l'ait demandé : en gratuit, toujours un Plan final ; en Pro, celui du plan ouvert (D67) */
 function typeNouveau(){return proReno()?workflowDe(state):WORKFLOW_FINAL;}
 /* les cartes de l'étape « rénovation » de l'accueil : une rénovation en Pro (en gratuit, elle n'existe pas) */
 function typeAccueil(){return proReno()?WORKFLOW_RENO:WORKFLOW_FINAL;}
-function majTypeTop(){const el=document.getElementById('typePlan');if(!el)return;const wf=workflowDe(state),t=nomType(wf);if(el.textContent!==t)el.textContent=t;el.classList.toggle('pf',wf===WORKFLOW_FINAL);}
+function majTypeTop(){const el=document.getElementById('typePlan');if(!el)return;const wf=workflowDe(state),t=nomType(wf);el.hidden=wf===WORKFLOW_FINAL&&!renoDispo(); /* D89 */if(el.textContent!==t)el.textContent=t;el.classList.toggle('pf',wf===WORKFLOW_FINAL);}
 /* deux petits dessins : le logement voulu, aménagé ; le logement d'aujourd'hui et ses travaux (jaune = on démolit, rouge = on crée) */
 const SVG_TYPE={
   final_plan:'<svg viewBox="0 0 160 100" aria-hidden="true"><rect x="14" y="10" width="132" height="80" rx="2" fill="#fff"/><rect x="16" y="12" width="54" height="44" fill="#DDF3F0"/><rect x="70" y="12" width="74" height="76" fill="#ECEBFD"/><rect x="16" y="56" width="30" height="32" fill="#DCEEFB"/><rect x="46" y="56" width="24" height="32" fill="#EEF0F7"/><path d="M70 12v20M70 44v44M16 56h10M38 56h32M46 56v32" stroke="#1E1B4B" stroke-width="2" fill="none"/><path d="M70 32a12 12 0 0 1 12 12M26 56a12 12 0 0 1 12-12" stroke="#1E1B4B" stroke-width="1.1" fill="none"/><rect x="22" y="17" width="22" height="30" rx="2" fill="#fff" stroke="#A78BFA" stroke-width="1.5"/><path d="M22 24h22" stroke="#A78BFA" stroke-width="1.2"/><rect x="80" y="16" width="36" height="8" rx="1.5" fill="#fff" stroke="#A78BFA" stroke-width="1.5"/><rect x="108" y="58" width="30" height="22" rx="4" fill="#fff" stroke="#A78BFA" stroke-width="1.5"/><rect x="20" y="64" width="12" height="20" rx="4" fill="#fff" stroke="#A78BFA" stroke-width="1.3"/><rect x="14" y="10" width="132" height="80" rx="2" fill="none" stroke="#1E1B4B" stroke-width="4"/><path d="M92 10h26M146 28v20" stroke="#fff" stroke-width="5"/><path d="M92 8.6h26M92 11.4h26M144.6 28v20M147.4 28v20" stroke="#1E1B4B" stroke-width="1"/></svg>',
@@ -9562,8 +9576,8 @@ function cartesDepart(etape,ctx){const F=WORKFLOW_FINAL,R=WORKFLOW_RENO,acc=ctx=
   return [{...blanc,act:fin('blank',R)},{...modele,act:fin('templates',R)},{titre:'Voir l\'exemple',txt:'Un T2 de 58 m² déjà dessiné et chiffré.',svg:svgDepart('exemple'),act:'nouveauChoix(\'sample\')'}];}
 /* le titre et la phrase de chaque étape (l'étape « rénovation » de l'accueil garde ses textes d'origine, dans le HTML) */
 const ETAPES_DEPART={
-  accueil:{type:['Que veux-tu dessiner ?','Deux façons de commencer. L\'autre reste à portée de main : Fichier › Nouveau plan.'],pf:['Dessine ton plan final','Comment veux-tu commencer ?']}, /* D70 : une question ; la consigne est dite une fois, dans l'aide de la première fois */
-  nouveau:{type:['Nouveau plan','Que veux-tu dessiner ?'],pf:['Dessine ton plan final','Comment veux-tu commencer ?'],reno:[LEX.type.renovation,LEX.typeBulle.renovation]}};
+  accueil:{type:['Que veux-tu dessiner ?','Deux façons de commencer. L\'autre reste à portée de main : Fichier › Nouveau plan.'],pf:['Dessine ton plan','Comment veux-tu commencer ?']}, /* D70 : une question ; la consigne est dite une fois, dans l'aide de la première fois */
+  nouveau:{type:['Nouveau plan','Que veux-tu dessiner ?'],pf:['Dessine ton plan','Comment veux-tu commencer ?'],reno:[LEX.type.renovation,LEX.typeBulle.renovation]}};
 let _h3Accueil=null;
 /* Une étape du choix. Le focus va à la première carte (ou, au retour, à la carte d'où l'on vient). */
 function etapeDepart(ctx,e,focus,de){const acc=ctx==='accueil',m=document.querySelector(acc?'#m-welcome .modal':'#m-nouveau .modal');if(!m)return;
@@ -9888,7 +9902,7 @@ function placerVisite(){if(!visite)return;const root=document.getElementById('vi
    « Commencer mon plan » (nouveau plan, rangement d'abord : avantDeRemplacer) ou « Continuer
    l'exemple » ; au téléphone, « Continuer sur ordinateur ». */
 /* D70 : en gratuit, un plan neuf est un Plan final (D68) : la visite d'une rénovation le dit avant le clic */
-const libCommencer=()=>proReno()?'Commencer mon plan':'Commencer mon plan final';
+const libCommencer=()=>'Commencer mon plan'; /* D89 */
 function finirVisite(suite){fermerVisite('fait',suite);if(suite==='mon-plan')newPlan();else if(suite==='ordinateur')partagerLien();}
 function fermerVisite(etat,suite){if(!visite)return;const v=visite;visite=null;try{localStorage.setItem(VISITE_CLE,etat==='fait'?'fait':'passe');}catch{}
   suivre(etat==='fait'?'visite_terminee':'visite_passee',{etape:v.i+1,etapes:v.E.length,suite:suite||null,accueil:v.accueil});

@@ -357,9 +357,12 @@ function CartePlan({
           {ouvert && <span className="text-[12px] text-faint">· {t.hub.ouvert}</span>}
         </p>
         <p className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
-          <span className={workflow === "final_plan" ? "badge-brand" : "chip"}>
-            {workflow === "final_plan" ? t.commun.typeFinal : t.commun.typeReno}
-          </span>
+          {/* D89 · rénovation éteinte : un seul type de plan, pas de pastille « Plan final » (Dani, 05/12/2026) */}
+          {(workflow !== "final_plan" || FEATURES.planRenovation) && (
+            <span className={workflow === "final_plan" ? "badge-brand" : "chip"}>
+              {workflow === "final_plan" ? t.commun.typeFinal : t.commun.typeReno}
+            </span>
+          )}
           {ligne && <span className="data">{ligne}</span>}
         </p>
         {date && <p className="text-[12px] text-faint">{t.commun.modifie(f.date(date))}</p>}
