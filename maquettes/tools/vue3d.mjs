@@ -1175,11 +1175,19 @@ if (reseau) {
     v3RegleToit("deuxpans"); const E1 = v3Etat();
     r[`toit (D86) · « Deux pans » : la maison fermée (dernier niveau, murs entiers), en tuiles, à 30° ; le choix est noté dans le plan, un pas d'annulation (faîtage à ${(faitage() || 0).toFixed(2)} m pour ${attendu(30).toFixed(2)})`] = !!E1.toit && E1.toit.forme === "deuxpans" && E1.toit.pente === 30 && E1.toit.couverture === "tuile" && E1.toit.pans === 2 && v3.niveau === top && v3.coupe >= v3HMax(top) - 1e-3 && history.length === h0 + 1 && state.toit3d.forme === "deuxpans" && coche() === "Deux pans" && !!pop.querySelector("#v3Pente") && juste(30);
     setToit3d("pente", 36); setToit3d("pente", 40); setToit3d("pente", 40, true); const E2 = v3Etat();
-    r[`toit (D86) · la pente tirée jusqu'à 40° : le faîtage monte, un seul pas d'annulation (${(faitage() || 0).toFixed(2)} m pour ${attendu(40).toFixed(2)})`] = E2.toit.pente === 40 && juste(40) && history.length === h0 + 2 && document.getElementById("v3PenteV").textContent === "40°";
+    r[`toit (D86) · la pente tirée jusqu'à 40° : le faîtage monte, un seul pas d'annulation (${(faitage() || 0).toFixed(2)} m pour ${attendu(40).toFixed(2)})`] = E2.toit.pente === 40 && juste(40) && history.length === h0 + 2 && document.getElementById("v3PenteV").textContent === "84 %"; /* D102 : la pente se lit en % (40° = 84 %) */
     setToit3d("couverture", "ardoise", true);
     r["toit (D86) · la couverture : l'ardoise"] = v3Etat().toit.couverture === "ardoise" && state.toit3d.couverture === "ardoise";
     v3RegleToit("quatrepans"); const E4 = v3Etat(); v3RegleToit("mono"); const E5 = v3Etat(); v3RegleToit("plat"); const E6 = v3Etat();
     r[`toit (D86) · quatre pans (${E4.toit.pans} pans, ${E4.toit.pente}°), un pan (${E5.toit.pans}, ${E5.toit.pente}°), toit plat (${E6.toit.pente}°, ${E6.toit.couverture}) : la pente repart de celle de la forme ; le toit plat n'a ni pente ni couverture à choisir`] = E4.toit.forme === "quatrepans" && E4.toit.pans === 4 && E4.toit.pente === 28 && E4.toit.couverture === "ardoise" && E5.toit.forme === "mono" && E5.toit.pans === 1 && E5.toit.pente === 12 && E6.toit.forme === "plat" && E6.toit.pente === 0 && E6.toit.couverture === "plat" && !pop.querySelector("#v3Pente") && coche() === "Toit plat";
+    /* D102 · le toit-terrasse : des acrotères (les murs de façade 40 cm au-dessus de la dalle) coiffés d'une couvertine,
+       l'étanchéité relevée contre leur face intérieure, les gravillons sur la dalle ; il ne déborde pas */
+    { const T6 = E6.toit, lvT = state.levels[top], yS = T6.base + T6.ep, ext = lvT.walls.filter((w) => !isVirtual(w) && isExteriorWall(w, lvT)), w = ext.sort((a, b) => wallLen(b) - wallLen(a))[0];
+      const u = norm(sub(w.b, w.a)), n = mul(perp(u), v3CoteInt(w, lvT)), c = add(add(w.a, mul(sub(w.b, w.a), 0.5)), wallOff(w)), t = wallT(w), vise = (q) => v3Viser([q.x, 40, q.y], [0, -1, 0], ["toit"]);
+      const sur = vise(c), rel = vise(add(c, mul(n, t / 2 + 0.006))), mil = vise(add(c, mul(n, 1.2))), dehors = vise(add(c, mul(n, -(t / 2 + 0.06))));
+      r[`toit plat (D102) · acrotères et couvertine sur les murs de façade (${sur && sur.cle} à ${sur ? (sur.p[1] - yS).toFixed(3) : "-"} m au-dessus de la dalle, 0,425 attendu ; ${T6.acroteres} morceaux)`] = T6.acroteres > 0 && !!sur && sur.cle === "toit:couvertine" && Math.abs(sur.p[1] - yS - 0.425) < 0.004;
+      r[`toit plat (D102) · l'étanchéité relevée de 15 cm contre la face intérieure de l'acrotère (${rel && rel.cle} à ${rel ? (rel.p[1] - yS).toFixed(3) : "-"} m ; ${T6.releves} relevés), les gravillons sur la dalle (${mil && mil.cle})`] = T6.releves === ext.length && !!rel && rel.cle === "toit:etancheite" && Math.abs(rel.p[1] - yS - 0.15) < 0.004 && !!mil && mil.cle === "toit:plat" && Math.abs(mil.p[1] - yS) < 0.004;
+      r[`toit plat (D102) · pas de débord : à 6 cm devant la façade, rien du toit (${dehors ? dehors.cle : "rien"})`] = !dehors; }
     const f = fige(); v3Construire();
     r["toit (D86) · construire le toit n'écrit rien dans le plan"] = fige() === f && !!v3Etat().toit;
     undo(); const E7 = v3Etat();
