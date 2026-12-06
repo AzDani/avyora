@@ -10704,8 +10704,8 @@ function v3ConstruireNiveau(lv,i,y0,H,haut,coupe,bas){
   /* l'isolation par l'extérieur : les bandes que la 2D dessine, sur toute la hauteur de la façade ; D74 : sous une toiture
      montrée, elles s'arrêtent sous le dessous du toit (la toiture les remonte jusque sous ses pans, v3Toiture) */
   bandesITE(lv,m).forEach(e=>{if(!e.quad)return;let zh=hMur(e.w);
-    if(tf){const zq=Math.min(...e.quad.map(p=>tf.zb([p.x,p.y])))-y0;zh=Math.max(0.05,Math.min(zh,zq));v3.registre.iteToit.push({quad:e.quad,y:y0+zh,cle:'doublage'+tg(e.io.st)});}
-    v3Extruder(B,e.quad,e.u,v3Trous(lv,m,e.w,e.u,Math.max(H,zh)),bas,zh,coupe,'doublage'+tg(e.io.st),y0);v3.registre.doublages++;});
+    if(tf){const zq=Math.min(...e.quad.map(p=>tf.zb([p.x,p.y])))-y0;zh=Math.max(0.05,Math.min(zh,zq));v3.registre.iteToit.push({quad:e.quad,y:y0+zh,cle:'ite@'+(e.io.sys==='bardage'?'bardage':'enduit')+tg(e.io.st)});}
+    v3Extruder(B,e.quad,e.u,v3Trous(lv,m,e.w,e.u,Math.max(H,zh)),bas,zh,coupe,'ite@'+(e.io.sys==='bardage'?'bardage':'enduit')+tg(e.io.st),y0);v3.registre.doublages++;});
   /* D72 : la menuiserie de chaque ouverture percée (le mur ENREGISTRÉ, comme les trous) ; D74 : et le retour d'isolant choisi
      dans ses tableaux (revealOnSide, dans la vue et sur le niveau de la 3D) */
   lv.openings.forEach(o=>{if(!opDrawn(o,m))return;const W=lv.walls.find(x=>x.id===o.wallId);if(!W||isVirtual(W)||!wallDrawn(W,m))return;
@@ -10726,7 +10726,7 @@ function v3ConstruireNiveau(lv,i,y0,H,haut,coupe,bas){
   if(i>0){v3DalleSous(B,lv,i,m,faces);v3GardeCorps(B,lv,i,m,y0,coupe);}
   v3Revetements(B,lv,m,faces,y0,i,cour?hsp.piece:null,H,coupe); /* D81 : couleurs et faïence */
   v3Plinthes(B,lv,m,faces,y0,i); /* D80 */
-  v3SeparerFacade(seaux,faces,i); /* D93 : la face extérieure des murs, en enduit */
+  v3SeparerFacade(seaux,faces,i,lv,m); /* D93 : la face extérieure des murs ; D98 : dans la finition que le plan leur donne */
   v3Maillages(seaux,grp,i);
   poses.forEach(o=>{o.traverse(x=>{if(x.isMesh)x.userData.niveau=i;});grp.add(o);}); /* D95 */
   v3Sols(lv,i,m,faces,y0,grp);
@@ -10834,8 +10834,9 @@ function v3Prisme(B,poly,yb,yh,cle,tranche,dessous){
 function v3Mat(k){if(v3.mats[k])return v3.mats[k];const T=window.THREE;let M;
   /* D74 : une matière « de travaux » (clé~creer, clé~demolir) est sa matière de base, à part — v3MatsTravaux l'éclaire un instant */
   const tr=/^(.*)~(creer|demolir)$/.exec(k);
-  if(tr){const b=v3Mat(tr[1]);M=b.clone();if(/^facade0?$/.test(tr[1]))v3ShaderFacade(M,tr[1]==='facade0'); /* D93 : un clone ne garde pas son shader */M.userData={base:b.color.clone(),teinte:new T.Color(tr[2]==='creer'?CREER:DEMOLIR)};return v3.mats[k]=M;}
-  if(/^facade0?$/.test(k))return v3.mats[k]=v3MatFacade(k==='facade0'); /* D93 */
+  const FAC=/^(?:facade|doublageFacade|toit:facade)(0?)(?:@([a-z]+))?$/;
+  if(tr){const b=v3Mat(tr[1]);M=b.clone();const ft=FAC.exec(tr[1]);if(ft)v3ShaderFacade(M,ft[1]==='0'&&ft[2]!=='pierre'); /* D93 : un clone ne garde pas son shader */M.userData={base:b.color.clone(),teinte:new T.Color(tr[2]==='creer'?CREER:DEMOLIR)};return v3.mats[k]=M;}
+  {const ft=FAC.exec(k);if(ft)return v3.mats[k]=v3MatFacade(ft[1]==='0'&&ft[2]!=='pierre',ft[2]);} /* D93 ; D98 : son parement (une maison en pierre n'a pas de soubassement peint) */
   /* D74 : la coupe ne passe pas par le rendu filmique (toneMapped:false) — l'encre reste exactement #1E1B4B */
   if(k==='murCoupe')M=new T.MeshBasicMaterial({color:V3_COUL.coupe,toneMapped:false});
   else if(k==='cloisonCoupe')M=new T.MeshBasicMaterial({color:V3_COUL.coupeCloison,toneMapped:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2});
@@ -10949,35 +10950,74 @@ function v3MatSol(genre,teinte,fmt){const k='sol:'+genre+(teinte?':'+teinte:'')+
    télécharger. `v3SeparerFacade` range dans le seau « facade » (« facade0 » au rez-de-chaussée) chaque face verticale d'un
    mur dont le dehors n'est dans aucune pièce intérieure du niveau (une terrasse compte pour le dehors). ── */
 const V3_FACADE={c:'#E8E2D6',taille:1.6,soub:0.42,r:0.94,relief:2.4,env:0.5};
-function v3SeparerFacade(seaux,faces,i){const dedans=faces.filter(f=>!(f.room&&RT[f.room.type]&&RT[f.room.type].ext)).map(f=>f.poly).filter(P=>P&&P.length>2);
-  Object.keys(seaux).forEach(k=>{const mt=/^mur(~\w+)?$/.exec(k);if(!mt)return;const s=seaux[k];if(!s.pos.length)return;
-    const garde={pos:[],nor:[]},fac={pos:[],nor:[]};
+/* D98 · la façade suit la FINITION EXTÉRIEURE que le plan donne à chaque mur (celle qui est chiffrée) : bardage, ravalement
+   pierre (ou joints refaits : de la pierre apparente), enduit à la chaux, enduit ; une isolation par l'extérieur, la sienne
+   (enduit ou bardage). Une finition à créer ne se voit qu'après travaux (facadeShown). Rien n'est écrit dans le plan. */
+const V3_PAREMENTS={chaux:{c:'#E2D4BB',taille:1.6,r:0.95},pierre:{c:'#CFC1A6',taille:3,r:0.92,relief:3.2},bardage:{c:'#A9835C',taille:2.4,r:0.8,relief:3}};
+const v3TailleParement=p=>(V3_PAREMENTS[p]||V3_FACADE).taille;
+function v3ParementMur(w,m){if(!facadeShown(w,m))return 'enduit';const p=faceParement(w);
+  if(p==='bardage')return 'bardage';if(p==='ravalement')return 'pierre';if(p==='enduit_chaux')return 'chaux';if(p)return 'enduit';
+  return facadeFinsEffectives(w).includes('joints')?'pierre':'enduit';}
+function v3ZonesParement(lv,m){const Z=[];lv.walls.forEach(w=>{if(isVirtual(w)||!wallDrawn(w,m))return;const par=v3ParementMur(w,m);if(par==='enduit')return;
+  const t=wallT(w),L=wallLen(w);if(t<=0||L<1e-4)return;const u=norm(sub(w.b,w.a));Z.push({P:add(w.a,wallOff(w)),u,n:perp(u),t,L,par});});return Z;}
+/* la face (centre cx,cz ; normale nx,nz) est-elle celle d'un mur à parement ? son nu (à t/2 de l'axe, normale le long de n,
+   raccord d'angle compris), sinon un tableau d'ouverture (normale le long du mur, dans son épaisseur) */
+function v3ParementIci(Z,cx,cz,nx,nz){if(!Z.length)return 'enduit';const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;
+  for(const z of Z){const dx=cx-z.P.x,dz=cz-z.P.y,s=dx*z.u.x+dz*z.u.y,d=dx*z.n.x+dz*z.n.y;
+    if(Math.abs(nx*z.n.x+nz*z.n.y)>0.9&&Math.abs(Math.abs(d)-z.t/2)<0.03&&s>-z.t-0.02&&s<z.L+z.t+0.02)return z.par;}
+  for(const z of Z){const dx=cx-z.P.x,dz=cz-z.P.y,s=dx*z.u.x+dz*z.u.y,d=dx*z.n.x+dz*z.n.y;
+    if(Math.abs(nx*z.u.x+nz*z.u.y)>0.9&&Math.abs(d)<=z.t/2+0.02&&s>0.01&&s<z.L-0.01)return z.par;}
+  /* un angle (le raccord de deux murs) : celui du mur dont le bout est là */
+  for(const z of Z){const e0=Math.hypot(cx-z.P.x,cz-z.P.y),e1=Math.hypot(cx-z.P.x-z.u.x*z.L,cz-z.P.y-z.u.y*z.L);if(Math.min(e0,e1)<=z.t*0.75+0.05)return z.par;}
+  return 'enduit';}
+const v3Verser=(S,k,src)=>{const d=S[k]||(S[k]={pos:[],nor:[]});for(let q=0;q<src.pos.length;q++){d.pos.push(src.pos[q]);d.nor.push(src.nor[q]);}};
+function v3SeparerFacade(seaux,faces,i,lv,m){const dedans=faces.filter(f=>!(f.room&&RT[f.room.type]&&RT[f.room.type].ext)).map(f=>f.poly).filter(P=>P&&P.length>2);
+  const Z=lv?v3ZonesParement(lv,m):[],sortie={};
+  Object.keys(seaux).forEach(k=>{
+    if(/^ite@[a-z]+Coupe$/.test(k)){v3Verser(seaux,'doublageCoupe',seaux[k]);delete seaux[k];return;} /* la coupe d'une ITE reste à l'encre */
+    const mt=/^mur(~\w+)?$/.exec(k),mi=/^ite@([a-z]+)(~\w+)?$/.exec(k);if(!mt&&!mi)return;const s=seaux[k],tag=(mt?mt[1]:mi[2])||'';
+    const garde={pos:[],nor:[]};
     for(let t=0;t<s.pos.length;t+=9){const nx=s.nor[t],ny=s.nor[t+1],nz=s.nor[t+2];let cible=garde;
       if(Math.abs(ny)<0.3){const cx=(s.pos[t]+s.pos[t+3]+s.pos[t+6])/3,cz=(s.pos[t+2]+s.pos[t+5]+s.pos[t+8])/3,l=Math.hypot(nx,nz)||1,q=v(cx+nx/l*0.05,cz+nz/l*0.05);
-        if(!dedans.some(P=>pointIn(q,P)))cible=fac;}
+        if(!dedans.some(P=>pointIn(q,P))){const par=mi?(mi[1]==='bardage'?'bardage':'enduit'):v3ParementIci(Z,cx,cz,nx,nz);
+          /* D98 : la façade d'une ITE reste un doublage pour le reste de la 3D (genre, visées) */
+          const kf=(mi?'doublageFacade':'facade')+(i===0?'0':'')+(par!=='enduit'?'@'+par:'')+tag;cible=sortie[kf]||(sortie[kf]={pos:[],nor:[],par});}}
       for(let u=0;u<9;u++){cible.pos.push(s.pos[t+u]);cible.nor.push(s.nor[t+u]);}}
-    if(!fac.pos.length)return;s.pos=garde.pos;s.nor=garde.nor;
-    const kf='facade'+(i===0?'0':'')+(mt[1]||'');fac.uv=v3UVParois(fac,V3_FACADE.taille);
-    if(seaux[kf]){const d=seaux[kf];d.pos.push(...fac.pos);d.nor.push(...fac.nor);d.uv=(d.uv||[]).concat(fac.uv);}else seaux[kf]=fac;});}
-function v3TexFacade(){if(v3.texFacade)return v3.texFacade;const d=V3_FACADE,N=v3.leger?256:isMobile()?512:1024,base=v3Hex(d.c),T=window.THREE;
+    if(mi){delete seaux[k];if(garde.pos.length)v3Verser(seaux,'doublage'+tag,garde);}else{s.pos=garde.pos;s.nor=garde.nor;}});
+  Object.keys(sortie).forEach(kf=>{const f=sortie[kf],uv=v3UVParois(f,v3TailleParement(f.par));
+    if(seaux[kf]){const d=seaux[kf];for(let q=0;q<f.pos.length;q++){d.pos.push(f.pos[q]);d.nor.push(f.nor[q]);}d.uv=(d.uv||[]).concat(uv);}else seaux[kf]={pos:f.pos,nor:f.nor,uv};});}
+/* D98 · sous la toiture : le pignon monté sous les pans prend la finition de son mur, l'ITE remontée la sienne (leurs dessus
+   restent pignon et doublage) ; ils gardent leur genre (toit, doublage) */
+function v3FacadeToit(seaux,lv,m){const Z=v3ZonesParement(lv,m),sortie={};
+  Object.keys(seaux).forEach(k=>{const mi=/^ite@([a-z]+)(~\w+)?$/.exec(k);if(k!=='toit:pignon'&&!mi)return;const s=seaux[k],tag=mi?(mi[2]||''):'',garde={pos:[],nor:[]};
+    for(let t=0;t<s.pos.length;t+=9){const nx=s.nor[t],ny=s.nor[t+1],nz=s.nor[t+2];let cible=garde;
+      if(Math.abs(ny)<0.3){const cx=(s.pos[t]+s.pos[t+3]+s.pos[t+6])/3,cz=(s.pos[t+2]+s.pos[t+5]+s.pos[t+8])/3,par=mi?(mi[1]==='bardage'?'bardage':'enduit'):v3ParementIci(Z,cx,cz,nx,nz);
+        const kf=(mi?'doublageFacade':'toit:facade')+(par!=='enduit'?'@'+par:'')+tag;cible=sortie[kf]||(sortie[kf]={pos:[],nor:[],par});}
+      for(let u=0;u<9;u++){cible.pos.push(s.pos[t+u]);cible.nor.push(s.nor[t+u]);}}
+    if(mi){delete seaux[k];if(garde.pos.length)v3Verser(seaux,'doublage'+tag,garde);}else{s.pos=garde.pos;s.nor=garde.nor;}});
+  Object.keys(sortie).forEach(kf=>{const f=sortie[kf],uv=v3UVParois(f,v3TailleParement(f.par));
+    if(seaux[kf]){const d=seaux[kf];for(let q=0;q<f.pos.length;q++){d.pos.push(f.pos[q]);d.nor.push(f.nor[q]);}d.uv=(d.uv||[]).concat(uv);}else seaux[kf]={pos:f.pos,nor:f.nor,uv};});}
+function v3TexFacade(par){par=par&&V3_PAREMENTS[par]?par:'enduit';const TX=v3.texFacades||(v3.texFacades={});if(TX[par])return TX[par];const d=par==='enduit'?V3_FACADE:{...V3_FACADE,...V3_PAREMENTS[par]},N=v3.leger?256:isMobile()?512:1024,base=v3Hex(d.c),T=window.THREE;
   const n1=v3Bruit(N,3,4,71),n2=v3Bruit(N,160,2,73),n3=v3Bruit(N,20,3,79),hb=v3Hasard(83),col=new Uint8ClampedArray(N*N*4),H=new Float32Array(N*N);
-  for(let px=0,q=0;px<N*N;px++,q+=4){const b=(n1[px]-0.5)*2,g=(n2[px]-0.5)*2,t=(n3[px]-0.5)*2,m=1+b*0.035+t*0.02+g*0.025+(hb()-0.5)*0.03;
-    col[q]=base[0]*m;col[q+1]=base[1]*m;col[q+2]=base[2]*m*0.995;col[q+3]=255;H[px]=g*0.8+t*0.35;}
+  /* D98 : la pierre (assises de 50 cm, joints fins) et le bardage (lames de 15 cm à l'horizontale) reprennent le dessin des voisins (v3DecorTexBati), en couleur */
+  const VB=par==='pierre'?v3DecorTexBati('pierre',N,H):par==='bardage'?(()=>{const Hb=new Float32Array(N*N),Vb=v3DecorTexBati('bois',N,Hb),V=new Float32Array(N*N);for(let y=0;y<N;y++)for(let x=0;x<N;x++){V[y*N+x]=Vb[x*N+y];H[y*N+x]=Hb[x*N+y];}return V;})():null,ch=par==='chaux'?1.8:1;
+  for(let px=0,q=0;px<N*N;px++,q+=4){const b=(n1[px]-0.5)*2,g=(n2[px]-0.5)*2,t=(n3[px]-0.5)*2,m=VB?VB[px]/0.9*(1+b*0.03):1+(b*0.035+t*0.02)*ch+g*0.025+(hb()-0.5)*0.03;
+    col[q]=base[0]*m;col[q+1]=base[1]*m;col[q+2]=base[2]*m*0.995;col[q+3]=255;if(!VB)H[px]=g*0.8+t*0.35;}
   const c=document.createElement('canvas');c.width=c.height=N;c.getContext('2d').putImageData(new ImageData(col,N,N),0,0);
   const nm=new Uint8Array(N*N*4),sc=d.relief*N/1024,at=(x,y)=>H[((y+N)%N)*N+((x+N)%N)];
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const nx=(at(x-1,y)-at(x+1,y))*sc,ny=(at(x,y-1)-at(x,y+1))*sc,l=Math.hypot(nx,ny,1),o=(y*N+x)<<2;nm[o]=(nx/l*0.5+0.5)*255;nm[o+1]=(ny/l*0.5+0.5)*255;nm[o+2]=(1/l*0.5+0.5)*255;nm[o+3]=255;}
   const map=new T.CanvasTexture(c);map.encoding=T.sRGBEncoding;const normal=new T.DataTexture(nm,N,N,T.RGBAFormat);normal.magFilter=T.LinearFilter;normal.minFilter=T.LinearMipmapLinearFilter;normal.generateMipmaps=true;normal.needsUpdate=true;
   const an=Math.min(8,v3.renderer.capabilities.getMaxAnisotropy());[map,normal].forEach(t=>{t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=an;});
-  return v3.texFacade={map,normal};}
+  return TX[par]={map,normal};}
 function v3ShaderFacade(M,sol){M.onBeforeCompile=sh=>{
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 aHaut;\nvarying vec2 vHaut;').replace('#include <begin_vertex>','#include <begin_vertex>\nvHaut=aHaut;');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vHaut;')
     .replace('#include <map_fragment>','#include <map_fragment>\n'+(sol?'{float sb=1.0-smoothstep('+(V3_FACADE.soub-0.004).toFixed(3)+','+(V3_FACADE.soub+0.004).toFixed(3)+',vHaut.x);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(0.62,0.61,0.6),sb);float ar=smoothstep('+(V3_FACADE.soub+0.004).toFixed(3)+','+(V3_FACADE.soub+0.012).toFixed(3)+',vHaut.x)*(1.0-smoothstep('+(V3_FACADE.soub+0.012).toFixed(3)+','+(V3_FACADE.soub+0.03).toFixed(3)+',vHaut.x));diffuseColor.rgb*=1.0-0.16*ar;}':''))
     .replace('#include <aomap_fragment>','#include <aomap_fragment>\n{float aoH=mix(0.85,1.0,smoothstep(0.0,0.3,vHaut.y));reflectedLight.indirectDiffuse*=aoH;}');};
   M.customProgramCacheKey=()=>'v3Facade'+(sol?'0':'');}
-function v3MatFacade(sol){const T=window.THREE,d=V3_FACADE;let M;
-  if(v3.leger)M=new T.MeshStandardMaterial({map:v3TexFacade().map,roughness:d.r,metalness:0});
-  else{const X=v3TexFacade();M=new T.MeshStandardMaterial({map:X.map,normalMap:X.normal,normalScale:new T.Vector2(0.55,0.55),roughness:d.r,metalness:0});}
+function v3MatFacade(sol,par){const T=window.THREE,d=par&&V3_PAREMENTS[par]?{...V3_FACADE,...V3_PAREMENTS[par]}:V3_FACADE,ns=par==='pierre'||par==='bardage'?0.8:0.55;let M;
+  if(v3.leger)M=new T.MeshStandardMaterial({map:v3TexFacade(par).map,roughness:d.r,metalness:0});
+  else{const X=v3TexFacade(par);M=new T.MeshStandardMaterial({map:X.map,normalMap:X.normal,normalScale:new T.Vector2(ns,ns),roughness:d.r,metalness:0});}
   v3ShaderFacade(M,sol);M.userData.envBase=d.env;return M;}
 /* les trémies : l'escalier du niveau du dessous (tremies) perce le plancher de celui-ci */
 function v3Tremies(lv,i,m){const below=state.levels[i-1];if(!below)return [];const out=[];
@@ -11051,7 +11091,7 @@ function v3Maillages(seaux,grp,i,genre){const T=window.THREE;
   Object.keys(seaux).forEach(k=>{const s=seaux[k];if(!s.pos.length)return;const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(s.pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(s.nor,3));
     if(s.uv&&s.uv.length*3===s.pos.length*2)geo.setAttribute('uv',new T.Float32BufferAttribute(s.uv,2));geo.computeBoundingSphere();
-    if(/^(mur|cloison|doublage|facade0?)(~\w+)?$/.test(k)||/^peau:#[0-9A-F]{6}$/.test(k))v3HauteurMur(geo,i); /* D80 : l'ombre au pied des murs */
+    if(/^(mur|cloison|doublage|(?:facade|doublageFacade|toit:facade)0?(?:@[a-z]+)?)(~\w+)?$/.test(k)||/^peau:#[0-9A-F]{6}$/.test(k))v3HauteurMur(geo,i); /* D80 : l'ombre au pied des murs */
     if(/^faience:/.test(k)&&!/Coupe$/.test(k))geo.setAttribute('uv',new T.Float32BufferAttribute(v3UVParois(s,v3SolFormat('faience',k.split('@')[1]||null).taille),2)); /* D81, D94 : la taille du motif suit le format */
     const verre=v3EstVerre(k),me=new T.Mesh(geo,v3Mat(k));me.castShadow=!/Coupe$/.test(k)&&!verre;me.receiveShadow=!verre;if(verre)me.renderOrder=2;
     me.userData={kind:genre||v3Genre(k),cle:k,niveau:i};grp.add(me);});}
@@ -11539,6 +11579,7 @@ function v3Toiture(){
     v3Nappe(B,'toit:verre','toit:velux',[pt(-Wv+0.06,-Dv+0.06),pt(Wv-0.06,-Dv+0.06),pt(Wv-0.06,Dv-0.06),pt(-Wv+0.06,Dv-0.06)],p=>zb(p)+EP+0.05,0.006,n,null);reg.velux++;});
   /* les parties basses (D74 : v3PartieBasse) */
   partiesToiture().forEach(pa=>{if(pa.principale||pa.li>=top||!pa.poly||pa.poly.length<3||!state.levels[pa.li])return;if(v3PartieBasse(B,pa,couv,m,top,reg))reg.parties++;});
+  v3FacadeToit(seaux,lvT,m); /* D98 */
   const g=new T.Group();g.userData={kind:'toit',niveau:top};v3Maillages(seaux,g,top); /* D74 : chaque maillage garde son genre (l'ITE remontée est un doublage) */
   v3.registre.toit=reg;return g;}
 /* les corps des murs extérieurs d'un niveau et leurs raccords, en contours ([[x,y],…]) */
