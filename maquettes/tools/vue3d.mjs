@@ -1210,6 +1210,22 @@ if (reseau) {
     closeModal(); chargerModele(TEMPLATES.find((x) => x.id === "maison"), null, null, WORKFLOW_FINAL); closeModal(); state.cur = 0; afterChange(); render(); v3RegleToit("quatrepans"); const FR = v3ToitForme();
     r["toit en L (D87) · un rectangle garde le calcul d'avant"] = !!FR && !FR.ortho;
     v3RegleToit("sans"); return r; }));
+  /* D101 · sous une porte, le sol traverse l'épaisseur du mur : chaque pièce avance son revêtement jusqu'à l'axe, une barre de
+     seuil couvre la jonction ; côté façade, le sol va jusqu'au seuil de pierre. Rien n'est écrit dans le plan. */
+  Object.assign(t, await p.evaluate(() => { const r = {}; closeModal(); chargerModele(TEMPLATES.find((x) => x.id === "maison"), null, null, WORKFLOW_FINAL); closeModal(); state.cur = 0; afterChange(); render();
+    if (!v3.ouvert) v3Ouvrir(); const f0 = JSON.stringify(state); v3Construire(); const lv = state.levels[0], S = v3.registre.seuils.filter((x) => x.niveau === 0);
+    const inter = S.filter((x) => { const o = lv.openings.find((q) => q.id === x.id); return o && !isExtType(o.type); }), ext = S.filter((x) => { const o = lv.openings.find((q) => q.id === x.id); return o && isExtType(o.type) && o.type !== "garage"; });
+    r[`seuils (D101) · chaque porte intérieure : le sol des deux pièces jusqu'à l'axe et une barre de seuil (${inter.filter((x) => x.cotes === 2 && x.barre).length}/${inter.length})`] = inter.length > 0 && inter.every((x) => x.cotes === 2 && x.barre);
+    const vise0 = (x, z) => { const h = new THREE.Raycaster(new THREE.Vector3(x, 0.4, z), new THREE.Vector3(0, -1, 0)).intersectObject(v3.groupe, true).filter((q) => q.object.visible && q.object.userData.kind !== "survol")[0]; return h ? (h.object.userData.cle || h.object.userData.kind) : "rien"; };
+    const vides = ext.flatMap((x) => { const o = lv.openings.find((q) => q.id === x.id), w = lv.walls.find((q) => q.id === o.wallId), n = perp(norm(sub(w.b, w.a))), c = add(add(w.a, mul(sub(w.b, w.a), o.t)), wallOff(w)), t = wallT(w), out = [];
+      for (let k = 0; k <= 8; k++) { const y = -t / 2 + 0.005 + (t - 0.01) * k / 8, q = vise0(c.x + n.x * y, c.y + n.y * y); if (q === "rien") out.push(o.type + " à " + y.toFixed(3)); } return out; });
+    r[`seuils (D101) · sous chaque porte de façade, de la pièce au dehors : du sol ou la pierre du seuil, jamais le vide, pas de barre (${ext.length} portes${vides.length ? " — vide : " + vides.join(", ") : ""})`] = ext.length > 0 && !vides.length && ext.every((x) => !x.barre);
+    const T = THREE, vise = (x, z) => { const h = new T.Raycaster(new T.Vector3(x, 0.4, z), new T.Vector3(0, -1, 0)).intersectObject(v3.groupe, true).filter((q) => q.object.visible && q.object.userData.kind !== "survol")[0]; return h ? (h.object.userData.cle || h.object.userData.kind) : "rien"; };
+    const vu = inter.map((x) => { const o = lv.openings.find((q) => q.id === x.id), w = lv.walls.find((q) => q.id === o.wallId), u = norm(sub(w.b, w.a)), n = perp(u), c = add(add(w.a, mul(sub(w.b, w.a), o.t)), wallOff(w)), d = Math.max(0.024, wallT(w) / 2 - 0.01);
+      return [vise(c.x, c.y), vise(c.x + n.x * d, c.y + n.y * d), vise(c.x - n.x * d, c.y - n.y * d)]; });
+    r[`seuils (D101) · sous la porte, un rayon tombe sur la barre (sur l'axe) et sur du sol de chaque côté, jamais dans le vide (${vu.filter((q) => !(/^men:seuil/.test(q[0]) && /^(seuil|sol)$/.test(q[1]) && /^(seuil|sol)$/.test(q[2]))).map((q) => q.join("/")).join(" · ") || "les " + vu.length + " portes"})`] = vu.length > 0 && vu.every((q) => /^men:seuil/.test(q[0]) && /^(seuil|sol)$/.test(q[1]) && /^(seuil|sol)$/.test(q[2]));
+    r["seuils (D101) · construire les sols de passage n'écrit rien dans le plan"] = JSON.stringify(state) === f0;
+    return r; }));
   await p.close();
 }
 

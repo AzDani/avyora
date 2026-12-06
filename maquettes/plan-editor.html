@@ -10675,7 +10675,7 @@ function v3Construire(){
   if(v3.groupe){v3.scene.remove(v3.groupe);v3Liberer(v3.groupe);}
   v3.aoGen=(v3.aoGen||0)+1;
   const g=new T.Group();g.name='plan';
-  v3.altitudes=v3Altitudes();v3.registre={murs:[],trous:[],sols:[],raccords:0,doublages:0,menuiseries:[],equipements:[],escaliers:[],toit:null,obstacles:[],plafonds:[],retours:[],dalles:[],gardecorps:[],iteToit:[]};
+  v3.altitudes=v3Altitudes();v3.registre={murs:[],trous:[],sols:[],raccords:0,doublages:0,menuiseries:[],equipements:[],escaliers:[],toit:null,obstacles:[],plafonds:[],retours:[],dalles:[],gardecorps:[],iteToit:[],seuils:[]};
   const vis=v3.mode==='visite';
   v3.hspN=state.levels.map((lv,i)=>i<=v3.niveau+1?v3HSP(lv,v3.vue):null); /* D74 : les hauteurs sous plafond des pièces */
   v3.toitF=v3ToitVisible()?v3ToitForme():null; /* D74 : la toiture est connue avant les murs (l'ITE du dernier niveau monte sous ses pans) */
@@ -10750,6 +10750,7 @@ function v3ConstruireNiveau(lv,i,y0,H,haut,coupe,bas){
   v3Revetements(B,lv,m,faces,y0,i,cour?hsp.piece:null,H,coupe); /* D81 : couleurs et faïence */
   v3Plinthes(B,lv,m,faces,y0,i); /* D80 */
   v3SeparerFacade(seaux,faces,i,lv,m); /* D93 : la face extérieure des murs ; D98 : dans la finition que le plan leur donne */
+  v3SolsPassages(B,lv,i,m,faces,y0,grp,coupe,tg); /* D101 : le sol dans l'épaisseur du mur, sous chaque porte */
   v3Maillages(seaux,grp,i);
   poses.forEach(o=>{o.traverse(x=>{if(x.isMesh)x.userData.niveau=i;});grp.add(o);}); /* D95 */
   v3Sols(lv,i,m,faces,y0,grp);
@@ -11055,6 +11056,25 @@ function v3Tremies(lv,i,m){const below=state.levels[i-1];if(!below)return [];con
     G.rects.forEach(r=>{if(r.circle){const pts=[];for(let k=0;k<24;k++){const a=k/24*Math.PI*2;pts.push(W(Math.cos(a)*(r.w/2-0.001),Math.sin(a)*(r.w/2-0.001)));}out.push(pts);return;}
       const e=0.001;out.push([W(r.x+e,r.y+e),W(r.x+r.w-e,r.y+e),W(r.x+r.w-e,r.y+r.h-e),W(r.x+e,r.y+r.h-e)]);});});
   return out;}
+/* D101 · sous une porte, le sol traverse l'épaisseur du mur (Dani, 06/12/2026 : « dans l'épaisseur des cloisons, au passage des
+   portes, pas de sol, c'est de l'herbe ») : le revêtement de chaque pièce avance jusqu'à l'AXE du mur (carrelage comme parquet :
+   même matière, même calepinage que la pièce), et une barre de seuil vient par-dessus faire la jonction. Côté façade, le sol de
+   la pièce avance sous le dormant jusqu'au seuil de pierre (ou jusqu'au tablier du garage) ; dehors, le seuil de pierre de la menuiserie est déjà là. Seulement
+   les ouvertures qui descendent au sol ; rien n'est écrit dans le plan, rien ne se chiffre. */
+function v3SolsPassages(B,lv,i,m,faces,y0,grp,coupe,tg){const T=window.THREE,fl=i?0.012:0.003,R=v3.registre;
+  R.trous.filter(x=>x.niveau===i&&x.z0<0.02).forEach(x=>{const o=lv.openings.find(q=>q.id===x.id),w=lv.walls.find(q=>q.id===x.wallId);if(!o||!w)return;
+    const t=wallT(w),Lw=wallLen(w),u=norm(sub(w.b,w.a)),n=perp(u),base=add(w.a,wallOff(w)),su=w.a.x*u.x+w.a.y*u.y,pt=(s2,y)=>add(add(base,mul(u,s2-su)),mul(n,y));
+    const ext=isExtType(o.type),siN=ext?v3CoteInt(w,lv):0,reg=(R.menuiseries||[]).find(q=>q.id===o.id&&q.niveau===i),P0=add(w.a,mul(u,o.t*Lw)),sm=(x.s0+x.s1)/2,cotes=[];
+    [1,-1].forEach(sg=>{if(ext&&sg!==siN)return;const fY=sg*(t/2+v3DblCote(w,sg,P0,m)),tp=pt(sm,fY+sg*0.15),f=faces.find(g=>g.room&&RT[g.room.type]&&pointIn(tp,g.poly));if(!f)return;
+      const r=f.room,typ=v3SolDe(r,m);if(!typ)return;
+      const yIn=!ext||!reg?0:reg.tablier!=null?reg.tablier+siN*0.02:reg.yc-siN*reg.fd/2; /* jusqu'à la pierre du seuil, sous le dormant */if((fY-yIn)*sg<0.004)return;
+      const Q=[pt(x.s0,yIn),pt(x.s1,yIn),pt(x.s1,fY+sg*0.003),pt(x.s0,fY+sg*0.003)],genre=v3GenreSol(typ,RT[r.type].ext),M=v3MatSol(genre,v3TeinteSol(r,genre,typ,m),v3FormatSol(r,genre,typ,m));
+      const PP=f.polyInt&&f.polyInt.length>2?f.polyInt:f.poly,geo=v3PlancherGeo([[polyArea(Q)<0?Q.slice().reverse():Q,[]]],y0+fl-0.0008,M.userData.taille,v3SensPiece(PP));if(!geo)return;
+      const me=new T.Mesh(geo,M);me.receiveShadow=true;me.userData={kind:'seuil',roomId:r.id,niveau:i,genre};grp.add(me);cotes.push(genre);});
+    /* la barre de seuil : 3,4 cm de large, 6 mm de haut, sur l'axe, d'un tableau à l'autre — quand les deux pièces ont un sol */
+    const barre=!ext&&cotes.length===2;
+    if(barre){const Qc=pt(sm,0),Rp=v3Repere(Qc.x,Qc.y,Math.atan2(u.y,u.x),y0,coupe),hw=(x.s1-x.s0)/2,ta=tg(ost(o));v3Pave(B,'men:seuil'+ta,Rp,-hw,hw,-0.017,0.017,fl-0.001,fl+0.006);}
+    R.seuils.push({id:o.id,niveau:i,cotes:cotes.length,genres:cotes,barre});});}
 function v3Sols(lv,i,m,faces,y0,grp){
   const T=window.THREE,tremies=v3Tremies(lv,i,m);
   faces.forEach(f=>{const r=f.room;if(!r||!RT[r.type])return;const typ=v3SolDe(r,m);if(!typ)return;
@@ -11103,7 +11123,7 @@ const V3_MATS={
      le bois des meubles est un noyer qui se détache du parquet */
   'men:pvc':{c:'#F3F3EF',r:0.5},'men:blanc':{c:'#F3F3EF',r:0.5},'men:alu':{c:'#4A4F5B',r:0.45,m:0.1},'men:bois':{c:'#A47652',r:0.7},
   'men:verre':{c:'#C4DCE4',r:0.05,m:0.1,verre:0.3},'men:porte':{c:'#D9C4A6',r:0.65},'men:volet':{c:'#8E9BB0',r:0.7},
-  'men:garage':{c:'#D6D9DF',r:0.5,m:0.05},'men:joint':{c:'#A6ABB6',r:0.6},'men:pierre':{c:'#CFCBC2',r:0.85},'men:poignee':{c:'#C9CDD3',r:0.35,m:0.1},
+  'men:garage':{c:'#D6D9DF',r:0.5,m:0.05},'men:joint':{c:'#A6ABB6',r:0.6},'men:pierre':{c:'#CFCBC2',r:0.85},'men:seuil':{c:'#BDB7AA',r:0.38,m:0.1},'men:poignee':{c:'#C9CDD3',r:0.35,m:0.1},
   'eq:ceramique':{c:'#F7F7F5',r:0.22},'eq:creux':{c:'#D5D9E1',r:0.3},'eq:inox':{c:'#C3C8CF',r:0.35,m:0.1},'eq:bac':{c:'#9AA0AA',r:0.35,m:0.1},'eq:chrome':{c:'#D9DDE3',r:0.3,m:0.1},
   'eq:meuble':{c:'#DADCE5',r:0.55},'eq:plan':{c:'#5A5652',r:0.45},'eq:noir':{c:'#25242C',r:0.3},'eq:electro':{c:'#F2F3F5',r:0.35},
   'eq:bois':{c:'#86654A',r:0.62},'eq:armoire':{c:'#DCD2C2',r:0.6},'eq:tissu':{c:'#77736C',r:0.95},'eq:linge':{c:'#F3F2EE',r:0.95},'eq:plaid':{c:'#66755F',r:0.95},'eq:pied':{c:'#2E2C2A',r:0.5},
