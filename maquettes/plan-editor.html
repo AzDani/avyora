@@ -11889,8 +11889,8 @@ function v3DBoule(G,a,y,b,ra,ry,rb,col,h,seg){seg=(seg||7)+(v3.leger?0:4);const 
   for(let i=0;i<R;i++)for(let j=0;j<seg;j++){const q=P[i][j],r=P[i][(j+1)%seg],s=P[i+1][(j+1)%seg],t=P[i+1][j];
     if(i>0)v3DTri(G,q.p,r.p,s.p,[q.c,r.c,s.c],q.n,r.n,s.n);if(i<R-1)v3DTri(G,q.p,s.p,t.p,[q.c,s.c,t.c],q.n,s.n,t.n);}}
 const V3_VERTS={feuillu:['#4E7C38','#5B8A40','#45702F','#6A9246','#587D3A'],sapin:['#2C5A3E','#335F44','#284F39'],pin:['#3E6B43','#4A764B'],buisson:['#4F7D3E','#5B8944','#466F37'],oyat:['#A3A766','#B4B274'],haie:['#456F3A','#4C783F','#406A36']}; /* D96 : des verts moins vifs, plus variés */
-/* un arbre, posé à (a, y, b) : feuillu, sapin, pin parasol, buisson, fuseau (un arbre de rue, taillé) */
-function v3DArbre(G,ess,a,y,b,s,h){const tronc=v3DecorCoul('#6B5340',0.9+0.2*h()),V=V3_VERTS,vert=n=>v3DecorCoul(V[n][Math.floor(h()*V[n].length)],0.9+0.2*h());
+/* l'arbre d'avant D100 : il ne dessine plus rien (V3_NULG), il tire le hasard du décor dans le même ordre qu'avant */
+function v3DArbreTirage(G,ess,a,y,b,s,h){const tronc=v3DecorCoul('#6B5340',0.9+0.2*h()),V=V3_VERTS,vert=n=>v3DecorCoul(V[n][Math.floor(h()*V[n].length)],0.9+0.2*h());
   if(ess==='buisson'||ess==='massif'){v3DBoule(G,a,y+0.45*s,b,0.8*s,0.6*s,0.8*s,vert('buisson'),h,6);
     if(ess==='massif'){const F=['#E7E2D6','#D98BA0','#E3C04F','#B79AD0','#E58B6A'],fc=v3DecorCoul(F[Math.floor(h()*F.length)]),n=v3.leger?4:9; /* D96 : des fleurs sur le buisson */
       for(let q=0;q<n;q++){const t=h()*6.3,u=Math.sqrt(h())*0.68*s;v3DBoule(G,a+Math.cos(t)*u,y+0.45*s+Math.sqrt(Math.max(0,1-(u/(0.8*s))**2))*0.58*s,b+Math.sin(t)*u,0.11*s,0.08*s,0.11*s,fc.map(v=>v*(0.92+0.16*h())),h,3);}}return;}
@@ -11905,13 +11905,108 @@ function v3DArbre(G,ess,a,y,b,s,h){const tronc=v3DecorCoul('#6B5340',0.9+0.2*h()
   v3DBoule(G,a+(h()-0.5)*1.8*s,y+H+0.7*s,b+(h()-0.5)*1.8*s,1.35*s,1.1*s,1.35*s,c.map(v=>v*0.9),h,7);v3DBoule(G,a+(h()-0.5)*1.6*s,y+H+2.5*s,b+(h()-0.5)*1.6*s,1.15*s,1.0*s,1.15*s,c.map(v=>v*1.06),h,7);
   if(!v3.leger){const n=4+Math.floor(h()*3),t0=h()*6.3;for(let q=0;q<n;q++){const t=t0+q/n*Math.PI*2,rr=(1.5+0.5*h())*s,lb=(0.7+0.35*h())*s; /* D96 : des lobes autour, la silhouette se découpe */
     v3DBoule(G,a+Math.cos(t)*rr,y+H+(0.9+1.4*h())*s,b+Math.sin(t)*rr,lb,lb*0.85,lb,c.map(v=>v*(0.92+0.16*h())),h,5);}}}
+/* D100 · des arbres plus vrais. Le feuillage n'est plus une boule lisse : un cœur sombre (il remplit la couronne, vu de loin) et,
+   tout autour, des « cartes » : des carrés de feuilles dessinées (v3DecorFeuilles), découpés par leur transparence, tournés au
+   hasard, éclairés comme la couronne entière (la normale part de son centre : pas de carte noire à contre-jour). Des branches
+   sortent du tronc ; le sapin a ses rameaux, le pin parasol ses touffes d'aiguilles, l'oyat et le pré leurs herbes. Le hasard du
+   décor (h) est tiré comme avant (v3DArbreTirage, à blanc) : le paysage ne bouge pas ; la forme fine tire le sien de la position. */
+const V3_NUL={push(){}},V3_NULG={pos:V3_NUL,nor:V3_NUL,col:V3_NUL,tf:(a,y,b)=>[a,y,b]};
+const V3_ATLAS={feuille:[0,1],aiguille:[1,1],pin:[0,0],herbe:[1,0]}; /* la case de chaque dessin dans la planche (2 × 2) */
+function v3N(v){const l=Math.hypot(v[0],v[1],v[2])||1;return [v[0]/l,v[1]/l,v[2]/l];}
+function v3X(u,v){return [u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];}
+function v3HasardIci(a,b,s){return v3Hasard(Math.abs(Math.round(a*7919+b*6271+s*977))%233000+17);}
+function v3DFe(G){return G.fe||(G.fe=Object.assign(v3DecorSeau(G.tf),{uv:[]}));}
+/* une carte : P = ses quatre coins (u de P0 vers P1, v de P0 vers P3) ; N, C : une normale, une couleur, ou une par coin */
+function v3DCarte(G,q,P,N,C){const F=v3DFe(G),o=G.tf(0,0,0),c=V3_ATLAS[q],m=0.006,u0=c[0]*0.5+m,u1=c[0]*0.5+0.5-m,w0=c[1]*0.5+m,w1=c[1]*0.5+0.5-m,UV=[[u0,w0],[u1,w0],[u1,w1],[u0,w1]];
+  const n4=Array.isArray(N[0])?N:[N,N,N,N],c4=Array.isArray(C[0])?C:[C,C,C,C];
+  for(const i of [0,1,2,0,2,3]){const p=G.tf(P[i][0],P[i][1],P[i][2]),n=n4[i],r=G.tf(n[0],0,n[2]);F.pos.push(p[0],p[1],p[2]);F.nor.push(r[0]-o[0],n[1],r[2]-o[2]);F.col.push(c4[i][0],c4[i][1],c4[i][2]);F.uv.push(UV[i][0],UV[i][1]);}}
+/* une branche : un fût conique de p à q, dans n'importe quelle direction */
+function v3DBranche(G,p,q,r0,r1,n,col){const d=v3N([q[0]-p[0],q[1]-p[1],q[2]-p[2]]),e1=v3N(v3X(d,Math.abs(d[1])<0.9?[0,1,0]:[1,0,0])),e2=v3X(d,e1);
+  for(let k=0;k<n;k++){const R=t=>e1.map((x,i)=>x*Math.cos(t)+e2[i]*Math.sin(t)),n0=R(k/n*Math.PI*2),n1=R((k+1)/n*Math.PI*2),
+      A=p.map((x,i)=>x+n0[i]*r0),B=p.map((x,i)=>x+n1[i]*r0),C=q.map((x,i)=>x+n1[i]*r1),D=q.map((x,i)=>x+n0[i]*r1);
+    v3DTri(G,A,B,C,col,n0,n1,n1);v3DTri(G,A,C,D,col,n0,n1,n0);}}
+/* une couronne de feuillage sur l'ellipsoïde (centre c, rayons ra, ry, rb) : son cœur (sombre, opaque) et n cartes de côté tc ;
+   O, R : le centre et les rayons (horizontal, vertical) de tout le feuillage, d'où partent les normales ; haut : des touffes
+   tournées vers le ciel (le pin), sur le dessus seulement */
+function v3DCouronne(G,q,c,ra,ry,rb,col,O,R,n,tc,hl,haut,coeur){
+  if(coeur!==false)v3DBoule(G,c[0],c[1],c[2],ra*0.52,ry*0.52,rb*0.52,col.map(v=>v*0.42),hl,5);
+  for(let k=0;k<n;k++){const th=hl()*Math.PI*2,yv=haut?-0.25+1.25*hl():1-2*hl(),rr=Math.sqrt(Math.max(0,1-yv*yv)),f=0.66+0.4*Math.sqrt(hl()),
+      p=[c[0]+Math.cos(th)*rr*ra*f,c[1]+yv*ry*f,c[2]+Math.sin(th)*rr*rb*f],o=v3N([(p[0]-O[0])/R[0],(p[1]-O[1])/R[1],(p[2]-O[2])/R[0]]),
+      w=v3N([o[0]+(hl()-0.5)*1.3,o[1]+(hl()-0.5)*1.3+(haut?1.8:0),o[2]+(hl()-0.5)*1.3]),e1=v3N(v3X(w,Math.abs(w[1])<0.92?[0,1,0]:[1,0,0])),e2=v3X(w,e1),
+      sp=hl()*Math.PI*2,u=e1.map((x,i)=>x*Math.cos(sp)+e2[i]*Math.sin(sp)),v=e1.map((x,i)=>-x*Math.sin(sp)+e2[i]*Math.cos(sp)),t=tc*(0.8+0.45*hl())/2,jit=0.86+0.26*hl();
+    const P=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>p.map((z,i)=>z+(u[i]*x+v[i]*y)*t));
+    const N=P.map(pp=>v3N([(pp[0]-O[0])/R[0],(pp[1]-O[1])/R[1]+0.35,(pp[2]-O[2])/R[0]]));
+    const C=P.map(pp=>{const hg=Math.max(0,Math.min(1,(pp[1]-O[1])/R[1]*0.5+0.5)),ex=Math.max(0,Math.min(1,Math.hypot((pp[0]-O[0])/R[0],(pp[2]-O[2])/R[0]))),k2=(0.62+0.42*hg)*(0.74+0.3*ex)*jit*1.3;
+      return [col[0]*k2*(1+0.08*hg),col[1]*k2,col[2]*k2*(1-0.1*hg)];});
+    v3DCarte(G,q,P,N,C);}}
+/* une touffe d'herbe : trois cartes croisées, plus sombres au pied */
+function v3DTouffe(G,a,y,b,s,col,hl){const t0=hl()*Math.PI,ht=(0.45+0.35*hl())*s,w=(0.6+0.3*hl())*s;
+  for(let k=0;k<3;k++){const t=t0+k/3*Math.PI+(hl()-0.5)*0.3,ca=Math.cos(t)*w/2,sa=Math.sin(t)*w/2,lean=(hl()-0.5)*0.15*s;
+    v3DCarte(G,'herbe',[[a-ca,y,b-sa],[a+ca,y,b+sa],[a+ca+lean,y+ht,b+sa],[a-ca+lean,y+ht,b-sa]],[0,1,0],[col.map(v=>v*0.45),col.map(v=>v*0.45),col.map(v=>v*0.9),col.map(v=>v*0.9)]);}}
+/* un arbre, posé à (a, y, b) : feuillu, sapin, pin parasol, buisson, massif (fleuri), fuseau (un arbre de rue, taillé), oyat */
+function v3DArbre(G,ess,a,y,b,s,h){v3DArbreTirage(V3_NULG,ess,a,y,b,s,h);
+  const hl=v3HasardIci(a,b,s),L=v3.leger,dist=Math.hypot(a,b),det=(L?0.45:1)*(dist<60?1:dist<130?0.6:0.4),nb=x=>Math.max(3,Math.round(x*det)),fin=!L&&dist<130;
+  const tronc=v3DecorCoul('#5F574D',0.85+0.25*hl()),V=V3_VERTS,vert=n=>v3DecorCoul(V[n][Math.floor(hl()*V[n].length)],0.92+0.16*hl());
+  if(ess==='oyat'){v3DTouffe(G,a,y,b,s*0.85,vert('oyat'),hl);return;}
+  if(ess==='buisson'||ess==='massif'){const c=vert('buisson'),ra=0.82*s,ry=0.6*s,O=[a,y+0.48*s,b];v3DCouronne(G,'feuille',O,ra,ry,ra,c,O,[ra,ry],nb(24),0.7*s,hl);
+    if(ess==='massif'){const F=['#E7E2D6','#D98BA0','#E3C04F','#B79AD0','#E58B6A'],fc=v3DecorCoul(F[Math.floor(hl()*F.length)]),n=L?4:11;
+      for(let q=0;q<n;q++){const t=hl()*6.3,u=Math.sqrt(hl())*0.7*s;v3DBoule(G,a+Math.cos(t)*u,O[1]+Math.sqrt(Math.max(0,1-(u/(0.85*s))**2))*0.6*s,b+Math.sin(t)*u,0.1*s,0.075*s,0.1*s,fc.map(v=>v*(0.92+0.16*hl())),hl,3);}}return;}
+  if(ess==='sapin'){const H=(7+5*hl())*s,r=(1.5+0.6*hl())*s,c=vert('sapin'),nt=L?5:dist<130?9:6,nbr=L?5:dist<130?8:6;v3DCyl(G,a,y,b,0.17*s,0.08*s,H*0.92,5,tronc);
+    for(let k=0;k<nt;k++){const t=k/nt,yb=y+H*(0.12+0.8*t),rr=r*(1-t*0.75)*(0.9+0.2*hl()),hh=H*(0.25-0.1*t),cc=c.map(v=>v*(0.72+0.3*t));
+      v3DCyl(G,a,yb,b,rr*0.6,0,hh,6,cc.map(v=>v*0.6),cc.map(v=>v*0.78));
+      const t0=hl()*6.3;for(let j=0;j<nbr;j++){const an=t0+j/nbr*Math.PI*2+(hl()-0.5)*0.5,ca=Math.cos(an),sa=Math.sin(an),L1=rr*(1+0.22*hl()),w=rr*0.62*(0.85+0.3*hl()),rl=(hl()-0.5)*0.6,
+          sd=[-sa*Math.cos(rl),Math.sin(rl),ca*Math.cos(rl)],pi=[a+ca*0.12*s,yb+hh*0.55,b+sa*0.12*s],po=[a+ca*L1,yb+hh*(0.04-0.14*hl()),b+sa*L1],nn=v3N([ca*0.7,0.85,sa*0.7]);
+        v3DCarte(G,'aiguille',[pi.map((x,i)=>x-sd[i]*w*0.5),po.map((x,i)=>x-sd[i]*w*0.5),po.map((x,i)=>x+sd[i]*w*0.5),pi.map((x,i)=>x+sd[i]*w*0.5)],nn,[cc.map(v=>v*0.8),cc.map(v=>v*1.3),cc.map(v=>v*1.3),cc.map(v=>v*0.8)]);}}
+    v3DCyl(G,a,y+H*0.9,b,0.22*s,0,H*0.14,5,c.map(v=>v*0.95));return;}
+  if(ess==='pin'){const H=(4.6+2.2*hl())*s,da=(hl()-0.5)*1.5*s,db=(hl()-0.5)*1.5*s,c=vert('pin'),mi=[a+da*0.45,y+H*0.55,b+db*0.45],top=[a+da,y+H,b+db];
+    v3DBranche(G,[a,y,b],mi,0.2*s,0.16*s,6,tronc);v3DBranche(G,mi,top,0.16*s,0.11*s,6,tronc);
+    const RA=(2.3+0.7*hl())*s,O=[top[0],top[1]+0.45*s,top[2]],R=[RA,0.9*s];v3DCouronne(G,'pin',O,RA*0.7,0.75*s,RA*0.7,c,O,R,nb(30),1.3*s,hl,true);
+    const n=3+Math.floor(hl()*2),t0=hl()*6.3;for(let q=0;q<n;q++){const t=t0+q/n*Math.PI*2,rr=RA*(0.5+0.15*hl()),l=[O[0]+Math.cos(t)*rr,O[1]-0.1*s+(hl()-0.5)*0.3*s,O[2]+Math.sin(t)*rr],ra=(1.05+0.35*hl())*s;
+      if(fin)v3DBranche(G,top,[l[0],l[1]-0.3*s,l[2]],0.09*s,0.045*s,4,tronc);v3DCouronne(G,'pin',l,ra,0.6*s,ra,c.map(v=>v*(0.94+0.12*hl())),O,R,nb(16),1.15*s,hl,true);}return;}
+  if(ess==='fuseau'){const H=(5+1.5*hl())*s,c=vert('feuillu'),O=[a,y+2.2*s+H*0.36,b],ra=1.35*s,ry=H*0.42;v3DCyl(G,a,y,b,0.13*s,0.07*s,2.2*s+H*0.5,5,tronc);
+    v3DCouronne(G,'feuille',O,ra,ry,ra,c,O,[ra,ry],nb(48),1.0*s,hl);return;}
+  const H=(2+0.9*hl())*s,c=vert('feuillu'),O=[a,y+H+1.6*s,b],R=[(2.3+0.5*hl())*s,(1.9+0.4*hl())*s];v3DCyl(G,a,y,b,0.18*s,0.1*s,H+1.3*s,6,tronc);
+  const lobes=[[0,0,0,R[0]*0.8,R[1]*0.8],[(hl()-0.5)*1.8*s,-0.8*s,(hl()-0.5)*1.8*s,1.35*s,1.1*s],[(hl()-0.5)*1.6*s,0.95*s,(hl()-0.5)*1.6*s,1.15*s,1.0*s]];
+  const n=4+Math.floor(hl()*3),t0=hl()*6.3;for(let q=0;q<n;q++){const t=t0+q/n*Math.PI*2,rr=(1.55+0.5*hl())*s,lb=(0.75+0.35*hl())*s;lobes.push([Math.cos(t)*rr,(-0.7+1.4*hl())*s,Math.sin(t)*rr,lb,lb*0.85]);}
+  lobes.forEach(([dx,dy,dz,ra,ry],i)=>{const l=[a+dx,O[1]+dy,b+dz];
+    if(i&&fin)v3DBranche(G,[a,y+H+0.1*s+0.4*s*hl(),b],[a+dx*0.8,O[1]+dy*0.8,b+dz*0.8],0.075*s,0.03*s,4,tronc);
+    v3DCouronne(G,'feuille',l,ra,ry,ra,c.map(v=>v*(0.94+0.12*hl())),O,R,nb(8+14*ra*ry/(s*s)),s*(0.9+0.25*ra/s),hl);});}
+/* la planche des dessins du feuillage (2 × 2 cases) : un rameau de feuilles, un rameau de sapin, des touffes de pin, de l'herbe.
+   En gris clair un peu teinté : la couleur des sommets (l'essence, l'ombre de la couronne) les colore */
+function v3DecorFeuilles(){const C=v3.decorTx||(v3.decorTx={});if(C.feuilles)return C.feuilles;const T=window.THREE,N=v3.leger?512:1024,Q=N/2,cv=document.createElement('canvas');cv.width=cv.height=N;
+  const g=cv.getContext('2d'),hh=v3Hasard(907),gr=(l,r,v,b)=>`rgb(${Math.round(255*Math.min(1,l*r))},${Math.round(255*Math.min(1,l*v))},${Math.round(255*Math.min(1,l*b))})`;
+  const cellule=(q,fn)=>{const c=V3_ATLAS[q];g.save();g.translate(c[0]*Q,(1-c[1])*Q);g.beginPath();g.rect(0,0,Q,Q);g.clip();g.lineCap='round';fn();g.restore();};
+  cellule('feuille',()=>{const c=Q/2,R=Q*0.45;
+    for(let k=0;k<8;k++){const t=hh()*6.3;g.strokeStyle=gr(0.34,1,0.92,0.8);g.lineWidth=Q*0.009;g.beginPath();g.moveTo(c,c);g.quadraticCurveTo(c+Math.cos(t+0.4)*R*0.4,c+Math.sin(t+0.4)*R*0.4,c+Math.cos(t)*R*0.85,c+Math.sin(t)*R*0.85);g.stroke();}
+    const n=Q>400?280:200;for(let k=0;k<n;k++){const t=hh()*6.3,u=Math.sqrt(hh())*R*(k<n*0.4?0.72:1),x=c+Math.cos(t)*u,y=c+Math.sin(t)*u,Lf=Q*(0.055+0.04*hh()),W=Lf*(0.36+0.16*hh()),l=(k<n*0.35?0.58:0.76)+0.24*hh();
+      g.save();g.translate(x,y);g.rotate(t+(hh()-0.5)*1.7);g.beginPath();g.moveTo(-Lf/2,0);g.quadraticCurveTo(0,-W,Lf/2,0);g.quadraticCurveTo(0,W,-Lf/2,0);g.fillStyle=gr(l,0.96+0.08*hh(),1,0.84+0.12*hh());g.fill();
+      g.strokeStyle=gr(l*0.82,1,1,0.9);g.lineWidth=Math.max(1,Q*0.0022);g.beginPath();g.moveTo(-Lf/2,0);g.lineTo(Lf/2,0);g.stroke();g.restore();}});
+  cellule('aiguille',()=>{const yS=x=>Q*0.5+Q*0.07*(x/Q)*(x/Q),
+      ram=(x0,y0,an,len,ep)=>{const dx=Math.cos(an),dy=Math.sin(an),pas=Q*0.0085;g.strokeStyle=gr(0.4,1,0.93,0.82);g.lineWidth=ep;g.beginPath();g.moveTo(x0,y0);g.lineTo(x0+dx*len,y0+dy*len);g.stroke();g.lineWidth=Math.max(1,Q*0.0038);
+        for(let d=0;d<len;d+=pas){const px=x0+dx*d,py=y0+dy*d,nl=Q*0.032*(1-0.35*d/len)*(0.8+0.4*hh());for(const sg of [-1,1]){const a2=an+sg*(0.7+0.35*hh());g.strokeStyle=gr(0.6+0.36*hh(),0.94,1,0.86);g.beginPath();g.moveTo(px,py);g.lineTo(px+Math.cos(a2)*nl,py+Math.sin(a2)*nl);g.stroke();}}};
+    for(let k=0;k<15;k++){const t=0.03+k/15*0.9,x=Q*0.03+t*Q*0.92,y=yS(x),len=Q*0.42*(1-0.6*t)*(0.8+0.35*hh());ram(x,y,-0.8-0.3*hh(),len,Q*0.005);ram(x,y,0.8+0.3*hh(),len,Q*0.005);}
+    ram(Q*0.02,Q*0.5,0.07,Q*0.95,Q*0.01);});
+  cellule('pin',()=>{const c=Q/2;for(let k=0;k<9;k++){const t=hh()*6.3,u=Q*0.32*Math.sqrt(hh());g.strokeStyle=gr(0.34,1,0.92,0.8);g.lineWidth=Q*0.008;g.beginPath();g.moveTo(c,c);g.lineTo(c+Math.cos(t)*u,c+Math.sin(t)*u);g.stroke();}
+    g.lineWidth=Math.max(1,Q*0.004);for(let k=0;k<18;k++){const t=hh()*6.3,u=Q*0.3*Math.sqrt(hh()),x=c+Math.cos(t)*u,y=c+Math.sin(t)*u;
+      for(let j=0;j<50;j++){const a2=hh()*6.3,l=Q*(0.06+0.08*hh());g.strokeStyle=gr(0.58+0.38*hh(),0.94,1,0.84);g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+Math.cos(a2)*l*0.5,y+Math.sin(a2)*l*0.5-l*0.12,x+Math.cos(a2)*l,y+Math.sin(a2)*l);g.stroke();}}});
+  cellule('herbe',()=>{const n=Q>400?170:120;for(let k=0;k<n;k++){const x0=Q*(0.1+0.8*hh()),ht=Q*(0.3+0.66*hh()),bd=(hh()-0.5)*Q*0.28,w=Q*(0.007+0.008*hh()),l=0.55+0.42*hh(),sec=hh()<0.16;
+      g.beginPath();g.moveTo(x0-w,Q);g.quadraticCurveTo(x0+bd*0.3,Q-ht*0.5,x0+bd,Q-ht);g.quadraticCurveTo(x0+bd*0.3+w*0.5,Q-ht*0.5,x0+w,Q);g.closePath();g.fillStyle=sec?gr(l,1.1,1,0.7):gr(l,0.95,1,0.86);g.fill();}
+    g.lineWidth=Math.max(1,Q*0.003);for(let k=0;k<7;k++){const x0=Q*(0.2+0.6*hh()),ht=Q*(0.7+0.25*hh()),bd=(hh()-0.5)*Q*0.12;g.strokeStyle=gr(0.8,1.05,1,0.75);g.beginPath();g.moveTo(x0,Q);g.quadraticCurveTo(x0,Q-ht*0.6,x0+bd,Q-ht);g.stroke();
+      g.fillStyle=gr(0.85,1.1,1,0.7);g.beginPath();g.ellipse(x0+bd,Q-ht-Q*0.02,Q*0.008,Q*0.03,bd/Q,0,Math.PI*2);g.fill();}});
+  const t=new T.CanvasTexture(cv);t.encoding=T.sRGBEncoding;t.anisotropy=v3.leger?1:4;return C.feuilles={map:t,nor:t};}
+/* l'ombre portée du feuillage : découpée comme lui (le soleil passe entre les feuilles) */
+function v3DecorOmbreFeuilles(){const M=v3.decorMats||(v3.decorMats={});if(M.feuilOmbre)return M.feuilOmbre;const T=window.THREE;
+  return M.feuilOmbre=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:v3DecorFeuilles().map,alphaTest:0.4,side:T.DoubleSide});}
 /* une haie (ou un muret) le long d'un segment, par tronçons de 1,6 m à peine inégaux */
 function v3DHaie(G,a0,b0,a1,b1,y,ht,ep,col,h,net){const L=Math.hypot(a1-a0,b1-b0),n=Math.max(1,Math.round(L/1.6)),al=Math.abs(a1-a0)>Math.abs(b1-b0);
   /* D96 : une haie végétale près de la maison (à moins de 60 m) : un cœur, et des touffes bombées qui se chevauchent */
-  if(!net&&!v3.leger&&Math.hypot((a0+a1)/2,(b0+b1)/2)<60){const ua=(a1-a0)/L,ub=(b1-b0)/L,m=Math.max(1,Math.round(L/0.9));
+  if(!net&&!v3.leger&&Math.hypot((a0+a1)/2,(b0+b1)/2)<60){const ua=(a1-a0)/L,ub=(b1-b0)/L,m=Math.max(1,Math.round(L/0.9)),hl=v3HasardIci(a0+a1,b0+b1,L); /* D100 : hl, les feuilles */
     if(al)v3DBoite(G,Math.min(a0,a1),Math.max(a0,a1),y,y+ht*0.82,b0-ep*0.36,b0+ep*0.36,col.map(v=>v*0.7));else v3DBoite(G,a0-ep*0.36,a0+ep*0.36,y,y+ht*0.82,Math.min(b0,b1),Math.max(b0,b1),col.map(v=>v*0.7));
     const m2=Math.max(2,Math.round(L/0.55));for(let k=0;k<m2;k++){const t=Math.min(L-0.2,Math.max(0.2,(k+0.2+0.6*h())/m2*L)),j=0.86+0.24*h(),lg=0.42+0.3*h(),c=col.map(v=>v*(0.88+0.22*h())),
-      yy=y+ht*(0.45+0.12*h()),dz=(h()-0.5)*ep*0.12;v3DBoule(G,a0+ua*t-ub*dz,yy,b0+ub*t+ua*dz,al?lg:ep*0.52,ht*0.52*j,al?ep*0.52:lg,c,h,4);}
+      yy=y+ht*(0.45+0.12*h()),dz=(h()-0.5)*ep*0.12;const X=a0+ua*t-ub*dz,Z=b0+ub*t+ua*dz,rA=al?lg:ep*0.52,rB=al?ep*0.52:lg;v3DBoule(G,X,yy,Z,rA*0.8,ht*0.46*j,rB*0.8,c.map(v=>v*0.66),h,4);
+      v3DCouronne(G,'feuille',[X,yy,Z],rA*1.08,ht*0.56*j,rB*1.08,c.map(v=>v*1.05),[X,y+ht*0.35,Z],[Math.max(rA,rB),ht*0.6],8,0.62,hl,false,false);
+      for(const sg of [-1,1])for(let q=0;q<2;q++){const px=-ub*sg,pz=ua*sg,d=ep*0.38+0.03,cx=X+px*d+ua*(hl()-0.5)*0.3,cz=Z+pz*d+ub*(hl()-0.5)*0.3,cy=y+ht*(0.18+0.5*hl()),e=0.3+0.08*hl(),nn=v3N([px*0.85,0.35,pz*0.85]),cc=c.map(v=>v*(0.82+0.2*hl()));
+        v3DCarte(G,'feuille',[[cx-ua*e,cy-e,cz-ub*e],[cx+ua*e,cy-e,cz+ub*e],[cx+ua*e,cy+e,cz+ub*e],[cx-ua*e,cy+e,cz-ub*e]],nn,cc);}} /* D100 : des feuilles sur les flancs aussi */
     return;}
   for(let k=0;k<n;k++){const t0=k/n,t1=(k+1)/n,j=net?0:(h()-0.5)*0.06,c=col.map(v=>v*(net?1:0.96+0.08*h())),A=a0+(a1-a0)*t0,B=b0+(b1-b0)*t0,A1=a0+(a1-a0)*t1,B1=b0+(b1-b0)*t1;
     if(al)v3DBoite(G,Math.min(A,A1),Math.max(A,A1),y,y+ht+j,B-ep/2,B+ep/2,c.map(v=>v*0.86),c);else v3DBoite(G,A-ep/2,A+ep/2,y,y+ht+j,Math.min(B,B1),Math.max(B,B1),c.map(v=>v*0.86),c);}}
@@ -12030,6 +12125,10 @@ function v3DecorTex(q){const C=v3.decorTx||(v3.decorTx={});if(C[q])return C[q];c
   gn.putImageData(imn,0,0);
   const mk=(cv,srgb)=>{const t=new T.CanvasTexture(cv);t.wrapS=t.wrapT=T.RepeatWrapping;if(srgb)t.encoding=T.sRGBEncoding;t.anisotropy=v3.leger?1:8;return t;};
   return C[q]={map:mk(c,true),nor:mk(cn,false)};}
+/* « coupe » : ce qui est hors de la parcelle s'efface devant la maison (voir v3DecorMat) */
+function v3CoupeShader(sh,U){sh.uniforms.uCible=U.cible;sh.uniforms.uRayon=U.rayon;
+        sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uCible;\nuniform float uRayon;')
+          .replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n{vec3 pv=-vViewPosition;float dz=-uCible.z,fz=-pv.z;if(uRayon>0.0&&fz>0.0&&fz<dz-uRayon*0.6){vec2 lat=pv.xy*(dz/fz)-uCible.xy;float bruit=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);if(length(lat)<uRayon*(1.0+2.6*(1.0-fz/dz))*(0.93+0.07*bruit))discard;}}');}
 function v3DecorMat(k){const M=v3.decorMats||(v3.decorMats={});if(M[k])return M[k];const T=window.THREE;let m;
   /* D96 · les textures du décor, dessinées : l'herbe (grain des brins, plaques plus sèches, relief), la pelouse tondue en bandes,
      le grain de l'enrobé et du gravier, la houle de la mer. Le sol et la pelouse : du gris légèrement teinté, multiplié par la
@@ -12039,6 +12138,13 @@ function v3DecorMat(k){const M=v3.decorMats||(v3.decorMats={});if(M[k])return M[
     if(k==='pelouse'){m.polygonOffset=true;m.polygonOffsetFactor=0;m.polygonOffsetUnits=-2;}}
   else if(k==='mer'){const t=v3DecorTex('houle');m=new T.MeshStandardMaterial({color:0x3A7E9C,roughness:0.16,metalness:0.05,fog:false,normalMap:t.nor,normalScale:new T.Vector2(0.45,0.45)});m.userData.envBase=1.2;}
   else if(k==='ciel'){m=new T.MeshBasicMaterial({side:T.BackSide,fog:false,depthTest:false,depthWrite:false});}
+  /* D100 · le feuillage : la planche de dessins, découpée (alphaTest), des deux côtés ; la normale n'est pas retournée côté
+     revers (elle part du centre de la couronne : une carte vue de dos n'est pas noire) ; presque pas de reflet (une feuille vue
+     de biais ne blanchit pas) */
+  else if(k==='feuillage'||k==='feuillage-coupe'){const t=v3DecorFeuilles(),U=k==='feuillage-coupe'?(v3.decorCoupe||(v3.decorCoupe={cible:{value:new T.Vector3()},rayon:{value:0}})):null;
+    m=new T.MeshStandardMaterial({map:t.map,alphaTest:0.4,vertexColors:true,roughness:0.86,metalness:0,side:T.DoubleSide});m.userData.envBase=0.3;
+    m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_begin>',T.ShaderChunk.normal_fragment_begin.split('normal = normal * faceDirection;').join('')).replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\nmaterial.specularColor*=0.2;material.specularF90=0.12;');if(U)v3CoupeShader(sh,U);};
+    m.customProgramCacheKey=()=>U?'v3feuilcoupe':'v3feuil';}
   else{const plat=k==='voirie'||k==='marquage';m=new T.MeshStandardMaterial({vertexColors:true,roughness:plat?0.96:0.9,metalness:0,side:T.DoubleSide});m.userData.envBase=0.35;
     if(plat){const t=v3DecorTex('grain');m.map=t.map;m.normalMap=t.nor;m.normalScale=new T.Vector2(0.4,0.4);} /* D96 : l'enrobé, le gravier de l'allée */
     /* ce qui est posé à plat sur le sol passe devant lui, de près comme de loin (la voirie, puis ce qui est tracé dessus) */
@@ -12048,9 +12154,7 @@ function v3DecorMat(k){const M=v3.decorMats||(v3.decorMats={});if(M[k])return M[
     const q=k.slice(0,6)==='coupe:'?k.slice(6):null;
     if(q){const t=v3DecorTex(q),ns=q==='enduit'?0.35:0.8;m.map=t.map;m.normalMap=t.nor;m.normalScale=new T.Vector2(ns,ns);m.roughness=q==='zinc'?0.5:q==='ardoise'?0.7:0.88;if(q==='zinc')m.metalness=0.25;} /* D97 */
     if(k==='coupe'||q){const U=v3.decorCoupe||(v3.decorCoupe={cible:{value:new T.Vector3()},rayon:{value:0}});
-      m.onBeforeCompile=sh=>{sh.uniforms.uCible=U.cible;sh.uniforms.uRayon=U.rayon;
-        sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uCible;\nuniform float uRayon;')
-          .replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n{vec3 pv=-vViewPosition;float dz=-uCible.z,fz=-pv.z;if(uRayon>0.0&&fz>0.0&&fz<dz-uRayon*0.6){vec2 lat=pv.xy*(dz/fz)-uCible.xy;float bruit=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);if(length(lat)<uRayon*(1.0+2.6*(1.0-fz/dz))*(0.93+0.07*bruit))discard;}}');};
+      m.onBeforeCompile=sh=>v3CoupeShader(sh,U);
       m.customProgramCacheKey=()=>'v3coupe';}}
   return M[k]=m;}
 function v3DecorMaillage(G,mat,nom,ombre,recoit,uv){if(!G.pos.length)return null;const T=window.THREE,g=new T.BufferGeometry();
@@ -12120,6 +12224,10 @@ function v3DecorConstruire(k,bo,ent){
   /* 4 · le milieu, autour */
   const libre=(a,b,m)=>!(a>A0-m&&a<A1+m&&b>B0-m&&b<B1+m)&&!(b>B1-1&&b<R1+3+m*0.3);
   const MAIS={murs:['#EFE9DC','#E6DCC8','#F2EEE6','#DCCFB8','#E9E2D4'],toits:['#A0563F','#8C4A38','#6B6F76','#9A5E48'],volets:['#F1EEE7','#A9B7BC','#7E8F78','#C7BFAE','#6F7E8C']},Lr=leger?120:210;
+  /* D100 · le pré : des touffes d'herbe autour de la parcelle, hors de la rue (sans ombre ; pas en rendu léger) */
+  const prairie=(nT,d1,teintes,ymax)=>{if(leger)return;const hp=v3Hasard(graine+4242);let pa=null,pb=0;for(let i=0;i<nT;i++){const t=hp()*Math.PI*2,d=Math.max(hx,hz)+4+(d1-Math.max(hx,hz)-4)*Math.sqrt(hp()),grappe=pa!=null&&hp()<0.7, /* en grappes : la touffe suivante pousse souvent à côté */
+        a=grappe?pa+(hp()-0.5)*2.4:Math.cos(t)*d,b=grappe?pb+(hp()-0.5)*2.4:Math.sin(t)*d,s=0.45+0.45*hp(),col=v3DecorCoul(teintes[Math.floor(hp()*teintes.length)],0.85+0.3*hp());
+      if(!libre(a,b,0.8)){pa=null;continue;}const y=haut(a,b);if(ymax!=null&&y>ymax)continue;pa=a;pb=b;v3DTouffe(Gl,a,y-0.03,b,s,col,hp);}};
   if(k==='lotissement'){const lot=(a,b,sens,hb)=>{const w=8.5+3.5*h(),d=7.5+2.5*h();v3DMaison(Gl,a,b,w,d,h()<0.45?2:1,0,h,{...MAIS,faitage:h()<0.6?'a':'b',sansPorte:sens<0});
         v3DArbre(Gl,h()<0.75?'feuillu':'fuseau',a+(h()-0.5)*14,0,b+sens*(6+2.5*h()),0.7+0.35*h(),h);if(hb!=null)v3DHaie(Gl,a-10,hb,a+10,hb,0,1.2,0.6,HAIE,h);};
       for(let a=A1+14;a<Lr;a+=22+4*h())lot(a,-1+2*h(),1,B1-0.35);for(let a=A0-14;a>-Lr;a-=22+4*h())lot(a,-1+2*h(),1,B1-0.35);
@@ -12139,11 +12247,13 @@ function v3DecorConstruire(k,bo,ent){
       [[-150,150,B0-34,0],[-150,150,R1+52,0],[A0-48,0,-120,1],[A1+56,0,-110,1]].forEach(([p,q,s,vert])=>{for(let u=p;u<(vert?130:q);u+=5.5){const a=vert?p:u,b=vert?u:s,a1=vert?p:u+5.5,b1=vert?u+5.5:s;v3DHaie(Gl,a,b,a1,b1,(haut(a,b)+haut(a1,b1))/2-0.2,1.7,1.1,HAIE,h);}});
       {const fa=A0-64,fb=R1+58,y=haut(fa,fb);v3DMaison(Gl,fa,fb,13,8,2,y,h,{murs:['#E4DAC6'],toits:['#8C4A38'],faitage:'a',volets:['#7A6A55'],loin:140});v3DMaison(Gl,fa+19,fb+9,16,9,1,haut(fa+19,fb+9),h,{murs:['#B79A78'],toits:['#6B5648'],faitage:'a',sansSouche:true,large:true,fac:'pierre',couv:'tuile',loin:140});
         v3DArbre(Gl,'feuillu',fa-11,haut(fa-11,fb),fb-2,1.5,h);v3DArbre(Gl,'feuillu',fa+8,haut(fa+8,fb-11),fb-11,1.3,h);}
-      for(let i=0;i<Math.round(20*dens);i++){const t=h()*Math.PI*2,d=20+h()*90,a=Math.cos(t)*d,b=Math.sin(t)*d;if(libre(a,b,4))v3DArbre(Gl,'buisson',a,haut(a,b),b,0.8+0.7*h(),h);}}
+      for(let i=0;i<Math.round(20*dens);i++){const t=h()*Math.PI*2,d=20+h()*90,a=Math.cos(t)*d,b=Math.sin(t)*d;if(libre(a,b,4))v3DArbre(Gl,'buisson',a,haut(a,b),b,0.8+0.7*h(),h);}
+      prairie(3200,70,['#6E9246','#7A9A4E','#8C9E58','#668A42']);}
   else if(k==='montagne'){for(let i=0;i<Math.round(170*dens);i++){const t=h()*Math.PI*2,d=20+Math.sqrt(h())*170,a=Math.cos(t)*d,b=Math.sin(t)*d;if(!libre(a,b,5))continue;const y=haut(a,b);if(y>27)continue;
         v3DArbre(d<50?Gv:Gl,'sapin',a,y-0.2,b,0.75+0.6*h(),h);}
       for(let i=0;i<Math.round(22*dens);i++){const t=h()*Math.PI*2,d=18+h()*120,a=Math.cos(t)*d,b=Math.sin(t)*d;if(libre(a,b,3))v3DRocher(Gl,a,haut(a,b)-0.1,b,0.7+1.6*h(),h);}
-      [[A1+34,R1+30],[A0-46,B0-22],[A1+70,B0-40]].forEach(([a,b])=>{const y=haut(a,b);v3DBoite(Gl,a-5.2,a+5.2,y-1.5,y+0.6,b-4.2,b+4.2,v3DecorCoul('#A9A49A'));v3DMaison(Gl,a,b,10,8,h()<0.5?2:1,y+0.6,h,{murs:['#7A583E','#6E4E38','#86624A'],toits:['#5E5A58','#6B6661'],faitage:'b',pente:0.42,cadre:'#D9CFC0',fac:'bois',socle:true,volets:['#4A3426'],gout:'#8C9096',loin:140});});}
+      [[A1+34,R1+30],[A0-46,B0-22],[A1+70,B0-40]].forEach(([a,b])=>{const y=haut(a,b);v3DBoite(Gl,a-5.2,a+5.2,y-1.5,y+0.6,b-4.2,b+4.2,v3DecorCoul('#A9A49A'));v3DMaison(Gl,a,b,10,8,h()<0.5?2:1,y+0.6,h,{murs:['#7A583E','#6E4E38','#86624A'],toits:['#5E5A58','#6B6661'],faitage:'b',pente:0.42,cadre:'#D9CFC0',fac:'bois',socle:true,volets:['#4A3426'],gout:'#8C9096',loin:140});});
+      prairie(2400,65,['#6E9550','#7C9C56','#8A9E5E'],20);}
   else if(k==='mer'){for(let i=0;i<Math.round(34*dens);i++){const a=(h()-0.5)*2*170,b=B0-2+h()*(170);if(!libre(a,b,6))continue;v3DArbre(Math.hypot(a,b)<50?Gv:Gl,'pin',a,0,b,0.8+0.5*h(),h);}
       for(let i=0;i<Math.round(70*dens);i++){const a=(h()-0.5)*2*150,b=D0-1-h()*(D0-D2-6);v3DArbre(Gl,'oyat',a,haut(a,b)-0.05,b,0.8+0.9*h(),h);}
       [[A1+24,2],[A0-27,-2],[A1+58,6],[A0-62,3],[-30,R1+20],[26,R1+24],[78,R1+19]].forEach(([a,b],i)=>v3DMaison(Gl,a,b,10+3*h(),8+2*h(),i%3===0?2:1,0,h,{murs:['#F6F3EC','#F1EADC','#F4EFE4'],toits:['#C0704E','#B8674A'],faitage:i<4?'a':'b',pente:0.36,cadre:'#8FB3C4',porte:'#5E8CA6',sansPorte:b>R1,volets:['#5E8CA6','#7BA3B5'],gout:'#EDEDEA'}));
@@ -12154,7 +12264,8 @@ function v3DecorConstruire(k,bo,ent){
       g.setAttribute('uv',new T.Float32BufferAttribute(pos.filter((v,i)=>i%3!==1).map(v=>v/7),2)); /* D96 : la houle, une vague tous les 7/9 m */
       const me=new T.Mesh(g,v3DecorMat('mer'));me.name='mer';me.userData={kind:'decor',decor:'mer'};me.receiveShadow=true;me.matrixAutoUpdate=false;me.material.side=T.DoubleSide;grp.add(me);}
   {const mp=v3DecorMaillage(Gp,v3DecorMat('volumes'),'jardin',true,true),mv=v3DecorMaillage(Gv,v3DecorMat('coupe'),'proche',true,true),ml=v3DecorMaillage(Gl,v3DecorMat('coupe'),'lointain',false,true);if(mp)grp.add(mp);if(mv)grp.add(mv);if(ml)grp.add(ml);
-   [Gv,Gl].forEach((S,i)=>Object.entries(S.tx||{}).forEach(([q,X])=>{const m=v3DecorMaillage(X,v3DecorMat('coupe:'+q),(i?'lointain-':'proche-')+q,!i,true);if(m)grp.add(m);}));} /* D97 */
+   [Gv,Gl].forEach((S,i)=>Object.entries(S.tx||{}).forEach(([q,X])=>{const m=v3DecorMaillage(X,v3DecorMat('coupe:'+q),(i?'lointain-':'proche-')+q,!i,true);if(m)grp.add(m);}));
+   [[Gp,'jardin',false,true],[Gv,'proche',true,true],[Gl,'lointain',true,false]].forEach(([S,nom,cp,om])=>{if(!S.fe)return;const m=v3DecorMaillage(S.fe,v3DecorMat(cp?'feuillage-coupe':'feuillage'),nom+'-feuilles',om,true);if(m){if(om)m.customDepthMaterial=v3DecorOmbreFeuilles();grp.add(m);}});} /* D97, D100 */
   /* 5 · le dôme du ciel : il suit l'œil, se dessine d'abord, ne masque rien (sa texture : v3DecorCiel) */
   {const g=new T.SphereGeometry(1,48,24),uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,1-uv.getX(i));
     const d=new T.Mesh(g,v3DecorMat('ciel'));d.name='ciel';d.userData={kind:'decor',decor:'ciel'};d.scale.setScalar(60);d.renderOrder=-10;d.frustumCulled=false;
@@ -12175,14 +12286,18 @@ function v3DecorCiel(){if(!v3.decorG||!v3.renderer)return;if(v3.decorTex){v3.dec
     return u=>{let v=0;S.forEach(([fq,ph,am])=>{const s=Math.sin(u/W*Math.PI*2*fq+ph);v+=(rug?1-2*Math.abs(s):s)*am;});return v/tot;};};
   const chaine=(fn,base,amp,col,bas)=>{g.beginPath();g.moveTo(0,y0+2);for(let u=0;u<=W;u+=2)g.lineTo(u,y0-(base+amp*(fn(u)*0.5+0.5))*deg);g.lineTo(W,y0+2+(bas||0));g.lineTo(0,y0+2+(bas||0));g.closePath();g.fillStyle=rgb(col);g.fill();};
   const voile=(col,t)=>mix(lum(col),hor,t);
-  if(k==='campagne'){chaine(crete(5,[2,3,5,7,11]),1.0,1.5,voile([104,132,128],0.62));chaine(crete(9,[3,5,8,13,21]),0.5,0.9,voile([92,128,92],0.42));chaine(crete(12,[40,67,101,160]),0.15,0.35,voile([70,104,70],0.25));}
-  else if(k==='lotissement'){chaine(crete(6,[2,3,5,8]),0.7,1.0,voile([110,134,132],0.66));chaine(crete(14,[30,53,91,140]),0.2,0.45,voile([78,110,78],0.3));
+  /* D100 · des lisières : des bouquets d'arbres posés sur une crête (des ronds serrés), des sapins (des pointes) en montagne */
+  const lisiere=(fn,base,amp,col,seed,sapins)=>{const hh=v3Hasard(seed),masque=crete(seed+1,[5,9,17,31]);g.fillStyle=rgb(col);
+    for(let u=0;u<W;u+=1.6+hh()*2.4){const mq=masque(u);if(mq<0.05)continue;const yc=y0-(base+amp*(fn(u)*0.5+0.5))*deg,r=(0.2+0.28*hh())*deg*(0.7+0.6*mq);
+      g.beginPath();if(sapins){g.moveTo(u-r*0.6,yc+1);g.lineTo(u,yc-r*2.4);g.lineTo(u+r*0.6,yc+1);}else g.ellipse(u,yc-r*0.4,r,r*0.85,0,0,Math.PI*2);g.fill();}};
+  if(k==='campagne'){chaine(crete(5,[2,3,5,7,11]),1.0,1.5,voile([104,132,128],0.62));lisiere(crete(5,[2,3,5,7,11]),1.0,1.5,voile([92,120,112],0.6),17);chaine(crete(9,[3,5,8,13,21]),0.5,0.9,voile([92,128,92],0.42));lisiere(crete(9,[3,5,8,13,21]),0.5,0.9,voile([70,102,68],0.42),19);chaine(crete(12,[40,67,101,160]),0.15,0.35,voile([70,104,70],0.25));}
+  else if(k==='lotissement'){chaine(crete(6,[2,3,5,8]),0.7,1.0,voile([110,134,132],0.66));lisiere(crete(6,[2,3,5,8]),0.7,1.0,voile([90,116,104],0.6),29);chaine(crete(14,[30,53,91,140]),0.2,0.45,voile([78,110,78],0.3));
     const hh=v3Hasard(31);for(let u=0;u<W;u+=8+hh()*26){const w=5+hh()*9,ht=(0.35+hh()*0.45)*deg;g.fillStyle=rgb(voile(hh()<0.5?[150,112,98]:[122,124,130],0.55));g.beginPath();g.moveTo(u,y0);g.lineTo(u,y0-ht*0.55);g.lineTo(u+w/2,y0-ht);g.lineTo(u+w,y0-ht*0.55);g.lineTo(u+w,y0);g.fill();}}
   else if(k==='ville'){[[41,0.55,3.2,0.62,[120,128,142]],[47,0.3,2.0,0.38,[112,116,126]]].forEach(([sd,mn,mx,vl,col])=>{const hh=v3Hasard(sd);let u=0;while(u<W){const w=(0.5+hh()*1.7)*deg,ht=(mn+hh()*hh()*mx)*deg;g.fillStyle=rgb(voile(col.map(x=>x+Math.round((hh()-0.5)*18)),vl));g.fillRect(u,y0-ht,w+1,ht+2);u+=w;}});}
   else if(k==='montagne'){const far=crete(3,[2,3,5,7,11,17,29],true),mid=crete(8,[3,4,7,11,19,31],true);
     chaine(far,6.5,9,voile([236,240,246],0.3));chaine(u=>far(u)-0.42-0.25*Math.sin(u/W*Math.PI*2*23),6.5,9,voile([112,122,140],0.5));
     chaine(mid,3.2,5.5,voile([225,230,238],0.2));chaine(u=>mid(u)-0.5-0.22*Math.sin(u/W*Math.PI*2*31),3.2,5.5,voile([92,108,116],0.4));
-    chaine(crete(13,[3,5,9,14,23]),1.2,2.6,voile([58,92,78],0.3));chaine(crete(17,[50,83,127]),0.3,0.5,voile([44,78,60],0.15));}
+    chaine(crete(13,[3,5,9,14,23]),1.2,2.6,voile([58,92,78],0.3));lisiere(crete(13,[3,5,9,14,23]),1.2,2.6,voile([40,70,58],0.3),23,true);chaine(crete(17,[50,83,127]),0.3,0.5,voile([44,78,60],0.15));}
   else if(k==='mer'){const um=ang(-f[0],-f[1]);chaine(crete(6,[2,3,5,9]),0.25,0.6,voile([120,140,120],0.6));
     /* côté large : la mer jusqu'à l'horizon, le reflet du ciel dessus */
     for(const dx of [-W,0,W]){const x=um+dx,l=W*0.27;gr=g.createLinearGradient(0,y0-1.2*deg,0,y0+12*deg);gr.addColorStop(0,rgb(hor));gr.addColorStop(0.09,rgb(mix(lum([60,120,150]),hor,0.5)));gr.addColorStop(1,rgb(lum([46,111,142])));g.fillStyle=gr;g.fillRect(x-l,y0-1.2*deg,2*l,H);}}
