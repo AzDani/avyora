@@ -11045,8 +11045,10 @@ function v3TexFacade(par){par=par&&V3_PAREMENTS[par]?par:'enduit';const TX=v3.te
   return TX[par]={map,normal};}
 function v3ShaderFacade(M,sol){M.onBeforeCompile=sh=>{
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 aHaut;\nvarying vec2 vHaut;').replace('#include <begin_vertex>','#include <begin_vertex>\nvHaut=aHaut;');
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vHaut;') /* D103 : plus de soubassement plus sombre en pied de façade, l'enduit est uni jusqu'au sol (demande de Dani) */
-    .replace('#include <aomap_fragment>','#include <aomap_fragment>\n{float aoH=mix(0.85,1.0,smoothstep(0.0,0.3,vHaut.y));reflectedLight.indirectDiffuse*=aoH;}');};
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vHaut;'); /* D103 : plus de soubassement plus sombre en pied de façade, l'enduit est uni jusqu'au sol (demande de Dani).
+    D104 : plus d'assombrissement des 30 cm du haut du mur non plus (fait pour l'angle mur-plafond À L'INTÉRIEUR) : dehors, sous
+    un pignon, il traçait une bande sombre à la jonction et le pignon paraissait d'une autre teinte que le mur ; l'ombre réelle
+    de l'avant-toit est déjà portée par le soleil */};
   M.customProgramCacheKey=()=>'v3Facade';}
 function v3MatFacade(sol,par,coul){const T=window.THREE,d=par&&V3_PAREMENTS[par]?{...V3_FACADE,...V3_PAREMENTS[par]}:V3_FACADE,ns=par==='pierre'||par==='bardage'?0.8:0.55;let M;
   if(v3.leger)M=new T.MeshStandardMaterial({map:v3TexFacade(par).map,roughness:d.r,metalness:0});
