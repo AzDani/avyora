@@ -44,9 +44,9 @@ function sansDonneePersonnelle(m: MesurePlan | null) {
 }
 
 describe("C10 · les mesures (pures)", () => {
-  it("clic_plan : les neuf origines de la liste, et rien d'autre (un nom inconnu est ignoré)", async () => {
+  it("clic_plan : les dix origines de la liste, et rien d'autre (un nom inconnu est ignoré)", async () => {
     const { ORIGINES_CLIC_PLAN, mesureClic } = await charger(true);
-    expect([...ORIGINES_CLIC_PLAN]).toEqual(["nav", "nav_mobile", "accueil", "vitrine_haut", "vitrine_bas", "choix", "projets", "neuf", "pied"]);
+    expect([...ORIGINES_CLIC_PLAN]).toEqual(["nav", "nav_mobile", "accueil", "vitrine_haut", "vitrine_bas", "choix", "projets", "neuf", "pied", "guide"]);
     for (const o of ORIGINES_CLIC_PLAN) expect(mesureClic(o)).toEqual(["clic_plan", { origine: o }]);
     for (const x of ["", "NAV", "nav ", "header", "toString", "__proto__", null, undefined]) expect(mesureClic(x)).toBeNull();
   });

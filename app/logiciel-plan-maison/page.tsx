@@ -18,9 +18,10 @@ const siteUrl =
 
 // Longueurs pour la page de résultats : titre ≤ 51 caractères (le gabarit ajoute « · AVYORA »),
 // description ≤ 155. Le contenu SEO reste en français (règle du site) ; l'interface suit la langue.
-const TITRE = "Logiciel de plan de maison 2D gratuit, en ligne";
+// 07/12/2026 (go de Dani) : « aperçu 3D » ajouté au titre, le 2D reste en tête (décision du 27/11 : la 3D est un premier aperçu).
+const TITRE = "Logiciel plan maison 2D gratuit en ligne, aperçu 3D";
 const DESCRIPTION =
-  "Dessine le plan 2D de ta maison en ligne, gratuitement : murs, pièces et surfaces calculées, portes, fenêtres et cotes. Sans installation.";
+  "Dessine le plan 2D de ta maison en ligne, gratuitement : murs, pièces, surfaces calculées, portes, fenêtres, cotes et un aperçu 3D. Sans installation.";
 /** L'image de partage : la vraie capture 2D et 3D de la Maison 94 m², composée en 1200 × 630 (C9). */
 const IMAGE_OG = { url: `${siteUrl}/plans/og-plan.png`, width: 1200, height: 630, alt: TITRE };
 
@@ -181,6 +182,13 @@ export default async function LogicielPlanMaison() {
             </li>
           ))}
         </ol>
+        {/* 07/12/2026 : le guide de méthode (mesurer avant de dessiner). Contenu SEO en français seulement. */}
+        {locale === "fr" && (
+          <p className="mt-4 text-[14px] text-muted">
+            Avant de dessiner, il faut mesurer :{" "}
+            <Link href="/guides/faire-plan-maison" className="font-medium text-brand-700 underline">comment faire le plan de sa maison, pas à pas</Link>.
+          </p>
+        )}
       </section>
 
       <section aria-labelledby="capacites-titre">

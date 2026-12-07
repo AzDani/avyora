@@ -28,6 +28,7 @@ export const ORIGINES_CLIC_PLAN = [
   "projets",
   "neuf",
   "pied",
+  "guide",
 ] as const;
 export type OrigineClicPlan = (typeof ORIGINES_CLIC_PLAN)[number];
 

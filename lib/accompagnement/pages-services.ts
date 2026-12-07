@@ -573,9 +573,12 @@ export const CHOIX_TECHNIQUES: PageService = {
 export const PLANS_2D: PageService = {
   pourquoiMoi: "Je dessine ton plan avec l'œil de quelqu'un qui a rénové et construit des maisons : ce qui se fait simplement, et ce qui coûte cher.",
   chemin: "/faire-dessiner-plan-maison",
-  titre: "Faire dessiner le plan 2D de ta maison",
+  // 07/12/2026 (go de Dani) : titre et description recentrés sur « par un pro ». Search Console envoyait ici
+  // des recherches de gens qui veulent dessiner eux-mêmes (« plan 2d maison », « faire un plan 2d ») : elles
+  // doivent aller au logiciel gratuit (/logiciel-plan-maison).
+  titre: "Faire dessiner son plan de maison par un pro",
   description:
-    "Ton existant et ton projet, dessinés en 2D par quelqu'un qui a rénové des maisons : cloisons, cuisine, salle de bain. Pour te projeter et comparer tes devis.",
+    "Ton plan de maison dessiné pour toi par un pro qui a rénové des maisons : existant et projet, cloisons, cuisine, salle de bain. Pour comparer tes devis.",
   nomService: "Plans 2D de ton projet",
   serviceType: "Réalisation de plans 2D d'aménagement",
   h1: "Ton plan 2D dessiné par un pro du chantier.",

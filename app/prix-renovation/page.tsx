@@ -164,7 +164,9 @@ export default function PrixRenovationHub() {
       </p>
       <p>
         Prix par type de travaux : <Link href="/prix-travaux">cuisine, salle de bain, toiture,
-        électricité et {PROJETS.length - 4} autres postes</Link>.
+        électricité et {PROJETS.length - 4} autres postes</Link>, dont le{" "}
+        <Link href="/prix-travaux/renovation-cuisine">prix d&apos;une rénovation de cuisine</Link> et le{" "}
+        <Link href="/prix-travaux/remplacement-fenetres">prix d&apos;un changement de fenêtre</Link>.
       </p>
       <p>
         Guides pratiques :{" "}

@@ -9,6 +9,7 @@ import { autoQty, defaultCtx, type Ctx } from "@/lib/estimateur";
 import { catT } from "@/lib/estimateur/catalog-i18n";
 import { seoMeta } from "@/lib/seo-og";
 import { CtaEstimation } from "@/components/CtaEstimation";
+import { clicPlan } from "@/lib/plans/mesure";
 
 export const dynamic = "force-static";
 // Ensemble fini de pages : tout slug hors liste renvoie un vrai 404 (pas de soft-404 à 200).
@@ -106,6 +107,7 @@ function GuidesPratiques({ sauf }: { sauf?: string }) {
     { slug: "ordre-travaux-renovation", txt: "dans quel ordre faire ses travaux" },
     { slug: "faire-soi-meme-ou-artisan", txt: "faire soi-même ou faire faire" },
     { slug: "calculer-budget-travaux", txt: "calculer un budget travaux" },
+    { slug: "faire-plan-maison", txt: "faire le plan de sa maison" },
   ].filter((g) => g.slug !== sauf);
   return (
     <p>
@@ -208,6 +210,7 @@ function faqDuGuide(slug: string) {
   if (slug === "verifier-devis-travaux") return faqDevis();
   if (slug === "faire-soi-meme-ou-artisan") return faqDIY();
   if (slug === "calculer-budget-travaux") return faqBudget();
+  if (slug === "faire-plan-maison") return faqPlan();
   return faqMaison();
 }
 
@@ -354,6 +357,10 @@ function BodyAppartement() {
         <li><strong>Réno complète</strong> — tous les lots refaits : électricité complète, plomberie, cloisons/plâtrerie, chauffage/VMC, portes, cuisine et SDB — distribution conservée.</li>
         <li><strong>Réno totale</strong> — mise à nu (curage) puis redistribution des pièces et tout à neuf.</li>
       </ul>
+      <p>
+        Le détail poste par poste : <Link href="/prix-travaux/renovation-cuisine">prix d&apos;une rénovation de cuisine</Link>{" "}·{" "}
+        <Link href="/prix-travaux/remplacement-fenetres">prix d&apos;un changement de fenêtre</Link>.
+      </p>
 
       <h2>Ce qui fait varier le prix</h2>
       <p>
@@ -572,7 +579,7 @@ function BodyOrdre() {
       </p>
       <ol>
         <li><strong>Hors d&apos;eau</strong> — le toit ne fuit plus (phase 3). Rien d&apos;intérieur ne commence sérieusement avant.</li>
-        <li><strong>Hors d&apos;air</strong> — les menuiseries sont posées (phase 4). Le bâtiment devient chauffable, les enduits peuvent sécher.</li>
+        <li><strong>Hors d&apos;air</strong> — les menuiseries sont posées (phase 4, voir le{" "}<Link href="/prix-travaux/remplacement-fenetres">prix d&apos;un changement de fenêtre</Link>). Le bâtiment devient chauffable, les enduits peuvent sécher.</li>
         <li><strong>Avant fermeture</strong> — le dernier moment pour faire passer un câble ou un tuyau (phase 6). Après, chaque oubli se paie en démolition.</li>
       </ol>
       <p>
@@ -823,7 +830,7 @@ function BodyDIY() {
       <p>
         À l&apos;autre bout : {bas.map((l, i) => <span key={l.lot}>{i > 0 ? ", " : ""}<strong>{catT("fr", "corps", l.lot).toLowerCase()}</strong> ({l.partMO}&nbsp;%)</span>)}.
         Ici le prix est dominé par le produit, pas par la pose.
-        {cuisine && <> Une cuisine complète est chiffrée <strong>{cuisine.fp} €/ml</strong> posée contre <strong>{cuisine.sm} €/ml</strong> de meubles : monter soi-même ne déplace qu&apos;une petite part du total.</>}
+        {cuisine && <> Une cuisine complète est chiffrée <strong>{cuisine.fp} €/ml</strong> posée contre <strong>{cuisine.sm} €/ml</strong> de meubles : monter soi-même ne déplace qu&apos;une petite part du total (voir le{" "}<Link href="/prix-travaux/renovation-cuisine">prix d&apos;une rénovation de cuisine</Link>).</>}
       </p>
       <p>
         La conclusion est contre-intuitive mais solide : <strong>plus un poste est cher, moins il est
@@ -1099,6 +1106,120 @@ function faqBudget() {
   ];
 }
 
+/* ── Guide : faire le plan de sa maison (07/12/2026) ─────────────────────────── */
+/* Méthode, pas de prix. Les fonctions citées sont celles de l'éditeur, telles que la page /logiciel-plan-maison
+   les décrit (lib/i18n/plans.ts, « Ce que tu peux faire ») : rien de promis qu'il ne fasse pas. */
+const ETAPES_PLAN = [
+  { titre: "Fais un croquis à main levée", quoi: "Avant de mesurer, dessine la maison sur une feuille, pièce par pièce, sans échelle. Note chaque porte, chaque fenêtre, les arrivées d'eau, le tableau électrique.", pourquoi: "C'est sur ce croquis que tu notes les mesures. Sans lui, tu reviens avec une liste de chiffres que tu ne sais plus placer." },
+  { titre: "Mesure chaque mur, pièce par pièce", quoi: "Au mètre laser ou au mètre ruban, à hauteur de plinthe. Mesure les quatre murs de chaque pièce, même quand ils semblent égaux deux à deux.", pourquoi: "Les murs d'une maison ne sont presque jamais parfaitement parallèles. Deux mesures qui diffèrent de 3 cm, c'est une information, pas une erreur." },
+  { titre: "Prends les diagonales", quoi: "Dans chaque pièce, mesure les deux diagonales, d'angle à angle.", pourquoi: "Si elles sont égales, la pièce est d'équerre. Sinon, c'est elles qui te permettent de la dessiner juste." },
+  { titre: "Relève l'épaisseur des murs", quoi: "Mesure-la au droit d'une porte ou d'une fenêtre, là où le mur se voit en coupe. Distingue les murs extérieurs, les cloisons et les murs porteurs.", pourquoi: "Additionner les pièces sans les murs donne une maison trop petite : l'erreur la plus fréquente d'un premier plan." },
+  { titre: "Place les ouvertures", quoi: "Pour chaque porte et fenêtre : sa distance à l'angle le plus proche, sa largeur, sa hauteur et, pour une fenêtre, la hauteur de l'allège. Note le sens d'ouverture des portes.", pourquoi: "Une porte qui s'ouvre du mauvais côté condamne un mur entier pour un meuble ou une cuisine." },
+  { titre: "Note la hauteur sous plafond", quoi: "Une mesure par pièce, plus sous les rampants, les poutres et les soffites.", pourquoi: "Une pièce sous les toits peut avoir une grande surface au sol et peu de surface vraiment habitable." },
+  { titre: "Repère les réseaux", quoi: "Arrivées et évacuations d'eau, tableau électrique, radiateurs, chaudière, conduits de ventilation et de cheminée.", pourquoi: "Ce sont eux qui décident où la cuisine et la salle de bain peuvent aller sans gros travaux." },
+];
+
+const ERREURS_PLAN = [
+  { err: "Oublier l'épaisseur des murs", cout: "Le plan est trop petit, les surfaces fausses, les meubles ne rentrent plus." },
+  { err: "Mesurer une seule fois chaque pièce", cout: "Une pièce qui n'est pas d'équerre est dessinée droite : les écarts se reportent sur la pièce voisine." },
+  { err: "Mesurer au plafond ou sur les meubles", cout: "Corniches et plinthes faussent la mesure ; à hauteur de plinthe, mur nu, c'est plus fiable." },
+  { err: "Ne pas noter le sens des portes", cout: "Le débattement de la porte mange la place prévue pour un meuble ou un équipement." },
+  { err: "Arrondir au mètre près", cout: "Une cuisine ou une douche se commande au centimètre : arrondir, c'est découvrir l'écart à la livraison." },
+];
+
+function BodyPlan() {
+  return (
+    <>
+      <p className="lead">
+        Un bon plan de maison ne demande pas d&apos;être architecte : il demande de <strong>bien mesurer</strong>,
+        dans le bon ordre. Voici la méthode qu&apos;on utilise sur chantier pour relever un logement existant,
+        puis comment le dessiner en 2D — sur papier ou avec{" "}
+        <Link href="/logiciel-plan-maison" {...clicPlan("guide")}>un logiciel de plan de maison gratuit</Link>.
+      </p>
+
+      <h2>Le matériel</h2>
+      <ul>
+        <li><strong>Un mètre laser</strong> pour les longueurs et les diagonales, et un mètre ruban pour les petites cotes (allèges, épaisseurs).</li>
+        <li><strong>Une feuille et un crayon</strong> pour le croquis, ou des photos de chaque pièce pour vérifier plus tard.</li>
+        <li><strong>Un niveau</strong>, utile pour repérer un sol ou un plafond qui penche.</li>
+      </ul>
+
+      <h2>Relever ta maison en 7 étapes</h2>
+      <ol className="etapes">
+        {ETAPES_PLAN.map((e) => (
+          <li key={e.titre} className="phase">
+            <h3>{e.titre}</h3>
+            <p><strong>Ce que tu fais :</strong> {e.quoi}</p>
+            <p><strong>Pourquoi :</strong> {e.pourquoi}</p>
+          </li>
+        ))}
+      </ol>
+
+      <h2>Dessiner le plan 2D</h2>
+      <h3>Sur papier</h3>
+      <p>
+        Choisis une échelle qui tient sur ta feuille : au 1/50, 1 cm sur le papier vaut 50 cm en vrai ; au 1/100, il
+        vaut 1 m. Trace d&apos;abord le contour extérieur avec l&apos;épaisseur des murs, puis les cloisons, puis les
+        ouvertures avec l&apos;arc d&apos;ouverture des portes. Écris les cotes le long de chaque mur et la surface
+        au centre de chaque pièce.
+      </p>
+      <h3>Avec un logiciel</h3>
+      <p>
+        Un logiciel fait les calculs à ta place. Dans{" "}
+        <Link href="/logiciel-plan-maison" {...clicPlan("guide")}>l&apos;éditeur de plan AVYORA</Link>, gratuit avec un compte, tu traces
+        le contour puis les cloisons, chacune à son épaisseur ; chaque pièce se ferme toute seule et affiche sa
+        surface. Portes et fenêtres s&apos;aimantent aux murs, et les cotes se lisent directement sur le plan. Tu as
+        déjà un plan sur papier ou en image ? Importe-le en calque, cale son échelle et décalque les murs.
+      </p>
+
+      <h2>Contrôler ton plan</h2>
+      <ul>
+        <li><strong>Les longueurs bouclent</strong> : la somme des pièces et des murs d&apos;une façade doit retrouver la longueur extérieure mesurée.</li>
+        <li><strong>Les surfaces sont plausibles</strong> : compare le total à la surface de ton acte ou de ton diagnostic, en sachant qu&apos;elles ne se mesurent pas toujours de la même façon.</li>
+        <li><strong>Les pièces habitables tiennent la route</strong> : au moins une pièce principale de 9 m² avec 2,20 m sous plafond (ou 20 m³), c&apos;est le seuil du décret décence pour un logement loué. L&apos;éditeur AVYORA le vérifie pour toi, avec les dégagements conseillés.</li>
+      </ul>
+
+      <h2>Les erreurs qui faussent un plan</h2>
+      <div className="tw">
+      <table>
+        <thead><tr><th>L&apos;erreur</th><th>Ce qu&apos;elle provoque</th></tr></thead>
+        <tbody>
+          {ERREURS_PLAN.map((e) => (
+            <tr key={e.err}><td><strong>{e.err}</strong></td><td>{e.cout}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      </div>
+
+      <h2>Et après le plan ?</h2>
+      <p>
+        Un plan juste, c&apos;est la base de tout le reste : des devis comparables parce que chaque artisan chiffre
+        le même dessin, des quantités justes pour ton budget (voir{" "}
+        <Link href="/guides/calculer-budget-travaux">comment calculer un budget travaux</Link>), et un
+        aménagement qu&apos;on a vu avant de casser. Tu fais construire ? Le plan dessiné dans l&apos;éditeur peut
+        servir à <Link href="/estimation-construction-maison">estimer le coût de construction de ta maison</Link>.
+      </p>
+      <p>
+        Pas le temps de mesurer et de dessiner ?{" "}
+        <Link href="/faire-dessiner-plan-maison">Fais dessiner ton plan par un pro</Link>{" "}à partir de tes mesures
+        et de tes photos.
+      </p>
+
+      <Faq items={faqPlan()} />
+      <GuidesPratiques sauf="faire-plan-maison" />
+    </>
+  );
+}
+
+function faqPlan() {
+  return [
+    { q: "Comment faire le plan de sa maison soi-même ?", a: "Fais un croquis à main levée, mesure chaque mur pièce par pièce avec ses diagonales, relève l'épaisseur des murs et la position des ouvertures, puis dessine le tout à l'échelle, sur papier ou avec un logiciel de plan gratuit." },
+    { q: "Quel logiciel pour faire un plan de maison gratuit ?", a: "L'éditeur de plan AVYORA est gratuit avec un compte et s'ouvre dans le navigateur, sans installation : murs, pièces avec leur surface, portes, fenêtres et cotes, en 2D." },
+    { q: "Quelle échelle choisir pour un plan de maison ?", a: "Le 1/50 (1 cm pour 50 cm) pour une pièce ou un petit logement, le 1/100 (1 cm pour 1 m) pour une maison entière sur une feuille. Un logiciel, lui, travaille en vraies dimensions." },
+    { q: "Ce plan suffit-il pour un permis de construire ?", a: "Non. Un permis de construire demande des pièces graphiques normées (plan de situation, plan de masse, coupe, façades). Un plan 2D d'aménagement sert à concevoir, à comparer des devis et à chiffrer." },
+  ];
+}
+
 const BODIES: Record<string, () => React.ReactElement> = {
   "prix-renovation-appartement": BodyAppartement,
   "prix-renovation-maison": BodyMaison,
@@ -1106,6 +1227,7 @@ const BODIES: Record<string, () => React.ReactElement> = {
   "verifier-devis-travaux": BodyDevis,
   "faire-soi-meme-ou-artisan": BodyDIY,
   "calculer-budget-travaux": BodyBudget,
+  "faire-plan-maison": BodyPlan,
 };
 
 export default async function GuidePage({ params }: { params: Promise<{ slug: string }> }) {
@@ -1162,7 +1284,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
 
       <header className="lect-hero">
       <h1>{g.h1}</h1>
-      <p className="prixmaj">Prix mis à jour le {PRIX_MAJ_FR} · <Link href="/methodologie">d&apos;où viennent ces prix ?</Link></p>
+      {!g.sansPrix && <p className="prixmaj">Prix mis à jour le {PRIX_MAJ_FR} · <Link href="/methodologie">d&apos;où viennent ces prix ?</Link></p>}
       </header>
       <Body />
     </div>

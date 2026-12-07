@@ -20,6 +20,8 @@ export type GuideMeta = {
   eyebrow: string;
   /** résumé court pour la carte du hub */
   resume: string;
+  /** Guide sans prix (méthode) : pas de ligne « Prix mis à jour le… » sous le titre. */
+  sansPrix?: boolean;
 };
 
 export const GUIDES: GuideMeta[] = [
@@ -76,6 +78,18 @@ export const GUIDES: GuideMeta[] = [
       "D'où sortent les quantités d'un devis ? Les règles réelles qui transforment une surface habitable en m² de peinture, de toiture et de façade.",
     eyebrow: "Guide pratique",
     resume: "Comment une surface habitable se transforme en mètres carrés de peinture, de toiture et de façade — les règles, pas des ordres de grandeur.",
+  },
+  {
+    // 07/12/2026 (go de Dani) : Search Console voit déjà « faire un plan 2d », « créer un plan », « réaliser un plan »
+    // (positions 48 à 93) sans page faite pour elles. Ce guide y répond et mène au logiciel gratuit.
+    slug: "faire-plan-maison",
+    h1: "Comment faire le plan de sa maison, pas à pas",
+    title: "Faire le plan de sa maison : la méthode pas à pas",
+    description:
+      "Mesurer, tracer les murs, placer portes et fenêtres, coter et contrôler : la méthode pour faire le plan 2D de ta maison, sur papier ou en ligne.",
+    eyebrow: "Guide pratique",
+    resume: "Mesurer sans se tromper, tracer, coter et contrôler son plan 2D — sur papier ou avec un logiciel gratuit.",
+    sansPrix: true,
   },
 ];
 
