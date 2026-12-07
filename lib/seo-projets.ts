@@ -558,7 +558,7 @@ export const PROJETS: Projet[] = [
       "Ajout d'une salle d'eau dans les combles.",
     ],
     astuce:
-      "Vérifie d'abord la hauteur sous faîtage (idéalement > 1,80 m sur une bonne surface) et la pente : sous 35°, l'aménagement devient vite compliqué et cher.",
+      "Vérifie d'abord la hauteur sous faîtage (idéalement > 1,80 m sur une bonne surface) et la pente : sous 70 % environ, l'aménagement devient vite compliqué et cher.",
     aides:
       "L'isolation des combles aménagés ouvre droit à MaPrimeRénov' et aux CEE — pense à faire réaliser le volet isolation par un artisan RGE.",
     liens: ["isolation-combles", "refaire-toiture", "peinture-interieure"],

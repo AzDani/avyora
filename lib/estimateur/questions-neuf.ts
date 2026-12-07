@@ -115,7 +115,7 @@ export const QUESTIONS_NEUF: GroupeQuestionsNeuf[] = [
       ["2pans", { fr: "2 pans", en: "Gable" }], ["4pans", { fr: "4 pans", en: "Hip" }], ["plat", { fr: "Toit plat", en: "Flat roof" }],
     ] },
     { k: "penteFaible", l: { fr: "Toit à pente faible", en: "Low-pitch roof" }, section: "technique", vue: "segment", o: [
-      [false, { fr: "Non (≈ 35°)", en: "No (≈ 35°)" }], [true, { fr: "Oui, tuile canal (≈ 17°)", en: "Yes, barrel tiles (≈ 17°)" }],
+      [false, { fr: "Non (≈ 70 %)", en: "No (≈ 70%)" }], [true, { fr: "Oui, tuile canal (≈ 30 %)", en: "Yes, barrel tiles (≈ 30%)" }],
     ], si: (m) => m.toiture !== "plat" },
   ] },
   { g: { fr: "Chauffage et confort", en: "Heating and comfort" }, qs: [
@@ -192,7 +192,7 @@ const COURT: Record<"murs" | "plancherBas" | "toiture" | "chauffage" | "assainis
 /* Les autres réponses techniques : citées dans la ligne seulement quand elles s'écartent du réglage courant. */
 const AUTRES: { k: keyof MaisonNeuve; si?: (m: MaisonNeuve) => boolean; texte: (v: never) => TexteFrEn }[] = [
   { k: "escalier", si: (m) => m.niveaux !== "pp", texte: (v: MaisonNeuve["escalier"]) => (v === "beton" ? { fr: "escalier béton", en: "concrete staircase" } : { fr: "escalier bois", en: "wooden staircase" }) },
-  { k: "penteFaible", si: (m) => m.toiture !== "plat", texte: (v: boolean) => (v ? { fr: "pente faible", en: "low pitch" } : { fr: "pente ≈ 35°", en: "≈ 35° pitch" }) },
+  { k: "penteFaible", si: (m) => m.toiture !== "plat", texte: (v: boolean) => (v ? { fr: "pente faible", en: "low pitch" } : { fr: "pente ≈ 70 %", en: "≈ 70% pitch" }) },
   { k: "vmc", texte: (v: MaisonNeuve["vmc"]) => (v === "double" ? { fr: "VMC double flux", en: "dual-flow ventilation" } : { fr: "VMC simple flux", en: "single-flow ventilation" }) },
   { k: "terrain", texte: (v: MaisonNeuve["terrain"]) => (v === "pente" ? { fr: "terrain en pente", en: "sloping plot" } : { fr: "terrain plat", en: "flat plot" }) },
   { k: "argile", texte: (v: MaisonNeuve["argile"]) => ({ non: { fr: "sol non argileux", en: "no clay soil" }, moyen: { fr: "sol argileux moyen", en: "medium clay soil" }, fort: { fr: "sol argileux fort", en: "high clay soil" } })[v] },

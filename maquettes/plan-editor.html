@@ -10975,7 +10975,7 @@ function v3MatSol(genre,teinte,fmt){const k='sol:'+genre+(teinte?':'+teinte:'')+
   const M=v3.leger?new T.MeshStandardMaterial({map:X.map,roughness:d.r!=null?d.r:0.8,metalness:0}) /* sans carte graphique : la couleur seule */
     :new T.MeshStandardMaterial({map:X.map,normalMap:X.normal,normalScale:new T.Vector2(0.7,0.7),roughnessMap:X.rough,roughness:1,metalness:0});M.userData.taille=d.taille;M.userData.envBase=d.env!=null?d.env:1;return v3.mats[k]=M;}
 /* ── D93 · la façade : la face extérieure des murs n'est plus un aplat. Un enduit taloché (grain fin en relief, nuances
-   larges), et au rez-de-chaussée un soubassement plus sombre de 42 cm avec son arête. Dessiné, comme les sols : rien à
+   larges) ; le soubassement plus sombre de 42 cm a été retiré en D103. Dessiné, comme les sols : rien à
    télécharger. `v3SeparerFacade` range dans le seau « facade » (« facade0 » au rez-de-chaussée) chaque face verticale d'un
    mur dont le dehors n'est dans aucune pièce intérieure du niveau (une terrasse compte pour le dehors). ── */
 const V3_FACADE={c:'#E8E2D6',taille:1.6,soub:0.42,r:0.94,relief:2.4,env:0.5};
@@ -11045,10 +11045,9 @@ function v3TexFacade(par){par=par&&V3_PAREMENTS[par]?par:'enduit';const TX=v3.te
   return TX[par]={map,normal};}
 function v3ShaderFacade(M,sol){M.onBeforeCompile=sh=>{
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 aHaut;\nvarying vec2 vHaut;').replace('#include <begin_vertex>','#include <begin_vertex>\nvHaut=aHaut;');
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vHaut;')
-    .replace('#include <map_fragment>','#include <map_fragment>\n'+(sol?'{float sb=1.0-smoothstep('+(V3_FACADE.soub-0.004).toFixed(3)+','+(V3_FACADE.soub+0.004).toFixed(3)+',vHaut.x);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(0.62,0.61,0.6),sb);float ar=smoothstep('+(V3_FACADE.soub+0.004).toFixed(3)+','+(V3_FACADE.soub+0.012).toFixed(3)+',vHaut.x)*(1.0-smoothstep('+(V3_FACADE.soub+0.012).toFixed(3)+','+(V3_FACADE.soub+0.03).toFixed(3)+',vHaut.x));diffuseColor.rgb*=1.0-0.16*ar;}':''))
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vHaut;') /* D103 : plus de soubassement plus sombre en pied de façade, l'enduit est uni jusqu'au sol (demande de Dani) */
     .replace('#include <aomap_fragment>','#include <aomap_fragment>\n{float aoH=mix(0.85,1.0,smoothstep(0.0,0.3,vHaut.y));reflectedLight.indirectDiffuse*=aoH;}');};
-  M.customProgramCacheKey=()=>'v3Facade'+(sol?'0':'');}
+  M.customProgramCacheKey=()=>'v3Facade';}
 function v3MatFacade(sol,par,coul){const T=window.THREE,d=par&&V3_PAREMENTS[par]?{...V3_FACADE,...V3_PAREMENTS[par]}:V3_FACADE,ns=par==='pierre'||par==='bardage'?0.8:0.55;let M;
   if(v3.leger)M=new T.MeshStandardMaterial({map:v3TexFacade(par).map,roughness:d.r,metalness:0});
   else{const X=v3TexFacade(par);M=new T.MeshStandardMaterial({map:X.map,normalMap:X.normal,normalScale:new T.Vector2(ns,ns),roughness:d.r,metalness:0});}

@@ -56,7 +56,7 @@ export interface MaisonNeuve {
   plancherBas: "terre-plein" | "vide-sanitaire" | "sous-sol";
   murs: "parpaing" | "brique" | "monomur" | "cellulaire" | "ossature";
   toiture: "2pans" | "4pans" | "plat";
-  penteFaible: boolean;            // toit peu pentu (≈ 17°, tuiles canal du Sud) au lieu de ≈ 35°
+  penteFaible: boolean;            // toit peu pentu (≈ 30 %, tuiles canal du Sud) au lieu de ≈ 70 %
   couverture: "terre-cuite" | "beton" | "ardoise" | "ardoise-fibro" | "bac-acier" | "zinc";
   gouttiere: "zinc" | "pvc" | "alu";
   facade: "enduit" | "bardage-bois" | "bardage-composite";
