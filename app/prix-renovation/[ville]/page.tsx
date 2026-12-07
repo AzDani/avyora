@@ -29,6 +29,13 @@ const euro = (n: number) => n.toLocaleString("fr-FR") + " €";
  */
 const TITRE_AVEC_PRIX = new Set(["clermont-ferrand"]);
 
+/**
+ * Villes dont le titre et la description visent « appartement » (07/12/2026, go de Dani). Search Console
+ * 28 j au 07/12 : « prix rénovation appartement lyon » = 90 impressions, position 84,4, 0 clic.
+ * Le prix « à partir de » cité est déjà celui de l'appartement (appartM2). Essai ciblé, à mesurer.
+ */
+const TITRE_APPARTEMENT = new Set(["lyon"]);
+
 export async function generateMetadata({ params }: { params: Promise<{ ville: string }> }): Promise<Metadata> {
   const { ville } = await params;
   const v = villeBySlug(ville);
@@ -41,7 +48,9 @@ export async function generateMetadata({ params }: { params: Promise<{ ville: st
   const maxi = Math.max(...grille.map((g) => Math.max(g.appartM2, g.maisonM2))).toLocaleString("fr-FR");
   return seoMeta({
     // ≤ 60 caractères avec « · AVYORA » : les noms longs (Boulogne-Billancourt) perdent « — coût au m² ».
-    title: TITRE_AVEC_PRIX.has(v.slug)
+    title: TITRE_APPARTEMENT.has(v.slug)
+      ? titreCourt(`Prix rénovation appartement ${v.nom} (${ANNEE_PRIX})`, `Prix rénovation appartement ${v.nom}`)
+      : TITRE_AVEC_PRIX.has(v.slug)
       ? titreCourt(`Prix rénovation à ${v.nom} : ${mini} à ${maxi} €/m²`, `Prix rénovation ${v.nom} : ${mini} à ${maxi} €/m²`)
       : titreCourt(
       `Prix rénovation à ${v.nom} (${ANNEE_PRIX}) — coût au m²`,
@@ -50,7 +59,7 @@ export async function generateMetadata({ params }: { params: Promise<{ ville: st
     ),
     // ≤ 160 car. : « Estimation gratuite en 3 minutes » poussait toutes les pages au-delà, donc
     // tronquait la seule information locale — le prix au m². On garde le chiffre, on coupe le slogan.
-    description: `Combien coûte une rénovation à ${v.nom}${zone} ? Prix au m² par ampleur de travaux, à partir de ${euro(complete)}/m² en réno complète.`,
+    description: `Combien coûte ${TITRE_APPARTEMENT.has(v.slug) ? "la rénovation d'un appartement" : "une rénovation"} à ${v.nom}${zone} ? Prix au m² par ampleur de travaux, à partir de ${euro(complete)}/m² en réno complète.`,
     path: `/prix-renovation/${v.slug}`,
   });
 }
