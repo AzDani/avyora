@@ -438,7 +438,7 @@ function accueilFr(b: Beta): string {
         ["Ton plan dessiné par moi", "dès ≈ 89 €", "L'existant et le projet, en 2D, prêts à montrer aux artisans.", "/faire-dessiner-plan-maison"],
       ],
       risque: "Découvrir trop tard qu'une cloison, une cuisine ou un meuble ne passe pas.",
-      cta: FEATURES.plans ? ["Dessiner mon plan", "/logiciel-plan-maison"] : ["Me faire dessiner mon plan", "/faire-dessiner-plan-maison"],
+      cta: FEATURES.plans ? ["Dessiner mon plan gratuitement", "/logiciel-plan-maison"] : ["Me faire dessiner mon plan", "/faire-dessiner-plan-maison"],
     },
   ];
 
@@ -481,7 +481,7 @@ ${V2_CSS}<div class="wrap"><header class="hero"><div class="in v2"><div class="i
       ic: IC.plan, titre: "Faire mon plan", delai: "d3",
       texte: FEATURES.plans ? "Dessine-le toi-même dans l'éditeur, ou je te le dessine en 2D : l'existant et le projet." : "Je te dessine ton plan en 2D : l'existant et le projet, prêts pour les artisans.",
       prix: FEATURES.plans ? '<b class="g">Gratuit</b> · ou ≈ 89 € dessiné par moi' : "<b>≈ 89 €</b> une pièce · ≈ 199 € jusqu'à 100 m²",
-      cta: FEATURES.plans ? '<a href="/logiciel-plan-maison" class="btn btn-n" data-clic-plan="accueil">Dessiner mon plan →</a>' : '<a href="/faire-dessiner-plan-maison" class="btn btn-n">Me faire dessiner mon plan →</a>',
+      cta: FEATURES.plans ? '<a href="/logiciel-plan-maison" class="btn btn-n" data-clic-plan="accueil">Dessiner mon plan gratuitement →</a>' : '<a href="/faire-dessiner-plan-maison" class="btn btn-n">Me faire dessiner mon plan →</a>',
       mini: FEATURES.plans ? '<a href="/faire-dessiner-plan-maison">Me le faire dessiner →</a>' : undefined,
     })}
   </div>
@@ -513,7 +513,7 @@ ${V2_CSS}<div class="wrap"><header class="hero"><div class="in v2"><div class="i
 <section class="blk" style="padding:44px 0 8px" aria-label="Aller plus loin"><div class="wrap"><div class="liens">
   <div><h2>Accompagnement</h2><ul><li><a href="/relecture-devis-travaux">Relecture de devis</a></li><li><a href="/avis-travaux-avant-achat">Avis avant achat</a></li><li><a href="/estimation-budget-travaux">Estimation du budget</a></li><li><a href="/suivi-de-chantier">Organisation du chantier</a></li><li><a href="/accompagnement-achat-revente">Achat-revente</a></li><li><a href="/faire-dessiner-plan-maison">Plans 2D dessinés pour toi</a></li></ul></div>
   <div><h2>Prix des travaux</h2><ul>${CHIPS_FR.slice(0, 6).map(([s, l]) => `<li><a href="/prix-travaux/${s}">${l}</a></li>`).join("")}<li><a href="/prix-travaux">Tous les travaux →</a></li></ul></div>
-  <div><h2>Le logiciel</h2><ul><li><a href="/estimation-travaux">Estimer une rénovation</a></li>${FEATURES.neuf ? '<li><a href="/estimation-construction-maison">Estimer une maison neuve</a> · gratuit, en 4 questions</li>' : ""}${FEATURES.plans ? '<li><a href="/logiciel-plan-maison" data-clic-plan="accueil">Éditeur de plan 2D et 3D</a></li>' : ""}<li><a href="${b.active ? b.inscription : "/tarifs"}">${b.active ? "Créer mon compte gratuit" : "Les tarifs"}</a></li></ul></div>
+  <div><h2>Le logiciel</h2><ul><li><a href="/estimation-travaux">Estimer une rénovation</a></li>${FEATURES.neuf ? '<li><a href="/estimation-construction-maison">Estimer une maison neuve</a> · gratuit, en 4 questions</li>' : ""}${FEATURES.plans ? '<li><a href="/logiciel-plan-maison" data-clic-plan="accueil">Éditeur de plan 2D et 3D gratuit</a></li>' : ""}<li><a href="${b.active ? b.inscription : "/tarifs"}">${b.active ? "Créer mon compte gratuit" : "Les tarifs"}</a></li></ul></div>
   <div><h2>Artisans</h2><ul><li><a href="/demandes-devis/nouvelle">Recevoir des devis d'artisans vérifiés</a></li><li><a href="/trouver-un-artisan">Comment ça marche</a></li><li><a href="/reseau-artisans">Tu es artisan ? Rejoins le réseau</a></li></ul></div>
 </div></div></section>
 `;
@@ -578,7 +578,7 @@ function accueilEn(b: Beta): string {
         ["Your plan drawn by me", "from ≈ €89", "Existing layout and project, in 2D, ready to show contractors.", acc],
       ],
       risque: "Finding out too late that a wall, a kitchen or a piece of furniture doesn't fit.",
-      cta: FEATURES.plans ? ["Draw my plan", "/logiciel-plan-maison"] : ["Have my plan drawn", demande],
+      cta: FEATURES.plans ? ["Draw my plan for free", "/logiciel-plan-maison"] : ["Have my plan drawn", demande],
     },
   ];
 
@@ -621,7 +621,7 @@ ${V2_CSS}<div class="wrap"><header class="hero"><div class="in v2"><div class="i
       ic: IC.plan, titre: "Get my floor plan", delai: "d3",
       texte: FEATURES.plans ? "Draw it yourself in the editor, or I draw it for you in 2D: existing layout and project." : "I draw your plan in 2D: existing layout and project, ready for contractors.",
       prix: FEATURES.plans ? '<b class="g">Free</b> · or ≈ €89 drawn by me' : "<b>≈ €89</b> one room · ≈ €199 up to 100 m²",
-      cta: FEATURES.plans ? '<a href="/logiciel-plan-maison" class="btn btn-n" data-clic-plan="accueil">Draw my plan →</a>' : `<a href="${demande}" class="btn btn-n">Have my plan drawn →</a>`,
+      cta: FEATURES.plans ? '<a href="/logiciel-plan-maison" class="btn btn-n" data-clic-plan="accueil">Draw my plan for free →</a>' : `<a href="${demande}" class="btn btn-n">Have my plan drawn →</a>`,
       mini: FEATURES.plans ? `<a href="${acc}">Have it drawn for me →</a>` : undefined,
     })}
   </div>
@@ -653,7 +653,7 @@ ${V2_CSS}<div class="wrap"><header class="hero"><div class="in v2"><div class="i
 <section class="blk" style="padding:44px 0 8px" aria-label="Go further"><div class="wrap"><div class="liens">
   <div><h2>Renovation advice</h2><ul><li><a href="${acc}">Quote review</a></li><li><a href="${acc}">Opinion before you buy</a></li><li><a href="${acc}">Budget estimate</a></li><li><a href="${acc}">Site organisation</a></li><li><a href="/accompagnement-achat-revente">Buy, renovate, resell (in French)</a></li></ul></div>
   <div><h2>Renovation prices</h2><ul>${CHIPS_EN.slice(0, 6).map(([s, l]) => `<li><a href="/prix-travaux/${s}">${l}</a></li>`).join("")}<li><a href="/prix-travaux">All projects →</a></li></ul></div>
-  <div><h2>The tool</h2><ul><li><a href="/estimation-travaux">Estimate a renovation</a></li>${FEATURES.neuf ? '<li><a href="/estimation-construction-maison">Estimate a new home</a> · free, in 4 questions</li>' : ""}${FEATURES.plans ? '<li><a href="/logiciel-plan-maison" data-clic-plan="accueil">2D and 3D floor plan editor</a></li>' : ""}<li><a href="${b.active ? b.inscription : "/tarifs"}">${b.active ? "Create my free account" : "Pricing"}</a></li></ul></div>
+  <div><h2>The tool</h2><ul><li><a href="/estimation-travaux">Estimate a renovation</a></li>${FEATURES.neuf ? '<li><a href="/estimation-construction-maison">Estimate a new home</a> · free, in 4 questions</li>' : ""}${FEATURES.plans ? '<li><a href="/logiciel-plan-maison" data-clic-plan="accueil">Free 2D and 3D floor plan editor</a></li>' : ""}<li><a href="${b.active ? b.inscription : "/tarifs"}">${b.active ? "Create my free account" : "Pricing"}</a></li></ul></div>
 </div></div></section>
 `;
 }

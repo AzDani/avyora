@@ -238,8 +238,8 @@ describe("C9 · accueil", () => {
   it("allumé (accueil V2 du 24/11/2026) : l'offre « plan » mène à la vitrine de l'éditeur (comptée), le lien dans la ligne du logiciel ; le héros garde son bouton d'estimation", async () => {
     for (const locale of LOCALES) {
       const h = await accueil(true, locale);
-      expect(h).toContain(`<a href="/logiciel-plan-maison" class="btn btn-n" data-clic-plan="accueil">${locale === "fr" ? "Dessiner mon plan" : "Draw my plan"} →</a>`);
-      expect(h).toContain(`<li><a href="/logiciel-plan-maison" data-clic-plan="accueil">${locale === "fr" ? "Éditeur de plan 2D et 3D" : "2D and 3D floor plan editor"}</a></li>`);
+      expect(h).toContain(`<a href="/logiciel-plan-maison" class="btn btn-n" data-clic-plan="accueil">${locale === "fr" ? "Dessiner mon plan gratuitement" : "Draw my plan for free"} →</a>`);
+      expect(h).toContain(`<li><a href="/logiciel-plan-maison" data-clic-plan="accueil">${locale === "fr" ? "Éditeur de plan 2D et 3D gratuit" : "Free 2D and 3D floor plan editor"}</a></li>`);
       expect(h).not.toContain("planb");
       expect(entre(h, '<header class="hero">', "</header>")).toContain('href="/projets/nouveau" class="btn btn-w"');
     }
