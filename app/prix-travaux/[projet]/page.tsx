@@ -47,6 +47,19 @@ const REGIONS = [
  */
 const TITRE_AVEC_PRIX = new Set(["renovation-chambre"]);
 
+/**
+ * Titres réécrits sur les mots que les gens tapent (07/12/2026, go de Dani). Search Console 28 j au 07/12 :
+ * - toiture (373 impressions, la page la plus vue) : « prix renovation toiture », « prix réfection toiture »,
+ *   « prix d'une toiture m2 » ; le titre disait « refaire une toiture ». La page affiche bien un prix au m².
+ * - électricité : « cout installation electrique » (pos. 20), « coût installation électrique maison » (pos. 22) ;
+ *   le titre ne disait pas « installation ».
+ * Candidats du plus long au plus court (titreCourt garde le premier qui tient en 60 caractères).
+ */
+const TITRE_RECHERCHES: Record<string, (a: string) => string[]> = {
+  "refaire-toiture": (a) => [`Prix rénovation toiture au m² : coût moyen ${a}`, `Prix rénovation toiture au m² (${a})`],
+  "renovation-electrique": (a) => [`Prix rénovation installation électrique (${a})`, `Prix installation électrique (${a})`],
+};
+
 export async function generateMetadata({ params }: { params: Promise<{ projet: string }> }): Promise<Metadata> {
   const { projet } = await params;
   const p = projetBySlug(projet);
@@ -67,7 +80,9 @@ export async function generateMetadata({ params }: { params: Promise<{ projet: s
   const A = ANNEE_PRIX;
   const fourchette = `${f.lo.toLocaleString("fr-FR")} à ${euro(f.hi)}`;
   return seoMeta({
-    title: TITRE_AVEC_PRIX.has(p.slug)
+    title: TITRE_RECHERCHES[p.slug]
+      ? titreCourt(...TITRE_RECHERCHES[p.slug](String(A)))
+      : TITRE_AVEC_PRIX.has(p.slug)
       ? titreCourt(`Prix ${sujet} : ${fourchette} (${A})`, `Prix ${sujet} : ${fourchette}`)
       : liste
       ? titreCourt(`Prix ${sujet} ${A} — ${liste} m²`, `Prix ${sujet} ${A} : coût moyen`, `Prix ${sujet} ${A}`)

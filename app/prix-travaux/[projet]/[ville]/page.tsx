@@ -49,6 +49,14 @@ const descCourte = (longue: string, courte: string) => (longue.length <= 160 ? l
  */
 const TITRE_AVEC_PRIX = new Set(["renovation-electrique/marseille"]);
 
+/**
+ * Titres réécrits sur la requête réelle (07/12/2026, go de Dani). Search Console 28 j au 07/12 : « prix renovation
+ * fenetres paris » en position 25,5 (11 impressions), la plus proche de la page 2 parmi les pages ville.
+ */
+const TITRE_RECHERCHES: Record<string, string[]> = {
+  "remplacement-fenetres/paris": [`Prix rénovation et remplacement fenêtres Paris (${ANNEE_PRIX})`, "Prix rénovation et remplacement fenêtres Paris"],
+};
+
 export async function generateMetadata({ params }: { params: Promise<{ projet: string; ville: string }> }): Promise<Metadata> {
   const { projet, ville } = await params;
   const p = projetBySlug(projet);
@@ -63,7 +71,9 @@ export async function generateMetadata({ params }: { params: Promise<{ projet: s
   return {
     ...seoMeta({
       // ≤ 60 caractères avec « · AVYORA » (sinon Google coupe) : on retire d'abord l'année, puis la marque.
-      title: TITRE_AVEC_PRIX.has(`${p.slug}/${v.slug}`)
+      title: TITRE_RECHERCHES[`${p.slug}/${v.slug}`]
+        ? titreCourt(...TITRE_RECHERCHES[`${p.slug}/${v.slug}`])
+        : TITRE_AVEC_PRIX.has(`${p.slug}/${v.slug}`)
         ? titreCourt(`Prix ${sujet} à ${v.nom} : ${fourchette}`, `Prix ${sujet} ${v.nom} : ${fourchette}`)
         : titreCourt(`Prix ${sujet} à ${v.nom} (${ANNEE_PRIX})`, `Prix ${sujet} à ${v.nom}`, `Prix ${sujet} ${v.nom}`),
       description: descCourte(
