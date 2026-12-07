@@ -28,10 +28,11 @@ const res = await p.evaluate(() => {
   const pres = (x, y, tol) => Math.abs(x - y) <= (tol ?? 0.15);
   const scene = (pts) => { state = blankState(); const lv = L(); lv.height = 2.5;
     for (let i = 0; i < pts.length; i++) lv.walls.push({ id: uid(), a: v(...pts[i]), b: v(...pts[(i + 1) % pts.length]), type: "mur" });
-    afterChange(); setToiture("init", ""); return lv; };
+    afterChange(); setToiture("init", ""); setToiture("pente", 30); /* D105 : témoins de géométrie à 30° (le défaut est 35 %) */ return lv; };
 
   /* ── un rectangle 6×4, murs de 20 cm : RIEN ne doit bouger ───────────────── */
   scene([[0,0],[6,0],[6,4],[0,4]]);
+  { setToiture("off"); setToiture("init", ""); t[`D105 · une toiture neuve part à 35 % (${pentePct(state.toiture.pente)} %, ${state.toiture.pente}°)`] = pentePct(state.toiture.pente) === 35 && state.toiture.pente === PENTE_DEFAUT; setToiture("pente", 30); }
   let g = toitureGeo();
   t["rectangle · emprise 26,0 m² (hors tout 6,20 × 4,20)"] = pres(g.emprise, 26.0);
   t["rectangle · surface 37,7 m² (débord 30 cm, pente 30°)"] = pres(g.surface, 37.7);
@@ -82,7 +83,7 @@ const res = await p.evaluate(() => {
     afterChange(); addLevel("empty"); const haut = L(); haut.height = 2.5;
     const Q = [[0, 0], [8, 0], [8, 7.5], [0, 7.5]];            /* 60 m² à l'étage */
     for (let i = 0; i < Q.length; i++) W(haut, Q[i], Q[(i + 1) % Q.length]);
-    afterChange(); setToiture("init", "");
+    afterChange(); setToiture("init", ""); setToiture("pente", 30); /* D105 : témoins de géométrie à 30° (le défaut est 35 %) */
     const g = toitureGeo();
     t["deux niveaux · deux parties de toiture"] = g.parties.length === 2;
     t["deux niveaux · l'emprise couvre TOUT le sol (93,9 m²)"] = pres(g.emprise, 93.9, 0.2);
@@ -111,7 +112,7 @@ const res = await p.evaluate(() => {
     const W = (l, a, c) => l.walls.push({ id: uid(), a: v(...a), b: v(...c), type: "mur" });
     const P = [[0, 0], [6, 0], [6, 4], [0, 4]];
     for (let i = 0; i < P.length; i++) W(bas, P[i], P[(i + 1) % P.length]);
-    afterChange(); addLevel("copy"); afterChange(); setToiture("init", "");
+    afterChange(); addLevel("copy"); afterChange(); setToiture("init", ""); setToiture("pente", 30); /* D105 : témoins de géométrie à 30° (le défaut est 35 %) */
     const g = toitureGeo();
     t["étage de même emprise · une seule partie"] = g.parties.length === 1;
     t["étage de même emprise · surface inchangée (37,7 m²)"] = pres(g.surface, 37.7);
@@ -123,7 +124,7 @@ const res = await p.evaluate(() => {
     const bo = (l, x, y) => { const P = [[0, 0], [x, 0], [x, y], [0, y]]; for (let i = 0; i < P.length; i++) W(l, P[i], P[(i + 1) % P.length]); };
     bo(bas, 12, 7.5); afterChange();
     avant(addLevel, bo, W);
-    afterChange(); setToiture("init", "");
+    afterChange(); setToiture("init", ""); setToiture("pente", 30); /* D105 : témoins de géométrie à 30° (le défaut est 35 %) */
     return toitureGeo();
   };
   { /* un niveau intermédiaire vide ne couvre rien : le niveau du dessous ne doit PAS se croire
@@ -149,7 +150,7 @@ const res = await p.evaluate(() => {
       const W = (l, a, c) => l.walls.push({ id: uid(), a: v(...a), b: v(...c), type: "mur" });
       const bo = (l, pts) => { for (let i = 0; i < pts.length; i++) W(l, pts[i], pts[(i + 1) % pts.length]); };
       monter(bo, W);
-      afterChange(); setToiture("init", "");
+      afterChange(); setToiture("init", ""); setToiture("pente", 30); /* D105 : témoins de géométrie à 30° (le défaut est 35 %) */
       const P = partiesToiture();
       const ok = P.length > 0 && P.every((pa) => {
         const dessine = aireDessinee(pa);
@@ -172,7 +173,7 @@ const res = await p.evaluate(() => {
     const W = (l, a, c) => l.walls.push({ id: uid(), a: v(...a), b: v(...c), type: "mur" });
     const bo = (l, pts) => { for (let i = 0; i < pts.length; i++) W(l, pts[i], pts[(i + 1) % pts.length]); };
     bo(bas, [[0, 0], [12, 0], [12, 7.5], [0, 7.5]]); afterChange();
-    addLevel("empty"); bo(L(), [[0, 0], [8, 0], [8, 7.5], [0, 7.5]]); afterChange(); setToiture("init", "");
+    addLevel("empty"); bo(L(), [[0, 0], [8, 0], [8, 7.5], [0, 7.5]]); afterChange(); setToiture("init", ""); setToiture("pente", 30); /* D105 : témoins de géométrie à 30° (le défaut est 35 %) */
     const rendu = (niv, md, open) => { setLevel(niv); setMode(md); closeModal(); toitOpen = !!open; return renderToiture(L()); };
     const boutons = (h) => (h.match(/setToitVu\(/g) || []).length;
     const vues = [["existant replié", 1, "existant", false], ["existant déplié", 1, "existant", true],
@@ -195,7 +196,7 @@ const res = await p.evaluate(() => {
     const pose = (nom, bas, haut) => {
       state = blankState(); L().height = 2.5; bo(L(), bas); afterChange();
       if (haut) { addLevel("empty"); bo(L(), haut); afterChange(); }
-      setToiture("init", "");
+      setToiture("init", ""); setToiture("pente", 30); /* D105 : témoins de géométrie à 30° (le défaut est 35 %) */
       const P = partiesToiture();
       const ok = P.length > 0 && P.every((pa) => {
         const a = ancrePartie(pa);
@@ -216,7 +217,7 @@ const res = await p.evaluate(() => {
   {
     state = blankState(); L().height = 2.5; chantier().bien = "maison";
     [[0, 0, 8, 0], [8, 0, 8, 6], [8, 6, 0, 6], [0, 6, 0, 0]].forEach(([a, b2, c, d]) => L().walls.push({ id: uid(), a: v(a, b2), b: v(c, d), type: "mur" }));
-    afterChange(); setTool("select"); setToiture("init", "");
+    afterChange(); setTool("select"); setToiture("init", ""); setToiture("pente", 30); /* D105 : témoins de géométrie à 30° (le défaut est 35 %) */
     const toit = () => chantierTasks().filter((x) => x.id.startsWith("toit:")).map((x) => x.id);
     const adec = () => elementsATrancher().filter((a) => a.kind === "toit");
     let ok = true;

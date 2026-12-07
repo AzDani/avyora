@@ -1370,6 +1370,7 @@ body.v3plein .v3{position:fixed;inset:0;z-index:19}
 .v3pop[hidden]{display:none}
 .v3pop h4{margin:0;font-size:var(--fs-m);font-weight:700;color:var(--ink)}
 .v3pop .lig{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.v3pop .v3pct{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}.v3pop .v3pct input{width:58px;padding:3px 6px;border:1px solid #cfd2dc;border-radius:6px;font:inherit;text-align:right;background:#fff;color:inherit}
 .v3pop label{font-weight:600;color:var(--ink2)}
 .v3pop output{font-variant-numeric:tabular-nums;font-size:13px;color:var(--ink);text-align:right}
 .v3pop input[type=range]{width:100%;margin:6px 0 0;accent-color:var(--brand)}
@@ -2491,7 +2492,9 @@ function toitureRect(li){if(li==null)li=topLevelIdx();const lv=state.levels[li];
    écrans la montrent et la saisissent en %. */
 function pentePct(deg){return Math.round(Math.tan((+deg||0)*Math.PI/180)*100);}
 function penteDeg(pct){return Math.round(Math.atan((+pct||0)/100)*1800/Math.PI)/10;}
-function toitureGeom(tx){const R=toitureRect();if(!R)return null;const t=tx||toiture()||toitureDefaults();const deb=t.debord??0.3,forme=t.forme||'deuxpans',pente=forme==='plat'?0:(t.pente??30),tan=Math.tan(pente*Math.PI/180);
+/* D105 : la pente par défaut de TOUS les toits (toiture, parties basses, toit de la 3D) = 35 % (demande de Dani), gardée en degrés */
+const PENTE_DEFAUT=19.3;
+function toitureGeom(tx){const R=toitureRect();if(!R)return null;const t=tx||toiture()||toitureDefaults();const deb=t.debord??0.3,forme=t.forme||'deuxpans',pente=forme==='plat'?0:(t.pente??PENTE_DEFAUT),tan=Math.tan(pente*Math.PI/180);
   const ox0=R.x0-deb,oy0=R.y0-deb,ox1=R.x1+deb,oy1=R.y1+deb,Lx=ox1-ox0,Ly=oy1-oy0;
   let dir=t.faitage||'auto';if(dir==='auto')dir=Lx>=Ly?'x':'y'; // faîtage parallèle au grand côté
   const P=(a,c)=>dir==='x'?v(a,c):v(c,a); // (le long du faîtage, en travers) → monde
@@ -2557,7 +2560,7 @@ function partiesToiture(){
     if(aire<0.5)continue;
     const cfg=partieToit(i);
     const forme=cfg.forme||'mono';                         /* un appentis est le cas courant */
-    const pente=forme==='plat'?0:(cfg.pente??t.pente??30);
+    const pente=forme==='plat'?0:(cfg.pente??t.pente??PENTE_DEFAUT);
     /* Le trou est-il bien DANS le contour du dessous ? Si l'étage déborde en porte-à-faux, la
        soustraction d'aires ment, et il faut le dire plutôt que de laisser croire au dessin. */
     const contenu=!couvrePoly||!bas.poly||couvrePoly.every(q=>pointIn(q,bas.poly));
@@ -2571,7 +2574,7 @@ function setToitPartie(li,k,val){history.push(snapshot());const lv=state.levels[
   lv.toit=lv.toit||{};
   if(k==='forme')lv.toit.forme=val; else lv.toit.pente=Math.max(0,Math.min(60,parseFloat(val)||0));
   afterChange();}
-function toitureGeo(){const G=toitureGeom();if(!G)return {emprise:0,perim:0,surface:0,surfaceRampants:0,pente:30,niveau:'',egouts:0,raccords:0,faitage:0,aretiers:0,hPignon:0,compose:false,parties:[]};
+function toitureGeo(){const G=toitureGeom();if(!G)return {emprise:0,perim:0,surface:0,surfaceRampants:0,pente:PENTE_DEFAUT,niveau:'',egouts:0,raccords:0,faitage:0,aretiers:0,hPignon:0,compose:false,parties:[]};
   const parts=partiesToiture();
   const som=(k)=>+parts.reduce((s,x)=>s+(x[k]||0),0).toFixed(1);
   /* D46 (pro16) : l'avancée de toit est dehors, on ne l'isole pas. Les rampants se comptent sur
@@ -2679,11 +2682,11 @@ function drawToiture(lv){
   ctx.restore();
   if(toitVu===li)surlignerPartie(partiesToiture().find(x=>x.li===li));
 }
-function toitureDefaults(){return {forme:'deuxpans',pente:30,couverture:'tuile',etatCouv:'bon',etatCharp:'bon',combles:'perdus',debord:0.3,projet:{action:'rien',charpente:'trad',isoCombles:'aucune',velux:0,gouttieres:false,raccords:false,traiterCharpente:false,manuel:false}};}
+function toitureDefaults(){return {forme:'deuxpans',pente:PENTE_DEFAUT,couverture:'tuile',etatCouv:'bon',etatCharp:'bon',combles:'perdus',debord:0.3,projet:{action:'rien',charpente:'trad',isoCombles:'aucune',velux:0,gouttieres:false,raccords:false,traiterCharpente:false,manuel:false}};}
 function setToiture(k,val){history.push(snapshot());if(k==='off'){delete state.toiture;toitOpen=false;afterChange();return;}if(k==='init')toitOpen=true;
   const t=state.toiture=state.toiture||toitureDefaults();t.projet=t.projet||toitureDefaults().projet;
   if(k.startsWith('p.')){const kk=k.slice(2);if(kk==='velux')t.projet.velux=Math.max(0,Math.min(20,parseInt(val)||0));else if(kk==='gouttieres'||kk==='raccords'||kk==='traiterCharpente')t.projet[kk]=!!val;else t.projet[kk]=val;if(kk==='action')t.projet.manuel=true;if(kk==='charpente'&&val==='fermettes'&&t.projet.isoCombles==='rampants')t.projet.isoCombles='perdus';/* fermettes = plafond droit, pas de rampant possible */}
-  else if(k==='pente')t.pente=Math.max(5,Math.min(60,parseFloat(val)||30));else if(k==='debord')t.debord=Math.max(0,Math.min(1,parseFloat(val)||0));
+  else if(k==='pente')t.pente=Math.max(5,Math.min(60,parseFloat(val)||PENTE_DEFAUT));else if(k==='debord')t.debord=Math.max(0,Math.min(1,parseFloat(val)||0));
   else{t[k]=val;if(k==='forme'&&val==='plat'){t.couverture='plat';t.combles='aucun';t.projet.isoCombles='aucune';}if(k==='forme'&&val!=='plat'&&t.couverture==='plat')t.couverture='tuile';if(k==='forme'&&val!=='plat'&&t.combles==='aucun')t.combles='perdus';if(k==='couverture'&&val==='plat'){t.forme='plat';t.combles='aucun';}if(k==='couverture'&&val!=='plat'&&t.forme==='plat'){t.forme='deuxpans';t.combles='perdus';}}
   /* D47 (cj-pro04, cj-qa07) · L'état constaté ne commande AUCUN travaux : il en devenait un (jusqu'à
      37 000 € d'un clic sur « À refaire » en vue Avant travaux). Il se lit en conseil (toitConseil),
@@ -2733,7 +2736,7 @@ function renderToiture(lv){const li=state.levels.indexOf(lv),top=topLevelIdx();c
     <div class="tip">${esc(state.levels[li+1].name)} ne couvre pas tout : <b>${fmtM2(pa.base)}</b> de ce niveau sont sous une toiture plus basse. Elle a sa propre forme et sa propre pente.</div>
     <div class="row" style="margin-top:8px"><label>Forme</label></div>
     <div class="seg">${Object.entries(TOIT_FORME).map(([k,d])=>`<button class="${pa.forme===k?'on':''}" onclick="setToitPartie(${li},'forme','${k}')">${d.label}</button>`).join('')}</div>
-    ${pa.forme!=='plat'?`<div class="row" style="margin-top:8px"><label>Pente</label><span>${[20,30,45,60].map(d=>`<button class="miniep ${pentePct(pa.pente)===d?'on':''}" onclick="setToitPartie(${li},'pente',${penteDeg(d)})">${d} %</button>`).join('')}<input class="fin n" type="number" min="0" max="170" step="1" value="${pentePct(pa.pente)}" onchange="setToitPartie(${li},'pente',penteDeg(this.value))" style="width:56px"> %</span></div>`:''}
+    ${pa.forme!=='plat'?`<div class="row" style="margin-top:8px"><label>Pente</label><span>${[20,35,45,60].map(d=>`<button class="miniep ${pentePct(pa.pente)===d?'on':''}" onclick="setToitPartie(${li},'pente',${penteDeg(d)})">${d} %</button>`).join('')}<input class="fin n" type="number" min="0" max="170" step="1" value="${pentePct(pa.pente)}" onchange="setToitPartie(${li},'pente',penteDeg(this.value))" style="width:56px"> %</span></div>`:''}
     <div class="blond ${pa.contenu?'ok':'ko'}" style="margin-top:10px"><b>Partie basse ≈ <span>${fmtM2(pa.surface)}</span></b><small>${fmtM2(pa.base)} d'emprise découverte · ${pa.forme==='plat'?'toit plat':'pente '+pentePct(pa.pente)+' %'} · égouts ${uML(pa.egouts,1)}</small><small>${fmtM2(pa.base)} = emprise de ce niveau moins celle de ${esc(pa.couvreNom||'l\'étage')}${pa.contenu?'':' — '+ico('alerte')+' mais cet étage DÉBORDE de ce niveau : la soustraction est alors approchée'}</small></div>
     <button class="ib" style="width:100%;justify-content:center;margin-top:8px" onclick="setToitVu(${li})">${toitVu===li?ico('oeilx')+'Masquer la zone comptée':ico('oeil')+'Voir exactement ce qui est compté'}</button>
     <div class="row" style="margin-top:10px"><label>Couverture, état, travaux</label><button class="ib s" onclick="setLevel(${top})">réglés au niveau ${esc(state.levels[top].name)}${ico('fleche','inl')}</button></div>`;
@@ -10238,7 +10241,7 @@ function setDecor(k){if(!DECORS[k])return;const avant=decorDe();try{localStorage
    Il se VOIT, du dehors : il ne change ni le plan, ni les surfaces, ni le chiffrage. Absent : deux pans, en tuiles, à 30°.
    La 3D le lit par toit3dDe() (un objet de la forme de state.toiture, pour la même géométrie) et ne l'écrit jamais ; un
    réglage glissé (la pente) fait un seul pas d'annulation. */
-const TOIT3D_FORMES={deuxpans:{nom:'Deux pans',txt:'Une pente de chaque côté',pente:30},quatrepans:{nom:'Quatre pans',txt:'Une pente sur chaque façade',pente:28},mono:{nom:'Un pan',txt:'Une seule pente',pente:12},plat:{nom:'Toit plat',txt:'Un toit-terrasse',pente:0}};
+const TOIT3D_FORMES={deuxpans:{nom:'Deux pans',txt:'Une pente de chaque côté',pente:PENTE_DEFAUT},quatrepans:{nom:'Quatre pans',txt:'Une pente sur chaque façade',pente:PENTE_DEFAUT},mono:{nom:'Un pan',txt:'Une seule pente',pente:PENTE_DEFAUT},plat:{nom:'Toit plat',txt:'Un toit-terrasse',pente:0}};
 const TOIT3D_COUV={tuile:'Tuiles',ardoise:'Ardoise',zinc:'Zinc'};
 function toit3dDe(st){const s=((st||state)||{}).toit3d||{},forme=TOIT3D_FORMES[s.forme]?s.forme:'deuxpans',plat=forme==='plat';
   return Object.assign(toitureDefaults(),{forme,pente:plat?0:Math.max(5,Math.min(45,Math.round((+s.pente||TOIT3D_FORMES[forme].pente)*10)/10)),couverture:plat?'plat':(TOIT3D_COUV[s.couverture]?s.couverture:'tuile'),combles:plat?'aucun':'perdus',debord:plat?0.15:0.4});}
@@ -10246,7 +10249,7 @@ let toit3dAvant=null;
 function setToit3d(k,val,fin){const nv=Object.assign({},state.toit3d||{});
   if(k==='forme'){if(!TOIT3D_FORMES[val])return;nv.forme=val;delete nv.pente;}
   else if(k==='couverture'){if(!TOIT3D_COUV[val])return;nv.couverture=val;}
-  else if(k==='pente')nv.pente=Math.max(5,Math.min(45,Math.round((+val||30)*10)/10)); /* D102 : au dixième de degré (saisie en %) */
+  else if(k==='pente')nv.pente=Math.max(5,Math.min(45,Math.round((+val||PENTE_DEFAUT)*10)/10)); /* D102 : au dixième de degré (saisie en %) */
   else return;
   if(toit3dAvant==null)toit3dAvant=JSON.stringify(state.toit3d||null);
   if(k==='pente'&&!fin)state.toit3d=nv;
@@ -11527,7 +11530,7 @@ function v3PopToit(){if(!v3.el)return;let p=document.getElementById('v3ToitPop')
   p.innerHTML=`<div class="lig"><h4>Toit</h4><button type="button" class="v3x" aria-label="Fermer le choix du toit" onclick="v3BasculerToitPop(false)">${ico('x')}</button></div>`
     +`<div class="v3choix" role="group" aria-label="Forme du toit">${carte('sans','Sans toit','La maison ouverte : on voit les pièces',!on,true)}${Object.entries(TOIT3D_FORMES).map(([id,d])=>carte(id,d.nom,d.txt,on&&t.forme===id)).join('')}</div>`
     +(on&&!plat?`<div class="v3seg" role="group" aria-label="Couverture">${Object.entries(TOIT3D_COUV).map(([id,nom])=>`<button type="button" class="${t.couverture===id?'on':''}" aria-pressed="${t.couverture===id}" onclick="setToit3d('couverture','${id}',true)">${nom}</button>`).join('')}</div>`
-      +`<div><div class="lig"><label for="v3Pente">Pente</label><output id="v3PenteV" for="v3Pente">${pentePct(t.pente)} %</output></div><input type="range" id="v3Pente" min="9" max="100" step="1" value="${pentePct(t.pente)}" aria-valuetext="${pentePct(t.pente)} pour cent" oninput="setToit3d('pente',penteDeg(this.value))" onchange="setToit3d('pente',penteDeg(this.value),true)"></div>`:'')
+      +`<div><div class="lig"><label for="v3PenteN">Pente</label><span class="v3pct"><input type="number" id="v3PenteN" min="9" max="100" step="1" inputmode="numeric" value="${pentePct(t.pente)}" onchange="setToit3d('pente',penteDeg(Math.max(9,Math.min(100,+this.value||35))),true)"> %</span></div><input type="range" id="v3Pente" aria-label="Pente en pour cent" min="9" max="100" step="1" value="${pentePct(t.pente)}" aria-valuetext="${pentePct(t.pente)} pour cent" oninput="setToit3d('pente',penteDeg(this.value))" onchange="setToit3d('pente',penteDeg(this.value),true)"></div>`:'')
     +`<p class="note">Le toit se voit en 3D, du dehors, murs entiers. Il ne change ni le plan, ni les surfaces, ni le chiffrage.</p>`;
   if(foc){const x=p.querySelector('.v3choix button.on');if(x)try{x.focus({preventScroll:true});}catch{}}}
 /* choisir « sans toit » ou une forme : la forme est notée dans le plan par setToit3d (hors de la 3D), puis le toit se montre */
@@ -11536,7 +11539,7 @@ function v3RegleToit(f){if(!estPlanFinal())return;
   if(!TOIT3D_FORMES[f])return;if(toit3dDe().forme!==f||!state.toit3d)setToit3d('forme',f,true);
   if(!v3.toit)v3ChoisirToit();else v3PopToit();v3Barre();}
 /* le plan a changé de toit (un réglage, Ctrl Z) : la 3D suit ; la pente tirée ne refait pas le panneau */
-function v3MajToit3d(k,fin){v3Rafraichir();if(k==='pente'&&!fin){const t=toit3dDe(),o=document.getElementById('v3PenteV'),i=document.getElementById('v3Pente');if(o)o.textContent=pentePct(t.pente)+' %';if(i)i.setAttribute('aria-valuetext',pentePct(t.pente)+' pour cent');}else v3PopToit();}
+function v3MajToit3d(k,fin){v3Rafraichir();if(k==='pente'&&!fin){const t=toit3dDe(),o=document.getElementById('v3PenteN'),i=document.getElementById('v3Pente');if(o&&document.activeElement!==o)o.value=pentePct(t.pente);if(i)i.setAttribute('aria-valuetext',pentePct(t.pente)+' pour cent');}else v3PopToit();}
 /* l'interrupteur : allumé, la 3D montre le dernier niveau, murs entiers, et la toiture dessus ; couper les murs l'éteint */
 function v3ChoisirToit(){v3.toit=!v3.toit;
   if(v3.toit){const top=state.levels.length-1;if(v3.niveau!==top)v3ChoisirNiveau(top);v3ChoisirCoupe(v3HMax(top));v3.toit=true;}
