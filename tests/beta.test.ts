@@ -149,12 +149,12 @@ describe("lib/beta : la date de fin", () => {
     for (const x of [undefined, "", "pirate", "tarifs ", ["tarifs"], 1]) expect(lireSourceBeta(x)).toBeUndefined();
   });
 
-  it("l'éditeur de plan demande un compte : le lien tel quel connecté, l'inscription (retour à l'éditeur) sinon", () => {
+  it("l'éditeur de plan s'ouvre sans compte (08/12/2026) : le lien est le même, connecté ou non", () => {
     expect(lireSourceBeta("plan")).toBe("plan");
     expect(lienEditeurPlan("/plan", true, "vitrine-plan")).toBe("/plan");
     expect(lienEditeurPlan("/plan?type=final", true, "construction")).toBe("/plan?type=final");
-    expect(lienEditeurPlan("/plan", false, "vitrine-plan")).toBe("/inscription?next=%2Fplan&source=vitrine-plan");
-    expect(lienEditeurPlan("/plan?type=final", false, "construction")).toBe("/inscription?next=%2Fplan%3Ftype%3Dfinal&source=construction");
+    expect(lienEditeurPlan("/plan", false, "vitrine-plan")).toBe("/plan");
+    expect(lienEditeurPlan("/plan?type=final", false, "construction")).toBe("/plan?type=final");
   });
 });
 
@@ -376,12 +376,12 @@ describe("Pendant la bêta, un anonyme qui touche une fonction Pro va créer son
     }
   }
 
-  it("/projets/nouveau/detaille et /construction : l'inscription, qui ramène au détaillé ; après la bêta, /tarifs comme avant", async () => {
+  it("/projets/nouveau/detaille et /construction : ouverts SANS COMPTE pendant la bêta (08/12/2026) ; après la bêta, /tarifs comme avant", async () => {
     await charger({ locale: "fr" });
     let detaille = (await import("@/app/projets/nouveau/detaille/page")).default;
     let construction = (await import("@/app/projets/nouveau/construction/page")).default;
-    expect(await redirection(detaille)).toBe("/inscription?next=%2Fprojets%2Fnouveau%2Fdetaille&source=detaille");
-    expect(await redirection(construction)).toBe("/inscription?next=%2Fprojets%2Fnouveau%2Fconstruction%3Freprise%3D1&source=construction");
+    expect(await redirection(detaille)).toBeNull();
+    expect(await redirection(construction)).toBeNull();
 
     vi.setSystemTime(LENDEMAIN);
     await charger({ locale: "fr" });
@@ -401,16 +401,16 @@ describe("Pendant la bêta, un anonyme qui touche une fonction Pro va créer son
     expect(await redirection(detaille)).toBeNull();
   });
 
-  it("écran de choix : « Créer mon compte gratuit » vers l'inscription, plus aucun lien /tarifs ni pastille « Pro »", async () => {
+  it("écran de choix : le détaillé s'ouvre sans compte (08/12/2026), plus aucun lien /tarifs ni pastille « Pro »", async () => {
     for (const locale of LOCALES) {
       const r = await charger({ locale, plans: true });
       const Choix = (await import("@/components/ChoixEstimation")).default;
       for (const nature of ["reno", "neuf"] as const) {
         const h = await r.rendre(await Choix({ isPro: false, nature }));
-        const cible = nature === "neuf" ? "%2Fprojets%2Fnouveau%2Fconstruction%3Fnew%3D1" : "%2Fprojets%2Fnouveau%2Fdetaille%3Fnew%3D1";
-        expect(h).toContain(`href="/inscription?next=${cible}&amp;source=choix-${nature}"`);
-        expect(h).toContain(esc(dict(locale).beta.creerCompteFleche));
-        expect(h).toContain(esc(dict(locale).beta.choixFootAnonyme));
+        const cible = nature === "neuf" ? "/projets/nouveau/construction?new=1" : "/projets/nouveau/detaille?new=1";
+        expect(h).toContain(`href="${cible}"`);
+        expect(h).toContain(esc(dict(locale).beta.choixDetailSansCompte));
+        expect(h).toContain(esc(dict(locale).beta.choixFootSansCompte));
         expect(h).not.toContain("/tarifs");
         expect(h).not.toMatch(/>\s*Pro\s*</);
         if (nature === "reno") expect(h).toContain('href="/inscription?next=%2Fplan%3Ftype%3Drenovation&amp;source=choix-plan"');
@@ -863,7 +863,9 @@ describe("Témoins · pendant la bêta (12/10/2026)", () => {
       const vb = (await import("@/lib/i18n/plans")).dictPlans(locale).vitrineBeta;
       const fin = libellesBeta(locale).fin;
       expect(h).toContain(esc(vb.offresTitre));
-      expect(h).toContain('href="/inscription?next=%2Fplan&amp;source=vitrine-plan"');
+      // Depuis le 08/12/2026, l'éditeur s'ouvre sans compte : l'encart des offres y mène directement.
+      expect(h).toContain('href="/plan"');
+      expect(h).not.toContain("/inscription?next=%2Fplan");
       expect(h).not.toContain("/tarifs?source=editeur-plan");
       const faq = vb.faqGratuit(fin, PLANS_MAX_BETA);
       expect(h).toContain(esc(faq.r));

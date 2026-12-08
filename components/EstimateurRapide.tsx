@@ -33,6 +33,7 @@ import { suivre } from "@/lib/track";
 import { conversionEstimation } from "@/lib/gtag";
 import { useT, useLocale } from "@/components/i18n/LangProvider";
 import { dictCompteEstimation } from "@/lib/i18n/compte-estimation";
+import { FourchetteApercu, GrandsPostes } from "@/components/estimateur/Apercu";
 import Stepper from "@/components/Stepper";
 import { CountUpNf as CountUp } from "@/components/estimateur/CountUp";
 import { RAPIDE_CSS } from "@/components/estimateur/rapide-styles";
@@ -199,7 +200,7 @@ export default function EstimateurRapide({
   const libAffiner = isPro ? t.affinerInclus : t.affiner;
   const libEnregistrer = isPro || edit ? t.enregistrerCompte : t.enregistrer;
   const locale = useLocale();
-  /** Sans compte, le résultat se voit après l'inscription (26/11/2026) : le chiffre est caché, les réponses gardées. */
+  /** Sans compte (08/12/2026) : la fourchette arrondie et les grands postes s'affichent ; le compte sert à enregistrer. */
   const verrouCompte = connecte === false && !edit;
   const tc = dictCompteEstimation(locale);
   const nf = locale === "en" ? "en-US" : "fr-FR";
@@ -228,6 +229,9 @@ export default function EstimateurRapide({
   const valid = affiche && saisieValide;
   /** Les montants de la barre : une saisie valide ET leur réponse arrivée (sinon « — », jamais un total nul). */
   const chiffre = valid && !!montants;
+  /** Sans compte (08/12/2026) : la fourchette arrondie et les grands postes, calculés par le serveur. */
+  const apercu = chiffrage?.apercu ?? null;
+  const apercuVu = valid && !!apercu;
   const lo = Math.round((tot.ttc * 0.85) / 100) * 100;
   const hi = Math.round((tot.ttc * 1.15) / 100) * 100;
   // Le €/m² divise par la surface CHIFFRÉE (bornée par le moteur), jamais par celle en cours de frappe :
@@ -356,7 +360,10 @@ export default function EstimateurRapide({
     // changement (plus haut), quel que soit le chemin. Le brouillon reste prêt pour après l'abonnement.
     const versTarifs = !isPro && !versInscription;
     // Bêta, anonyme : l'inscription d'abord ; le lien de l'e-mail le ramène au détaillé, semé par ce brouillon (?affiner=1).
-    router.push(versInscription ? lienInscriptionBeta("/projets/nouveau/detaille?affiner=1", "affiner-reno")
+    // Depuis le 08/12/2026, le détaillé s'ouvre sans compte pendant la bêta : un anonyme y va directement (semé par ce
+    // brouillon, `?affiner=1`) ; le compte se demande à l'enregistrement.
+    router.push(versInscription && connecte === false ? "/projets/nouveau/detaille?affiner=1"
+      : versInscription ? lienInscriptionBeta("/projets/nouveau/detaille?affiner=1", "affiner-reno")
       : versTarifs ? "/tarifs?source=affiner-reno"
       : "/projets/nouveau/detaille");
   }
@@ -592,7 +599,7 @@ export default function EstimateurRapide({
           </div>
         </div>
 
-        <p className="intro">{isPro ? t.intro : t.introGratuit}</p>
+        <p className="intro">{verrouCompte ? tc.intro : isPro ? t.intro : t.introGratuit}</p>
         {/* Téléphone : « Détail poste par poste » vit ici, sous le formulaire ; la barre collante ne garde
             que le prix et « Enregistrer », sur deux lignes au plus (elle couvrait un quart de l'écran). */}
         {!locked && <div className="affiner-m" data-visite="rapide-affiner-m"><button type="button" className="ghost-m" onClick={affiner}>{libAffiner}</button></div>}
@@ -619,11 +626,13 @@ export default function EstimateurRapide({
             <>
               <div>
                 <div className="lbl">{t.liveLabel}</div>
-                <div className="big">{valid ? tc.pret : "—"}</div>
-                <div className="sub">{valid ? tc.sub : !affiche ? t.step1q : (mode === "pieces" ? t.ajoutePiece : t.renseigneSurface)}</div>
+                <div className="big">{apercuVu ? <FourchetteApercu apercu={apercu} /> : "—"}</div>
+                <div className="sub">{apercuVu ? <>{ampName} · {tc.sub}{regLabel ? <> · {regLabel}</> : ""}</> : !affiche ? t.step1q : (mode === "pieces" ? t.ajoutePiece : t.renseigneSurface)}</div>
+                {apercuVu && <GrandsPostes apercu={apercu} />}
               </div>
               <div className="btns" data-visite="rapide-actions">
-                <button type="button" className="cta" onClick={enregistrer} disabled={saving}>{tc.cta}</button>
+                <button type="button" className="ghost" onClick={affiner}>{libAffiner}</button>
+                <button type="button" className="cta" onClick={enregistrer} disabled={saving}>{saving ? t.enregistrement : tc.cta}</button>
               </div>
               {erreur && <div className="err" id={ID_ERREUR} role="alert">{erreur}</div>}
             </>

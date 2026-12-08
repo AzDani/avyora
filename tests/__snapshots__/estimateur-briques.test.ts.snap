@@ -114,6 +114,8 @@ exports[`Briques de l'estimateur — rendu figé > RAPIDE_CSS (déplacé tel que
 .av-rapide-live .lbl{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-300);font-weight:600}
 .av-rapide-live .big{font-family:var(--font-geist-mono),monospace;font-variant-numeric:tabular-nums;font-weight:600;font-size:23px;line-height:1.15;color:#fff;margin-top:2px}
 .av-rapide-live .sub{font-size:11.5px;color:#c9c5ee;margin-top:2px}
+.av-rapide-live .postes-apercu{font-size:11.5px;color:#a9a4dd;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+@media (max-width:640px){.av-rapide-live .postes-apercu{display:none}}
 .av-rapide-live .btns{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
 .av-rapide-live .cta{font-family:var(--font-geist-sans);font-weight:600;font-size:13.5px;background:#fff;color:var(--nuit);border:0;border-radius:999px;padding:11px 18px;cursor:pointer;white-space:nowrap;transition:transform .18s var(--ease)}
 .av-rapide-live .cta:hover{transform:translateY(-2px)}

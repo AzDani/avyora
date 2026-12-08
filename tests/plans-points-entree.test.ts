@@ -287,11 +287,11 @@ describe("C9 · écran de choix : le bandeau « Partir de mon plan »", () => {
         expect(n).not.toContain("propill");
         expect(n).toContain('class="plan-partir"');
       }
-      /* sans compte : l'éditeur en demande un (12/11/2026) ; l'inscription, qui ramène au Plan final, et le bouton le dit */
+      /* sans compte (08/12/2026) : l'éditeur directement (sans prix), le bouton le dit */
       const anonyme = await b(false, "neuf", false);
-      expect(anonyme).toContain(`href="/inscription?next=%2Fplan%3Ftype%3Dfinal&amp;source=choix-plan"`);
+      expect(anonyme).toContain(`href="/plan?type=final"`);
       expect(anonyme).toContain(`>${echap(dictPlans(locale).hub.creer)} →</a>`);
-      expect(anonyme).not.toMatch(/href="\/plan[?"]/);
+      expect(anonyme).not.toContain("/inscription");
       expect(anonyme).toContain(echap(t.neufTexte));
       expect(anonyme).toContain('class="plan-partir"');
       const pro = await b(true, "reno");
@@ -393,17 +393,17 @@ describe("C9 · /estimation-construction-maison", () => {
     }
   });
 
-  it("sans compte : « Dessine ta maison avec un compte gratuit », vers l'inscription qui ramène au Plan final", async () => {
+  it("sans compte : « Dessine ta maison », directement vers le Plan final", async () => {
     for (const locale of LOCALES) {
       const t = dictPlans(locale).neuf;
       const avant = await neufPage(false, locale);
       const apres = await neufPage(true, locale);
       const ligne = apres.match(LIGNE)?.[0] ?? "";
-      expect(ligne).toContain(`href="/inscription?next=%2Fplan%3Ftype%3Dfinal&amp;source=construction"`);
-      expect(ligne).not.toMatch(/href="\/plan[?"]/);
+      expect(ligne).toContain(`href="/plan?type=final"`);
+      expect(ligne).not.toContain("/inscription");
       expect(ligne).toContain(echap(t.lien));
       expect(ligne).toContain(echap(t.apresAnonyme));
-      expect(t.apresAnonyme).toMatch(locale === "fr" ? /avec un compte gratuit/ : /with a free account/);
+      expect(t.apresAnonyme).toBe(t.apres);
       expect(retirerUne(apres, LIGNE)).toBe(avant);
     }
   });

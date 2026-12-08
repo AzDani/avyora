@@ -58,6 +58,7 @@ import { suivre } from "@/lib/track";
 import { conversionEstimation } from "@/lib/gtag";
 import { useT, useLocale } from "@/components/i18n/LangProvider";
 import { dictCompteEstimation } from "@/lib/i18n/compte-estimation";
+import { FourchetteApercu, GrandsPostes } from "@/components/estimateur/Apercu";
 import { dictNeuf } from "@/lib/i18n/neuf";
 import Stepper from "@/components/Stepper";
 import { CountUpNf as CountUp } from "@/components/estimateur/CountUp";
@@ -309,6 +310,9 @@ export default function EstimateurRapideNeuf({
   const valid = affiche && R.surface >= 30;
   /** Les montants de la barre : une saisie valide ET leur réponse arrivée (sinon « — », jamais un total nul). */
   const chiffre = valid && !!montants;
+  /** Sans compte (08/12/2026) : la fourchette arrondie et les grands postes, calculés par le serveur. */
+  const apercu = res?.apercu ?? null;
+  const apercuVu = valid && !!apercu;
   const lo = Math.round((tot.ttc * 0.85) / 100) * 100;
   const hi = Math.round((tot.ttc * 1.15) / 100) * 100;
   const m2 = chiffre && surface > 0 ? Math.round(tot.ttc / surface) : 0;
@@ -401,6 +405,8 @@ export default function EstimateurRapideNeuf({
     // Bêta, anonyme : l'inscription d'abord ; le lien de l'e-mail le ramène au détaillé, qui reprend cette maison
     // (`?reprise=1` lit le brouillon `avyora-neuf-v1` que `saveDraft` vient de ranger).
     router.push(isPro ? "/projets/nouveau/construction?new=1"
+      // Depuis le 08/12/2026, le détaillé s'ouvre sans compte pendant la bêta : un anonyme y va directement.
+      : versInscription && !connecte ? "/projets/nouveau/construction?reprise=1"
       : versInscription ? lienInscriptionBeta("/projets/nouveau/construction?reprise=1", "affiner-neuf")
       : "/tarifs?source=affiner-neuf");
   }
@@ -617,7 +623,7 @@ export default function EstimateurRapideNeuf({
           </details>
         )}
 
-        <p className="intro">{isPro ? s.intro : s.introGratuit}</p>
+        <p className="intro">{verrouCompte ? tc.intro : isPro ? s.intro : s.introGratuit}</p>
       </div>
 
       {/* Sans chiffre, la barre ne colle pas au bas d'un téléphone : elle y cachait le code postal (n° 71). */}
@@ -627,8 +633,9 @@ export default function EstimateurRapideNeuf({
             <div className="lbl">{s.liveLabel}</div>
             {verrouCompte ? (
               <>
-                <div className="big">{valid ? tc.pret : "—"}</div>
-                <div className="sub">{valid ? tc.sub : !affiche ? s.attente : s.errSurface}</div>
+                <div className="big">{apercuVu ? <FourchetteApercu apercu={apercu} /> : "—"}</div>
+                <div className="sub">{apercuVu ? <>{tc.sub}{regLabel ? <> · {regLabel}</> : ""}</> : !affiche ? s.attente : s.errSurface}</div>
+                {apercuVu && <GrandsPostes apercu={apercu} />}
               </>
             ) : (
               <>
@@ -639,7 +646,10 @@ export default function EstimateurRapideNeuf({
           </div>
           <div className="btns" data-visite="neuf-actions">
             {verrouCompte ? (
-              <button type="button" className="cta" onClick={enregistrer} disabled={saving}>{tc.cta}</button>
+              <>
+                <button type="button" className="ghost" onClick={affiner}>{s.affinerPro}</button>
+                <button type="button" className="cta" onClick={enregistrer} disabled={saving}>{saving ? s.enregistrement : tc.cta}</button>
+              </>
             ) : (
               <>
                 <button type="button" className="ghost" onClick={affiner}>{isPro ? s.affiner : s.affinerPro}</button>

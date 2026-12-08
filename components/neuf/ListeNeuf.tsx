@@ -21,7 +21,7 @@
  * Les clés `key(lot, nom)` ne changent pas. Aucun montant écrit ici : tout vient du moteur (`htParCle`).
  */
 import { Fragment, type ReactNode } from "react";
-import { fmt, CustomLines } from "@/components/estimateur/partage";
+import { fmt, CustomLines, prixMasques } from "@/components/estimateur/partage";
 import { ListeLots, TitrePhase, BlocLot, LignesLot, SousEtape, LigneChoix, SelecteurChoix, type OutilsListe } from "@/components/estimateur/ListeLots";
 import { useLocale } from "@/components/i18n/LangProvider";
 import { dictNeuf } from "@/lib/i18n/neuf";
@@ -125,7 +125,7 @@ export function ListeNeuf(props: PropsCommunes & { custom: CustomLine[]; outils:
     return (
       <BlocLot key={c} ouvert={ouvert} notes={traduire(notes.entete)} labelInfo={dl.liste.infoNote} entete={{
         icone: ICON[c] || "•", nom: catT(locale, "corps", c), cnt, ouvert, onBascule: () => onBascule(c),
-        montant: cnt > 0 ? fmt(amt, locale) + " " + (enHT(ctx) ? dl.liste.ht : dictTva(locale).reglages.ttc) : "",
+        montant: cnt > 0 && !prixMasques() ? fmt(amt, locale) + " " + (enHT(ctx) ? dl.liste.ht : dictTva(locale).reglages.ttc) : "",
       }}>
         {elements.map((e) => {
           if (e.type === "etape") return <SousEtape key={"e-" + e.phase} notes={traduire(notes.etapes[e.phase] ?? [])} labelInfo={dl.liste.infoNote}>{sousTitreEtapeNeuf(e.phase)?.[locale] ?? catT(locale, "phases", e.phase)}</SousEtape>;
@@ -184,7 +184,7 @@ export function CarteFraisNeuf(props: PropsCommunes) {
     <div className="frais-c">
       <BlocLot ouvert={ouvert} entete={{
         icone: "🧾", nom: <>{d.fraisT} <span className="acc-sous">· {d.fraisSous}</span></>, cnt: 0, ouvert, onBascule: () => onBascule(CARTE_FRAIS),
-        montant: amt > 0 ? fmt(amt, locale) : "",
+        montant: amt > 0 && !prixMasques() ? fmt(amt, locale) : "",
       }}>
         <div className="lotnote">{d.fraisNote}</div>
         {(seulementCoches ? cochees : postes).map((p) => rangee(p))}

@@ -43,6 +43,8 @@
  * rénovation sur mobile ; le champ en faute signalé par la brique partagée (`useChampEnFaute`).
  */
 import AvecBareme from "@/components/estimateur/AvecBareme";
+import { usePrixMasques } from "@/lib/estimateur/bareme-client";
+import { useApercuDetaille } from "@/components/estimateur/useApercuDetaille";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import NumStepper from "@/components/Stepper";
@@ -105,8 +107,8 @@ const CIBLES_LISTE_VISITE = {
 } as const;
 
 /** Le barème de prix arrive après connexion (27/11/2026) : l'estimateur s'affiche une fois installé (`AvecBareme`). */
-export default function EstimateurNeuf({ initialState, projectId }: { initialState?: Record<string, unknown>; projectId?: string } = {}) {
-  return <AvecBareme hauteur={900}><EstimateurNeufInterne initialState={initialState} projectId={projectId} /></AvecBareme>;
+export default function EstimateurNeuf({ initialState, projectId, anonyme = false }: { initialState?: Record<string, unknown>; projectId?: string; anonyme?: boolean } = {}) {
+  return <AvecBareme hauteur={900} sansCompte={!projectId} anonyme={anonyme && !projectId}><EstimateurNeufInterne initialState={initialState} projectId={projectId} /></AvecBareme>;
 }
 
 function EstimateurNeufInterne({ initialState, projectId }: { initialState?: Record<string, unknown>; projectId?: string } = {}) {
@@ -197,6 +199,9 @@ function EstimateurNeufInterne({ initialState, projectId }: { initialState?: Rec
   const htParCle = useMemo(() => new Map(dv.lignes.map((li) => [li.cle, li.ht])), [dv]);
   // Lignes perso comprises : le même total que la vue devis, la fiche, la liste et le PDF.
   const tot = useMemo(() => totauxAvecPerso(dv.totaux, custom, ctx.aleas), [dv, custom, ctx.aleas]);
+  /** Visiteur sans compte (08/12/2026) : catalogue sans prix, fourchette et grands postes depuis le serveur. */
+  const masque = usePrixMasques();
+  const apercuSC = useApercuDetaille(masque, { ctx, sel, custom });
   const frais = dv.bilan.frais;
   const m2 = ctx.surface > 0 ? totalAffiche(tot, ctx) / ctx.surface : 0;
   const geo = useMemo(() => geometrieNeuf(m), [m]);
@@ -516,7 +521,7 @@ function EstimateurNeufInterne({ initialState, projectId }: { initialState?: Rec
 
       {/* Barre live sticky (la même que la rénovation), avec le prix au m² et les frais */}
       <BarreLive total={totalAffiche(tot, ctx)} budget={budget} vue={view} onVue={setView} onEnregistrer={enregistrer} saving={saving} edition={edition} erreur={erreur}
-        erreurId={ID_ERREUR} className="av-neuf-live"
+        erreurId={ID_ERREUR} className="av-neuf-live" sansCompte={masque ? apercuSC : undefined}
         visite={{ total: "neuf-d-total", jauge: "neuf-d-jauge", devis: "neuf-d-devis", enregistrer: "neuf-d-enregistrer" }}
         m2={<div className="m2"><span className="m2-v">≈ {fmt(m2, locale)}<span className="m2-l"> {d.parM2}</span><span className="m2-c">{d.parM2Court}</span>
           {frais > 0 ? <> <span className="m2-f">· {d.dontFrais} {fmt(frais, locale)}</span></> : null}</span></div>}

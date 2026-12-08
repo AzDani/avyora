@@ -22,6 +22,8 @@
  * ni dans le projet, comme dans le neuf.
  */
 import AvecBareme from "@/components/estimateur/AvecBareme";
+import { usePrixMasques } from "@/lib/estimateur/bareme-client";
+import { useApercuDetaille } from "@/components/estimateur/useApercuDetaille";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import NumStepper from "@/components/Stepper";
@@ -77,9 +79,10 @@ const CIBLES_LISTE_VISITE = {
   choixLigne: ".av-estim .acc.open .trow .choice",
 } as const;
 
-/** Le barème de prix arrive après connexion (27/11/2026) : l'estimateur s'affiche une fois installé (`AvecBareme`). */
-export default function Estimateur({ initialState, projectId }: { initialState?: Record<string, unknown>; projectId?: string } = {}) {
-  return <AvecBareme hauteur={900}><EstimateurInterne initialState={initialState} projectId={projectId} /></AvecBareme>;
+/** Le barème de prix arrive après connexion (27/11/2026) : l'estimateur s'affiche une fois installé (`AvecBareme`).
+ *  Sans compte (08/12/2026) : la structure sans prix, les montants en fourchette depuis le serveur (`useApercuDetaille`). */
+export default function Estimateur({ initialState, projectId, anonyme = false }: { initialState?: Record<string, unknown>; projectId?: string; anonyme?: boolean } = {}) {
+  return <AvecBareme hauteur={900} sansCompte={!projectId} anonyme={anonyme && !projectId}><EstimateurInterne initialState={initialState} projectId={projectId} /></AvecBareme>;
 }
 
 function EstimateurInterne({ initialState, projectId }: { initialState?: Record<string, unknown>; projectId?: string } = {}) {
@@ -159,6 +162,9 @@ function EstimateurInterne({ initialState, projectId }: { initialState?: Record<
   // Lignes perso comprises (D8) : le même total que la vue devis, la fiche, la liste et le PDF.
   const tot = useMemo(() => totauxAvecPerso(totals(CATALOG, ctxR, sel), custom, ctxR.aleas), [ctxR, sel, custom]);
   const reg = regionCoef(codePostal);
+  /** Visiteur sans compte (08/12/2026) : catalogue sans prix, fourchette et grands postes depuis le serveur. */
+  const masque = usePrixMasques();
+  const apercuSC = useApercuDetaille(masque, { ctx: ctxR, sel, custom });
   const locale = useLocale();
   const T = useT();
   const dl = dictDetail(locale), B = dl.bien, R = dl.recap;
@@ -272,7 +278,7 @@ function EstimateurInterne({ initialState, projectId }: { initialState?: Record<
     return (
       <BlocLot key={l.c} ouvert={isOpen} entete={{
         icone: ICON[l.c] || "•", nom: catT(locale, "corps", l.c), cnt, ouvert: isOpen,
-        montant: cnt > 0 ? fmt(lotAffiche(ctxR, sel, l, custom), locale) + " " + (enHT(ctx) ? dl.liste.ht : dictTva(locale).reglages.ttc) : "",
+        montant: cnt > 0 && !masque ? fmt(lotAffiche(ctxR, sel, l, custom), locale) + " " + (enHT(ctx) ? dl.liste.ht : dictTva(locale).reglages.ttc) : "",
         onBascule: () => setOpen((o) => ({ ...o, [l.c]: !o[l.c] })),
       }}>
         {loc && <div className="locnote">{gras(dl.liste.locNote)}</div>}
@@ -429,7 +435,7 @@ function EstimateurInterne({ initialState, projectId }: { initialState?: Record<
         {view === "devis" && <DevisView ctx={ctxR} sel={sel} custom={custom} />}
       </div>
 
-      <BarreLive total={totalAffiche(tot, ctx)} budget={budget} vue={view} onVue={setView} onEnregistrer={enregistrer} saving={saving} edition={edition} erreur={erreur} erreurId={ID_ERREUR} t={enHT(ctx) ? { ...dl.live, ttc: dictTva(locale).total.unite(true) } : dl.live}
+      <BarreLive total={totalAffiche(tot, ctx)} budget={budget} vue={view} onVue={setView} onEnregistrer={enregistrer} saving={saving} edition={edition} erreur={erreur} erreurId={ID_ERREUR} t={enHT(ctx) ? { ...dl.live, ttc: dictTva(locale).total.unite(true) } : dl.live} sansCompte={masque ? apercuSC : undefined}
         visite={{ total: "detail-total", jauge: "detail-jauge", devis: "detail-devis", enregistrer: "detail-enregistrer" }} />
     </>
   );

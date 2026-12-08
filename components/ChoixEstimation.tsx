@@ -42,8 +42,9 @@ export default async function ChoixEstimation({ isPro, nature = "reno", connecte
   const lienTarifs = FEATURES.neuf ? `/tarifs?source=choix-${neuf ? "neuf" : "reno"}` : "/tarifs";
   const beta = betaActive();
   const b = tr.beta;
-  // Pendant la bêta, un non-Pro est un anonyme : on l'envoie créer son compte, pas payer.
-  const lienDetailFree = beta ? lienInscriptionBeta(lienPro, neuf ? "choix-neuf" : "choix-reno") : lienTarifs;
+  // Pendant la bêta, un non-Pro est un anonyme : depuis le 08/12/2026, il entre dans le détaillé SANS COMPTE (fourchette
+  // et grands postes calculés par le serveur) ; le compte se demande à l'enregistrement.
+  const lienDetailFree = beta ? lienPro : lienTarifs;
 
   return (
     <div className="av-choix">
@@ -77,7 +78,7 @@ export default async function ChoixEstimation({ isPro, nature = "reno", connecte
           <ul>
             <Li tone="free">{t.rapideF1}</Li>
             <Li tone="free">{t.rapideF2}</Li>
-            {/* Rénovation : un compte gratuit est demandé pour voir le résultat (26/11/2026), une pièce, plusieurs ou le bien entier ; plusieurs pièces demandent un compte (gratuit pendant la
+            {/* Rénovation : une pièce ou le bien entier sans compte ; plusieurs pièces demandent un compte (gratuit pendant la
                 bêta, Pro après : la puce par défaut ne le précise donc pas). Le neuf garde sa puce. */}
             <Li tone="free">{beta && !neuf ? b.choixRapideF3 : t.rapideF3}</Li>
           </ul>
@@ -119,10 +120,10 @@ export default async function ChoixEstimation({ isPro, nature = "reno", connecte
             </>
           ) : beta ? (
             <>
-              <Link href={lienDetailFree} className="btn btn-pro">{b.creerCompteFleche}</Link>
+              <Link href={lienDetailFree} className="btn btn-pro">{b.choixDetailSansCompte}</Link>
               <p className="foot">
                 <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 1l2 4 4 .5-3 3 .8 4.3L8 11l-3.8 1.8L5 8.5 2 5.5 6 5l2-4Z" fill="var(--color-accent-500)" /></svg>
-                {b.choixFootAnonyme}
+                {b.choixFootSansCompte}
               </p>
             </>
           ) : (
@@ -154,8 +155,8 @@ export default async function ChoixEstimation({ isPro, nature = "reno", connecte
  * (`/plan?type=renovation`) ; rénovation en gratuit → la même phrase, la pastille Pro et `/tarifs?source=choix-plan`
  * (D68 : le Projet rénovation est Pro). L'îlot `PartirDePlan` propose en plus le plan le plus récent du bon type.
  * Bêta gratuite : la pastille « Bêta » et « Créer mon compte gratuit », qui ramène à l'éditeur une fois le compte créé.
- * L'éditeur demande un compte (décision de Dani du 12/11/2026) : sans compte, le Plan final du neuf passe par
- * l'inscription (« Crée ton compte gratuit pour dessiner »), qui ramène à l'éditeur.
+ * On dessine sans compte depuis le 08/12/2026 (décision de Dani) : sans compte, le Plan final du neuf mène droit à
+ * l'éditeur ; le compte gratuit sert à enregistrer.
  */
 function BandeauPlan({ neuf, isPro, connecte, locale, beta = false }: { neuf: boolean; isPro: boolean; connecte: boolean; locale: Locale; beta?: boolean }) {
   const t = dictPlans(locale).choix;
@@ -180,8 +181,8 @@ function BandeauPlan({ neuf, isPro, connecte, locale, beta = false }: { neuf: bo
       </div>
       {/* Vers l'éditeur : une balise <a> (pas de préchargement de /plan, une autre application de 1,3 Mo) ; vers Tarifs : Link. */}
       {ouvert && !connecte ? (
-        /* Sans compte (le neuf : un Plan final est ouvert à tous les inscrits) : l'inscription, puis l'éditeur. */
-        <a href={lienInscriptionBeta("/plan?type=final", "choix-plan")} className="btn btn-outline plan-go" {...clicPlan("choix")}>
+        /* Sans compte (le neuf) : l'éditeur directement, depuis le 08/12/2026 (sans prix ; un compte pour enregistrer). */
+        <a href="/plan?type=final" className="btn btn-outline plan-go" {...clicPlan("choix")}>
           {`${dictPlans(locale).hub.creer} →`}
         </a>
       ) : ouvert ? (

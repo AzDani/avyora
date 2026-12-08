@@ -1389,7 +1389,7 @@ describe("proxy : une arrivée « à vérifier » ramène toute page à /auth/ve
   });
 });
 
-describe("proxy : l'éditeur de plan demande un compte (décision du 12/11/2026)", () => {
+describe("proxy : l'éditeur de plan s'ouvre sans compte, SANS PRIX (décision du 08/12/2026, remplace celle du 12/11)", () => {
   afterEach(() => {
     vi.doUnmock("@supabase/ssr");
     vi.doUnmock("@/lib/features");
@@ -1410,16 +1410,22 @@ describe("proxy : l'éditeur de plan demande un compte (décision du 12/11/2026)
   const ou = async (url: string, o: { user?: unknown; plans?: boolean; methode?: string } = {}) => (await passer(url, o)).headers.get("location");
   const CAMILLE = { id: "u1", email: "camille@exemple.fr" };
 
-  it("sans session : /plan mène à l'inscription, l'adresse voulue EN ENTIER dans `next`, source « plan »", async () => {
-    expect(await ou("https://getavyora.fr/plan")).toBe("https://getavyora.fr/inscription?next=%2Fplan&source=plan");
-    expect(await ou("https://getavyora.fr/plan?type=final")).toBe("https://getavyora.fr/inscription?next=%2Fplan%3Ftype%3Dfinal&source=plan");
-    expect(await ou("https://getavyora.fr/plan", { methode: "HEAD" })).toBe("https://getavyora.fr/inscription?next=%2Fplan&source=plan");
-    const r = await passer("https://getavyora.fr/plan?type=renovation");
-    expect(r.status).toBe(307);
-    // Le retour : /inscription revérifie `next` (un chemin relatif seulement) et le rend tel quel à l'éditeur.
-    const next = new URL(r.headers.get("location")!).searchParams.get("next") ?? undefined;
-    expect(cheminInterne(next)).toBe("/plan?type=renovation");
-    expect(lireSourceBeta(new URL(r.headers.get("location")!).searchParams.get("source"))).toBe("plan");
+  it("sans session : /plan sert l'éditeur sans prix (/plan/libre, réécriture : l'adresse reste /plan, paramètres gardés)", async () => {
+    for (const [u, cible] of [
+      ["https://getavyora.fr/plan", "https://getavyora.fr/plan/libre"],
+      ["https://getavyora.fr/plan?type=final", "https://getavyora.fr/plan/libre?type=final"],
+    ] as const) {
+      const r = await passer(u);
+      expect(r.headers.get("location"), u).toBeNull();
+      expect(r.headers.get("x-middleware-rewrite"), u).toBe(cible);
+    }
+    expect((await passer("https://getavyora.fr/plan", { methode: "HEAD" })).headers.get("x-middleware-rewrite")).toBe("https://getavyora.fr/plan/libre");
+  });
+
+  it("connecté, /plan/libre renvoie au vrai éditeur (/plan)", async () => {
+    expect(await ou("https://getavyora.fr/plan/libre?type=final", { user: CAMILLE })).toBe("https://getavyora.fr/plan?type=final");
+    // Sans session, /plan/libre est servi tel quel.
+    expect(await ou("https://getavyora.fr/plan/libre")).toBeNull();
   });
 
   it("sans session, un plan ou un projet DU COMPTE (`?id=`, `?projet=`) : la connexion, l'adresse voulue en entier", async () => {
@@ -1432,11 +1438,10 @@ describe("proxy : l'éditeur de plan demande un compte (décision du 12/11/2026)
     expect(cheminInterne(next)).toBe("/plan?id=1f0e&projet=p2");
   });
 
-  it("un `next` glissé dans l'adresse de l'éditeur fait partie de l'intention, il ne la remplace pas", async () => {
-    const loc = await ou("https://getavyora.fr/plan?next=%2F%2Fevil.com");
-    const next = new URL(loc!).searchParams.get("next") ?? undefined;
-    expect(next).toBe("/plan?next=%2F%2Fevil.com");
-    expect(cheminInterne(next)).toBe("/plan?next=%2F%2Fevil.com");
+  it("un `next` glissé dans l'adresse de l'éditeur ne détourne rien (aucune redirection)", async () => {
+    const r = await passer("https://getavyora.fr/plan?next=%2F%2Fevil.com");
+    expect(r.headers.get("location")).toBeNull();
+    expect(r.headers.get("x-middleware-rewrite")).toBe("https://getavyora.fr/plan/libre?next=%2F%2Fevil.com");
   });
 
   it("connecté : /plan est servi, rien ne change", async () => {
@@ -1463,6 +1468,7 @@ describe("proxy : l'éditeur de plan demande un compte (décision du 12/11/2026)
 
   it("interrupteur des plans éteint : pas de détour (la route répond 404 d'elle-même)", async () => {
     expect(await ou("https://getavyora.fr/plan", { plans: false })).toBeNull();
+    expect((await passer("https://getavyora.fr/plan", { plans: false })).headers.get("x-middleware-rewrite")).toBeNull();
   });
 });
 

@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import EstimateurNeuf from "@/components/neuf/EstimateurNeuf";
 import { getUser, estPro } from "@/lib/auth";
-import { betaActive, lienInscriptionBeta } from "@/lib/beta";
+import { betaActive } from "@/lib/beta";
 import { getLocale } from "@/lib/i18n/server";
 import { META_EN, metaSelonLangue } from "@/lib/i18n/meta";
 import { dictNeuf } from "@/lib/i18n/neuf";
@@ -26,9 +26,11 @@ export const dynamic = "force-dynamic";
  */
 export default async function NouveauProjetConstruction() {
   if (!FEATURES.neuf) notFound();
+  // 08/12/2026 (décision de Dani) : pendant la bêta, ouvert SANS COMPTE (fourchette arrondie et grands postes calculés
+  // par le serveur, le compte gratuit à l'enregistrement). Hors bêta : la garde d'avant.
   const user = await getUser();
-  if (!user) redirect(betaActive() ? lienInscriptionBeta("/projets/nouveau/construction?reprise=1", "construction") : "/tarifs");
-  if (!estPro(user)) redirect("/tarifs");
+  if (!user && !betaActive()) redirect("/tarifs");
+  if (user && !estPro(user)) redirect("/tarifs");
   const d = dictNeuf(await getLocale()).detail;
 
   return (
@@ -38,7 +40,7 @@ export default async function NouveauProjetConstruction() {
         <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-ink">{d.pageTitre}</h1>
         <p className="mt-1.5 text-[15px] text-muted">{d.pageSous}</p>
       </header>
-      <EstimateurNeuf />
+      <EstimateurNeuf anonyme={!user} />
     </div>
   );
 }

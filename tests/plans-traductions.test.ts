@@ -75,20 +75,19 @@ describe("C5 · lib/i18n/plans.ts", () => {
     expect(cites).toContain(en.rappel.texte);
   });
 
-  it("l'éditeur demande un compte (12/11/2026) : aucun texte des plans ne promet de dessiner sans compte (FR, EN)", () => {
-    const SANS_COMPTE = /sans compte|sans inscription|sans t[’']inscrire|avec ou sans compte|no account|no sign-?up|without an account|with or without an account/i;
-    for (const d of [fr, en]) {
-      const tous = [...textes(d), ...Object.values(d.vitrineBeta.faqGratuit("31 décembre 2026", 30))];
-      expect(tous.filter((s) => SANS_COMPTE.test(s))).toEqual([]);
-    }
-    /* l'appel d'un visiteur sans compte dit le compte ; celui d'une personne connectée ouvre l'éditeur */
-    expect(fr.hub.creer).toBe("Crée ton compte gratuit pour dessiner");
-    expect(en.hub.creer).toBe("Create your free account to start drawing");
+  it("on dessine sans compte, il en faut un pour enregistrer (08/12/2026, remplace la règle du 12/11)", () => {
+    /* l'appel d'un visiteur sans compte ouvre l'éditeur ; celui d'une personne connectée aussi */
+    expect(fr.hub.creer).toBe("Dessiner mon plan, gratuit");
+    expect(en.hub.creer).toBe("Draw my plan, free");
     expect(fr.hub.ouvrirEditeur).toBe("Ouvrir l'éditeur");
     expect(en.hub.ouvrirEditeur).toBe("Open the editor");
-    /* un ancien brouillon sans compte : on le retrouve en créant son compte */
-    expect(fr.hub.garder).toBe("Crée ton compte pour le retrouver");
-    expect(en.hub.garder).toBe("Create your account to get it back");
+    /* la FAQ dit les deux : dessin sans compte, enregistrement avec un compte */
+    const faq = fr.vitrineBeta.faqGratuit("31 décembre 2026", 30).r;
+    expect(faq).toMatch(/sans compte/);
+    expect(faq).toMatch(/compte gratuit enregistre/);
+    /* un ancien brouillon sans compte : on le garde en créant son compte */
+    expect(fr.hub.garder).toBe("Garde-le dans ton compte");
+    expect(en.hub.garder).toBe("Keep it in your account");
   });
 
   it("la mention « éditeur en français » n'existe qu'en anglais", () => {

@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { COOKIE_VERIFIER, optionsMarque, verificationEnAttente } from "@/lib/auth-verifier";
-import { lienInscriptionBeta } from "@/lib/beta";
 import { FEATURES } from "@/lib/features";
 
 /**
@@ -89,11 +88,23 @@ export async function proxy(request: NextRequest) {
   // plans », la fiche d'un projet, un favori) : la personne a déjà un compte, sa session est tombée. Elle part à
   // /connexion (même intention dans `next`), comme le « Connecte-toi pour ouvrir ce plan » de l'éditeur avant, et non
   // vers « Crée ton compte ». /connexion propose « Pas encore de compte ? » avec la même intention.
+  // 08/12/2026 (décision de Dani, remplace celle du 12/11) : on DESSINE SANS COMPTE, il faut un compte pour enregistrer.
+  // Un visiteur sans session reçoit l'éditeur SANS PRIX (/plan/libre, réécriture : l'adresse reste /plan) ; son plan vit
+  // dans ce navigateur, « Enregistrer » le mène à l'inscription et le plan est repris après (drapeau avyora-plan-claim).
+  // `?id=` / `?projet=` (un plan rangé dans un compte) : la connexion, comme avant.
   if (pathname === "/plan" && !user && FEATURES.plans) {
     const voulu = pathname + request.nextUrl.search;
     const duCompte = request.nextUrl.searchParams.has("id") || request.nextUrl.searchParams.has("projet");
-    const cible = duCompte ? `/connexion?next=${encodeURIComponent(voulu)}` : lienInscriptionBeta(voulu, "plan");
-    return NextResponse.redirect(new URL(cible, request.url));
+    if (duCompte) return NextResponse.redirect(new URL(`/connexion?next=${encodeURIComponent(voulu)}`, request.url));
+    const cible = request.nextUrl.clone();
+    cible.pathname = "/plan/libre";
+    return NextResponse.rewrite(cible);
+  }
+  // L'éditeur sans prix n'a pas d'adresse à lui : connecté, on y arrive par /plan (le vrai éditeur).
+  if (pathname === "/plan/libre" && user) {
+    const cible = request.nextUrl.clone();
+    cible.pathname = "/plan";
+    return NextResponse.redirect(cible);
   }
 
   // ── Arrivée à vérifier (lib/auth-verifier.ts) ──

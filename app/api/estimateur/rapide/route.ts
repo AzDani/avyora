@@ -7,7 +7,7 @@ import { refusOrigine } from "@/lib/validation";
 /**
  * L'estimation RAPIDE (rénovation et neuf), calculée ici et non plus dans le navigateur (27/11/2026) : le formulaire
  * envoie ses réponses, il reçoit ce qu'il affiche. Publique (le formulaire l'est), mais sans compte la réponse ne
- * porte AUCUN montant (le résultat se voit avec un compte, décision de Dani du 26/11/2026) : seulement le preset à
+ * porte qu'un APERÇU (fourchette arrondie, grands postes en %, décision de Dani du 08/12/2026), le preset à
  * ranger (postes et quantités, sans prix) et les % d'économie des cartes. Détail des droits : `rapide-serveur.ts`.
  *
  * Entrées validées (zod, bornes du formulaire) ; plafond `rapide` (240 / min) par compte, sinon par IP.

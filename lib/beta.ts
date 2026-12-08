@@ -174,13 +174,15 @@ export function lienInscriptionBeta(next: string | undefined, source: SourceBeta
 }
 
 /**
- * Un lien vers l'éditeur de plan (`/plan`, `/plan?type=final`…), qui demande un compte (décision de Dani du 12/11/2026) :
- * tel quel pour une personne connectée ; pour un visiteur sans compte, l'inscription, qui le ramène à l'éditeur une fois
- * son compte créé (`next`). Le proxy renvoie de toute façon un visiteur sans session de /plan vers l'inscription (source
- * `plan`) : ce lien lui évite le détour, et dit d'où il vient.
+ * Un lien vers l'éditeur de plan (`/plan`, `/plan?type=final`…). Du 12/11 au 08/12/2026, un visiteur sans compte passait
+ * par l'inscription ; depuis le 08/12/2026, l'éditeur s'ouvre sans compte (sans prix, `/plan/libre`), le lien est le même
+ * pour tous.
  */
 export function lienEditeurPlan(cible: string, connecte: boolean, source: SourceBeta): string {
-  return connecte ? cible : lienInscriptionBeta(cible, source);
+  /* 08/12/2026 (décision de Dani, remplace celle du 12/11) : l'éditeur s'ouvre SANS COMPTE (le compte sert à
+     enregistrer) ; le lien mène donc à l'éditeur dans les deux cas. Signature gardée pour les appelants. */
+  void connecte; void source;
+  return cible;
 }
 
 /* ─── L'éditeur de plan ──────────────────────────────────────────────────────── */

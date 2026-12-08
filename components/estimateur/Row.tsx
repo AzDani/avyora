@@ -20,7 +20,7 @@ import { tauxAuto, raisonTaux, alerteTaux, retouchee, enHT, montant, TAUX_TVA } 
 import { dictTva } from "@/lib/i18n/tva";
 import { dictNeufCommun } from "@/lib/i18n/neuf-commun";
 import { dictDetail } from "@/lib/i18n/detail";
-import { BoutonInfo, ChoicePrice, TexteInfo, fmt, isUrl } from "./partage";
+import { BoutonInfo, ChoicePrice, TexteInfo, fmt, isUrl, prixMasques } from "./partage";
 import { nombre, pourcent } from "@/lib/i18n/nombres";
 
 export function Row({ l, t, ctx, sel, loc, onCheck, onChoice, onAuto, onQty, onMat, onVit, onMot, onTai, onVar, onNote, onPu, onPm, onTaux, onBase, onRevenir, badge, proRaison, choix }: {
@@ -114,7 +114,7 @@ export function Row({ l, t, ctx, sel, loc, onCheck, onChoice, onAuto, onQty, onM
             />
           ) : (
             <>
-              <span className="puval" title={L.prixDblClic} onDoubleClick={() => setPuEdit(true)}>{fmt(puv, locale) + uSuffix}</span>
+              {!prixMasques() && <span className="puval" title={L.prixDblClic} onDoubleClick={() => setPuEdit(true)}>{fmt(puv, locale) + uSuffix}</span>}
               {puEdited && <span className="pubadge">{L.perso}</span>}
               {puEdited && <button type="button" className="pureset" title={L.prixReset} onClick={() => onPu(null)}>↺</button>}
             </>

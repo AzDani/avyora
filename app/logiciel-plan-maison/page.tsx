@@ -78,10 +78,10 @@ function Coche({ pro = false }: { pro?: boolean }) {
  * La vitrine de l'éditeur de plan, et le hub « Mes plans » (C5, contenu C9). Derrière `FEATURES.plans` :
  * interrupteur éteint → 404.
  *
- * La page reste PUBLIQUE (référencement, publicité) ; l'éditeur, lui, demande un compte (décision de Dani du
- * 12/11/2026 : le proxy renvoie un visiteur sans session de /plan vers l'inscription). La page ne lit que la PRÉSENCE
- * d'une session (`getUser`, déjà lu par l'en-tête dans la même requête) pour ses appels à l'action : sans compte (et donc
- * pour Google), « Crée ton compte gratuit pour dessiner » vers l'inscription, qui ramène à l'éditeur ; connecté,
+ * La page reste PUBLIQUE (référencement, publicité). Depuis le 08/12/2026 (décision de Dani), on dessine sans compte
+ * (le proxy sert à un visiteur sans session l'éditeur SANS PRIX, `/plan/libre`) et il faut un compte gratuit pour
+ * enregistrer. La page ne lit que la PRÉSENCE d'une session (`getUser`) pour ses appels à l'action : sans compte (et donc
+ * pour Google), « Dessiner mon plan, gratuit » vers /plan ; connecté,
  * « Ouvrir l'éditeur » vers /plan. Le reste du contenu est le même pour tous. Ce qui dépend de la personne (ses plans
  * du compte, ou ceux de ce navigateur) vit dans l'îlot client `TesPlans`, en tête, à hauteur réservée. Le reste ne dit
  * que ce que l'éditeur sait faire ; les colonnes Gratuit / Pro reprennent les mots de l'éditeur (`DROITS`,
@@ -119,7 +119,7 @@ export default async function LogicielPlanMaison() {
         description: DESCRIPTION,
         screenshot: `${siteUrl}/plans/maison-2d.png`,
         /* gratuit, avec un compte (l'éditeur en demande un depuis le 12/11/2026) */
-        offers: { "@type": "Offer", price: "0", priceCurrency: "EUR", description: "Gratuit, avec un compte" },
+        offers: { "@type": "Offer", price: "0", priceCurrency: "EUR", description: "Gratuit, sans compte pour dessiner ; un compte gratuit pour enregistrer" },
         publisher: { "@id": `${siteUrl}/#organization` },
       },
       {
@@ -270,7 +270,7 @@ export default async function LogicielPlanMaison() {
                 tout est déjà inclus : l'éditeur directement. */}
             {beta ? (
               <a href={lienEditeurPlan("/plan", connecte, "vitrine-plan")} className="btn btn-outline mt-5 max-w-full whitespace-normal py-2.5 text-center leading-snug">
-                {connecte ? d.hub.ouvrirEditeur : vb.offresVoir}
+                {connecte ? d.hub.ouvrirEditeur : d.hub.creer}
               </a>
             ) : (
               <Link href="/tarifs?source=editeur-plan" className="btn btn-outline mt-5 py-2.5">

@@ -112,6 +112,14 @@ const nextConfig: NextConfig = {
           { key: "X-Robots-Tag", value: "noindex" },
         ],
       },
+      /* Le même éditeur, sans prix, pour un visiteur sans compte (08/12/2026, réécrit depuis /plan par le proxy). */
+      {
+        source: "/plan/libre",
+        headers: [
+          { key: "Content-Security-Policy", value: cspEditeur },
+          { key: "X-Robots-Tag", value: "noindex" },
+        ],
+      },
       /* Le même éditeur, en lecture seule pour l'admin : même CSP. */
       {
         source: "/admin/plans/editeur",

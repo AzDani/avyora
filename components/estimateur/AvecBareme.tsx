@@ -14,8 +14,10 @@ const TXT = {
  * n'est plus dans le JavaScript public, il arrive après connexion. Les écrans enfants calculent ensuite sur place,
  * exactement comme avant. Pendant le chargement (une fois par page ouverte), un encart de la hauteur voulue.
  */
-export default function AvecBareme({ children, hauteur = 420 }: { children: ReactNode; hauteur?: number }) {
-  const { etat, reessayer } = useBareme();
+export default function AvecBareme({ children, hauteur = 420, sansCompte = false, anonyme = false }: { children: ReactNode; hauteur?: number; sansCompte?: boolean; anonyme?: boolean }) {
+  /* `sansCompte` (estimateurs détaillés, 08/12/2026) : un visiteur sans compte reçoit la structure SANS PRIX ; l'écran
+     lit `usePrixMasques()` et demande ses montants au serveur (aperçu). */
+  const { etat, reessayer } = useBareme({ sansCompte, anonyme });
   const t = TXT[useLocale() === "en" ? "en" : "fr"];
   if (etat === "pret") return <>{children}</>;
   return (

@@ -13,10 +13,15 @@ import { dictDetail } from "@/lib/i18n/detail";
 import { prixHTPerso, type CustomLine } from "@/lib/estimateur";
 import { dictTva } from "@/lib/i18n/tva";
 import { euros } from "@/lib/i18n/nombres";
+import { catalogueMasque } from "@/lib/estimateur/catalogue-neuf";
 
 /** Un montant arrondi à l'euro, dans la langue de la page (N14) : « 92 000 € » en français (le format
  *  d'avant), « 92,000 € » en anglais. */
-export const fmt = (n: number, locale: string = "fr"): string => euros(locale, n);
+/** Un montant. Catalogue SANS PRIX installé (visiteur sans compte sur un détaillé, 08/12/2026) : un cadenas, jamais
+ *  le zéro du catalogue vide (les vrais montants passent par l'aperçu du serveur). */
+export const fmt = (n: number, locale: string = "fr"): string => (catalogueMasque() ? "🔒" : euros(locale, n));
+/** Les prix sont-ils masqués (catalogue sans prix) ? */
+export const prixMasques = (): boolean => catalogueMasque();
 
 /** Un texte du dictionnaire avec ses passages en gras (`**…**`) : `<b>` autour de chacun. */
 export function gras(s: string): ReactNode {

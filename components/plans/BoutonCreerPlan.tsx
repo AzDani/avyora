@@ -8,9 +8,9 @@ import { clicPlan } from "@/lib/plans/mesure";
 import { lienEditeurPlan } from "@/lib/beta";
 
 /**
- * L'appel du bas de la vitrine (C9). Au serveur (et sur ordinateur ou tablette) : l'éditeur demande un compte
- * (décision de Dani du 12/11/2026), donc « Crée ton compte gratuit pour dessiner » vers l'inscription (retour à
- * l'éditeur) pour un visiteur sans compte, « Ouvrir l'éditeur » vers `/plan` pour une personne connectée. Au
+ * L'appel du bas de la vitrine (C9). Au serveur (et sur ordinateur ou tablette) : on dessine sans compte (décision
+ * de Dani du 08/12/2026), donc « Dessiner mon plan, gratuit » vers `/plan` pour un visiteur sans compte, « Ouvrir
+ * l'éditeur » vers `/plan` pour une personne connectée. Au
  * téléphone, où l'on ne dessine pas, il devient « M'envoyer le lien », comme l'îlot « Tes plans ».
  */
 export default function BoutonCreerPlan({ connecte }: { connecte: boolean }) {

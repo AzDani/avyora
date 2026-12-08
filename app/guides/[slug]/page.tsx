@@ -1166,7 +1166,7 @@ function BodyPlan() {
       <h3>Avec un logiciel</h3>
       <p>
         Un logiciel fait les calculs à ta place. Dans{" "}
-        <Link href="/logiciel-plan-maison" {...clicPlan("guide")}>l&apos;éditeur de plan AVYORA</Link>, gratuit avec un compte, tu traces
+        <Link href="/logiciel-plan-maison" {...clicPlan("guide")}>l&apos;éditeur de plan AVYORA</Link>, gratuit et sans compte, tu traces
         le contour puis les cloisons, chacune à son épaisseur ; chaque pièce se ferme toute seule et affiche sa
         surface. Portes et fenêtres s&apos;aimantent aux murs, et les cotes se lisent directement sur le plan. Tu as
         déjà un plan sur papier ou en image ? Importe-le en calque, cale son échelle et décalque les murs.
@@ -1214,7 +1214,7 @@ function BodyPlan() {
 function faqPlan() {
   return [
     { q: "Comment faire le plan de sa maison soi-même ?", a: "Fais un croquis à main levée, mesure chaque mur pièce par pièce avec ses diagonales, relève l'épaisseur des murs et la position des ouvertures, puis dessine le tout à l'échelle, sur papier ou avec un logiciel de plan gratuit." },
-    { q: "Quel logiciel pour faire un plan de maison gratuit ?", a: "L'éditeur de plan AVYORA est gratuit avec un compte et s'ouvre dans le navigateur, sans installation : murs, pièces avec leur surface, portes, fenêtres et cotes, en 2D." },
+    { q: "Quel logiciel pour faire un plan de maison gratuit ?", a: "L'éditeur de plan AVYORA est gratuit, sans compte pour dessiner, et s'ouvre dans le navigateur, sans installation : murs, pièces avec leur surface, portes, fenêtres et cotes, en 2D." },
     { q: "Quelle échelle choisir pour un plan de maison ?", a: "Le 1/50 (1 cm pour 50 cm) pour une pièce ou un petit logement, le 1/100 (1 cm pour 1 m) pour une maison entière sur une feuille. Un logiciel, lui, travaille en vraies dimensions." },
     { q: "Ce plan suffit-il pour un permis de construire ?", a: "Non. Un permis de construire demande des pièces graphiques normées (plan de situation, plan de masse, coupe, façades). Un plan 2D d'aménagement sert à concevoir, à comparer des devis et à chiffrer." },
   ];

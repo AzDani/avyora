@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import Estimateur from "@/components/Estimateur";
 import { getUser, estPro } from "@/lib/auth";
-import { betaActive, lienInscriptionBeta } from "@/lib/beta";
+import { betaActive } from "@/lib/beta";
 import { getLocale } from "@/lib/i18n/server";
 import { META_EN, metaSelonLangue } from "@/lib/i18n/meta";
 import { dictDetail } from "@/lib/i18n/detail";
@@ -28,10 +28,14 @@ export const dynamic = "force-dynamic";
 //
 // BÊTA GRATUITE (lib/beta.ts) : tout connecté est Pro ; un anonyme va créer son compte gratuit, et
 // revient ICI une fois son adresse confirmée (le lien de l'e-mail le ramène à `next`).
+//
+// 08/12/2026 (décision de Dani) : pendant la bêta, le détaillé s'OUVRE SANS COMPTE. Le visiteur remplit tout, voit une
+// fourchette arrondie et ses grands postes (calculés par le serveur, aucun prix de ligne), et le compte gratuit se
+// demande à l'enregistrement (brouillon + réclamation, comme avant). Hors bêta : la garde d'avant.
 export default async function NouveauProjetDetaille() {
   const user = await getUser();
-  if (!user) redirect(betaActive() ? lienInscriptionBeta("/projets/nouveau/detaille", "detaille") : "/tarifs");
-  if (!estPro(user)) redirect("/tarifs");
+  if (!user && !betaActive()) redirect("/tarifs");
+  if (user && !estPro(user)) redirect("/tarifs");
   const t = dictDetail(await getLocale()).page;
 
   return (
@@ -41,7 +45,7 @@ export default async function NouveauProjetDetaille() {
         <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-ink">{t.titre}</h1>
         <p className="mt-1.5 text-[15px] text-muted">{t.sous}</p>
       </header>
-      <Estimateur />
+      <Estimateur anonyme={!user} />
     </div>
   );
 }

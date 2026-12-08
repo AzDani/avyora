@@ -21,17 +21,17 @@ import { clicPlan, mesurerPlan, mesureVitrine } from "@/lib/plans/mesure";
 import { lienInscriptionBeta } from "@/lib/beta";
 import { FEATURES } from "@/lib/features";
 
-/** L'éditeur demande un compte (décision de Dani du 12/11/2026) : un visiteur sans compte passe par l'inscription,
-    qui le ramène à l'éditeur ; « Déjà un compte ? » passe par la connexion, avec la même intention. */
+/** On dessine sans compte, on enregistre avec un compte (décision de Dani du 08/12/2026) : « Garde-le dans ton compte »
+    passe par l'inscription, qui ramène à l'éditeur ; « Déjà un compte ? » passe par la connexion, avec la même intention. */
 const INSCRIPTION_EDITEUR = lienInscriptionBeta("/plan", "vitrine-plan");
 const CONNEXION_EDITEUR = "/connexion?next=%2Fplan";
 
 /**
  * « Tes plans », l'îlot client en tête de la vitrine `/logiciel-plan-maison` (C5).
  *
- * L'éditeur demande un compte (décision de Dani du 12/11/2026). La page serveur dit seulement si une session est là
- * (`connecte`) : son HTML est l'appel, « Crée ton compte gratuit pour dessiner » (vers l'inscription, retour à
- * l'éditeur) pour un visiteur sans compte, celui que Google indexe, ou « Ouvrir l'éditeur » pour une personne connectée.
+ * On dessine sans compte depuis le 08/12/2026 (décision de Dani). La page serveur dit seulement si une session est là
+ * (`connecte`) : son HTML est l'appel, « Dessiner mon plan, gratuit » vers /plan pour un visiteur sans compte, celui
+ * que Google indexe, ou « Ouvrir l'éditeur » pour une personne connectée.
  * Une fois chargé, l'îlot devient :
  *  - la session d'abord (`GET /api/plans/session`, 200 même sans compte) : un visiteur sans compte ne déclenche
  *    aucune erreur 401 en console ;
@@ -233,7 +233,7 @@ function Appel({ t, telephone, erreur, connecte }: { t: DictPlans; telephone: bo
           {telephone ? (
             <EnvoyerLien t={t} />
           ) : (
-            <a href={connecte ? "/plan" : INSCRIPTION_EDITEUR} className="btn btn-primary max-w-full whitespace-normal px-5 py-3 text-center text-[15px] leading-snug" {...clicPlan("vitrine_haut")}>
+            <a href="/plan" className="btn btn-primary max-w-full whitespace-normal px-5 py-3 text-center text-[15px] leading-snug" {...clicPlan("vitrine_haut")}>
               {connecte ? t.hub.ouvrirEditeur : t.hub.creer}
             </a>
           )}

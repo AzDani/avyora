@@ -9,8 +9,9 @@
  * Ce que reçoit le visiteur (`droits`) :
  * - toujours : le `preset` ({ ctx, sel } : postes et quantités, sans prix) que rangent le brouillon et
  *   « Enregistrer », `positif` (un total non nul : la mesure « estimation terminée ») ;
- * - sans compte : AUCUN montant (le résultat se voit avec un compte, 26/11/2026), seulement les % d'économie de
- *   « Qui réalise » que les cartes affichaient déjà ;
+ * - sans compte (décision de Dani du 08/12/2026, qui remplace celle du 26/11) : l'`apercu` — une fourchette arrondie
+ *   et les grands postes en % (`apercu.ts`) —, plus les % d'économie de « Qui réalise » ; jamais le total exact ni
+ *   les €/m² des cartes (le détail, l'enregistrement et le PDF demandent un compte gratuit) ;
  * - rénovation, plusieurs types de pièces sans les droits Pro (paywall doux) : ni montant ni pourcentage ;
  * - avec un compte : les montants (total, €/m² des cartes) ; neuf : le bilan, sa répartition par phase si Pro.
  */
@@ -25,6 +26,7 @@ import { BORNES_NEUF } from "./bornes-neuf";
 import { CLES_PIECES, SURFACE_MAX_PIECE } from "./rapide-reno";
 import { chiffresBilanNeuf, type ChiffresBilanNeuf } from "./bilan-neuf";
 import type { Locale } from "../i18n/config";
+import { apercuAnonyme, type ApercuAnonyme } from "./apercu";
 
 const FINITIONS = ["eco", "standard", "premium"] as const;
 const QUIS = ["pros", "partie", "max"] as const;
@@ -99,6 +101,8 @@ export type SortieRapideReno = {
   montants: null | { ttc: number; m2ByAmp: Record<Ampleur, number>; m2ByFin: Record<Finition, number>; m2ByQui: Record<QuiRealise, number> };
   /** Hors paywall des pièces : « −N % » des cartes « Qui réalise », et « Je fais un max » au prix de « J'en fais une partie ». */
   economies: null | { pct: Record<QuiRealise, number>; identiqueMax: boolean };
+  /** Sans compte (hors paywall des pièces) : fourchette arrondie et grands postes en %. */
+  apercu: ApercuAnonyme | null;
 };
 
 export function calculRapideReno(e: EntreeRapideReno, droits: DroitsRapide): SortieRapideReno {
@@ -116,7 +120,8 @@ export function calculRapideReno(e: EntreeRapideReno, droits: DroitsRapide): Sor
     return s > 0 ? Math.round(buildDevis(CATALOG, p.ctx, p.sel).totaux.ttc / s) : 0;
   };
   const preset = sel();
-  const ttc = buildDevis(CATALOG, preset.ctx, preset.sel).totaux.ttc;
+  const devis = buildDevis(CATALOG, preset.ctx, preset.sel);
+  const ttc = devis.totaux.ttc;
   const locked = e.mode === "pieces" && new Set(pieces.map((r) => r.room)).size >= 2 && !droits.pro;
   const m2ByQui = Object.fromEntries(QUIS.map((q) => [q, m2(sel({ qui: q }))])) as Record<QuiRealise, number>;
   return {
@@ -132,6 +137,7 @@ export function calculRapideReno(e: EntreeRapideReno, droits: DroitsRapide): Sor
       pct: Object.fromEntries(QUIS.map((q) => [q, economie(m2ByQui[q], m2ByQui.pros)])) as Record<QuiRealise, number>,
       identiqueMax: m2ByQui.max > 0 && m2ByQui.max === m2ByQui.partie,
     },
+    apercu: !droits.compte && !locked ? apercuAnonyme(devis) : null,
   };
 }
 
@@ -150,6 +156,8 @@ export type SortieRapideNeuf = {
   economies: Record<QuiRealise, number>;
   /** Avec un compte : le bilan replié (répartition par phase en clair si Pro). */
   bilan: ChiffresBilanNeuf | null;
+  /** Sans compte : fourchette arrondie et grands postes en %. */
+  apercu: ApercuAnonyme | null;
 };
 
 export function calculRapideNeuf(e: EntreeRapideNeuf, droits: DroitsRapide): SortieRapideNeuf {
@@ -160,7 +168,8 @@ export function calculRapideNeuf(e: EntreeRapideNeuf, droits: DroitsRapide): Sor
     return p.ctx.surface > 0 ? Math.round(buildDevis(catalogueDe(p.ctx), p.ctx, p.sel).totaux.ttc / p.ctx.surface) : 0;
   };
   const preset = presetNeuf(R, base);
-  const ttc = buildDevis(catalogueDe(preset.ctx), preset.ctx, preset.sel).totaux.ttc;
+  const devis = buildDevis(catalogueDe(preset.ctx), preset.ctx, preset.sel);
+  const ttc = devis.totaux.ttc;
   const m2ByQui = Object.fromEntries(QUIS.map((q) => [q, m2De({ qui: q })])) as Record<QuiRealise, number>;
   const mb = base ? maisonComplete(base) : null;
   return {
@@ -175,5 +184,6 @@ export function calculRapideNeuf(e: EntreeRapideNeuf, droits: DroitsRapide): Sor
     } : null,
     economies: Object.fromEntries(QUIS.map((q) => [q, economie(m2ByQui[q], m2ByQui.pros)])) as Record<QuiRealise, number>,
     bilan: droits.compte && R.surface >= 30 ? chiffresBilanNeuf(preset.ctx, preset.sel, R.qui, droits.pro, e.locale as Locale) : null,
+    apercu: droits.compte ? null : apercuAnonyme(devis),
   };
 }

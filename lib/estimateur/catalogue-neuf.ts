@@ -65,12 +65,40 @@ let version = 0;
 const abonnes: Array<() => void> = [];
 const ecouteurs = new Set<() => void>();
 
+/**
+ * Le catalogue installé est-il le catalogue SANS PRIX (visiteur sans compte sur un estimateur détaillé, 08/12/2026) ?
+ * Mêmes postes, mêmes quantités, tous les prix à zéro : les montants viennent alors du serveur (fourchette arrondie).
+ */
+let masques = false;
+export const catalogueMasque = (): boolean => sources !== null && masques;
 /** Le barème est-il installé (serveur : toujours ; navigateur : après `chargerBareme`) ? */
 export const catalogueInstalle = (): boolean => sources !== null;
 /** Numéro de l'installation (0 : rien d'installé). Sert d'instantané à `useSyncExternalStore`. */
 export const versionCatalogue = (): number => version;
 /** Les JSON installés, ou `null`. */
-export const sourcesCatalogue = (): { reno: unknown; neuf: unknown } | null => sources;
+export const sourcesCatalogue = (): { reno: unknown; neuf: unknown } | null => (masques ? null : sources);
+
+/** Une copie du catalogue brut SANS AUCUN PRIX (fourni-posé, fourniture, grilles, coefficients d'options) : la
+ *  structure seule (lots, postes, libellés, unités, options), pour l'estimateur détaillé d'un visiteur sans compte. */
+export function sansPrix(brut: unknown): unknown {
+  if (!Array.isArray(brut)) return [];
+  const poste = (x: Record<string, unknown>): Record<string, unknown> => {
+    if ("ref" in x) return { ref: x.ref };
+    const o: Record<string, unknown> = { ...x };
+    if (typeof o.fp === "number") o.fp = 0;
+    if (typeof o.sm === "number") o.sm = 0;
+    for (const k of ["matPvc", "taillePetit"]) if (typeof o[k] === "number") o[k] = 1;
+    if (o.grid && typeof o.grid === "object") {
+      const g = o.grid as { dims: unknown; prices: Record<string, unknown> };
+      o.grid = { dims: g.dims, prices: Object.fromEntries(Object.keys(g.prices ?? {}).map((k) => [k, { fp: 0, sm: 0 }])) };
+    }
+    if (Array.isArray(o.vars)) {
+      o.vars = (o.vars as Array<{ opts?: Array<Record<string, unknown>> }>).map((v) => ({ ...v, opts: (v.opts ?? []).map((op) => ({ ...op, coef: 1 })) }));
+    }
+    return o;
+  };
+  return (brut as Array<Record<string, unknown>>).map((l) => ({ ...l, t: (Array.isArray(l.t) ? l.t : []).map((x: Record<string, unknown>) => poste(x)) }));
+}
 
 /**
  * Une table dérivée du catalogue (index par id, par clé…) : `fn` la (re)construit. Appelée tout de suite
@@ -87,8 +115,8 @@ export function ecouterCatalogue(fn: () => void): () => void {
 }
 
 /** Installe les deux catalogues (les JSON bruts). Rejouer la même installation ne fait rien. */
-export function installerCatalogues(renoBrut: unknown, neufBrut: unknown): void {
-  if (sources && sources.reno === renoBrut && sources.neuf === neufBrut) return;
+export function installerCatalogues(renoBrut: unknown, neufBrut: unknown, opts: { masques?: boolean } = {}): void {
+  if (sources && sources.reno === renoBrut && sources.neuf === neufBrut && masques === !!opts.masques) return;
   if (!Array.isArray(renoBrut) || !Array.isArray(neufBrut)) throw new Error("barème illisible");
   const reno = renoBrut as Lot[];
   CATALOG.splice(0, CATALOG.length, ...reno);
@@ -114,6 +142,7 @@ export function installerCatalogues(renoBrut: unknown, neufBrut: unknown): void 
   for (const l of CATALOG_NEUF) for (const t of l.t) POSTE_NEUF.set(t.id, { c: l.c, n: t.n, t });
 
   sources = { reno: renoBrut, neuf: neufBrut };
+  masques = !!opts.masques;
   version++;
   for (const fn of abonnes) fn();
   for (const fn of ecouteurs) fn();

@@ -67,12 +67,15 @@ const LIMITERS: Record<LimitKind, Ratelimit | null> = {
   // Estimation rapide calculée côté serveur (27/11/2026) : une requête par réponse changée, groupées à ~0,2 s.
   // Indexée sur le compte, sinon sur l'IP (le formulaire est public).
   rapide: make(Ratelimit.slidingWindow(240, "60 s"), "avyora:rapide"), // 240 calculs / min
+  // Aperçu des estimateurs DÉTAILLÉS sans compte (08/12/2026) : une requête par réponse changée (groupées à ~0,4 s).
+  // Assez pour remplir un détaillé ; pas pour relever le barème poste par poste depuis une même adresse.
+  apercu: make(Ratelimit.slidingWindow(400, "3600 s"), "avyora:apercu"), // 400 calculs / h
 };
 
 export type LimitKind =
   | "auth" | "api" | "ia" | "pdf" | "pdfHeure" | "pdfIp" | "lienAdresse" | "lienIp" | "plan" | "planCreation" | "planEstimation" | "marche"
   | "statut" | "contact" | "contactAccuse" | "artisanSiret" | "artisanFichier" | "artisanEnvoi"
-  | "devisRecherche" | "devisDemande" | "reseauAvis" | "bareme" | "rapide";
+  | "devisRecherche" | "devisDemande" | "reseauAvis" | "bareme" | "rapide" | "apercu";
 
 /**
  * Les catégories qui CRÉENT des lignes en base (« Mes plans ») ou qui coûtent cher (le plafond horaire des PDF) se
@@ -124,6 +127,7 @@ const MEMOIRE: Partial<Record<LimitKind, { max: number; fenetreMs: number }>> = 
   /* Barème et estimation rapide (27/11/2026) : comme Upstash. */
   bareme: { max: 60, fenetreMs: 3_600_000 },
   rapide: { max: 240, fenetreMs: 60_000 },
+  apercu: { max: 400, fenetreMs: 3_600_000 },
 };
 
 /**

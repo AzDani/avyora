@@ -2,10 +2,9 @@
  * C5 · la vitrine-hub `/logiciel-plan-maison` : 404 interrupteur éteint ; allumée, une page PUBLIQUE, en FR et en EN
  * (avec la mention « The editor is in French for now » en anglais seulement).
  *
- * Depuis le 12/11/2026, l'éditeur demande un compte (décision de Dani) : la page ne lit que la présence d'une session.
- * Sans compte (et pour Google), ses appels à l'action mènent à l'inscription, qui ramène à l'éditeur, et le disent
- * (« Crée ton compte gratuit pour dessiner ») ; connecté, « Ouvrir l'éditeur » mène à /plan. Aucune phrase ne promet
- * plus de dessiner sans compte.
+ * Depuis le 08/12/2026 (décision de Dani, qui remplace celle du 12/11) : on DESSINE sans compte, il faut un compte
+ * gratuit pour ENREGISTRER. Sans compte (et pour Google), les appels mènent droit à l'éditeur (« Dessiner mon plan,
+ * gratuit » → /plan) et la page le dit ; connecté, « Ouvrir l'éditeur » mène à /plan.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { createElement } from "react";
@@ -33,11 +32,11 @@ async function page(plans: boolean, locale: "fr" | "en", user: unknown = null) {
   return { html: await new Response(prelude).text(), metadata: (await mod.generateMetadata()) as unknown as MetaVitrine };
 }
 
-const INSCRIPTION = 'href="/inscription?next=%2Fplan&amp;source=vitrine-plan"';
-const INSCRIPTION_FINAL = 'href="/inscription?next=%2Fplan%3Ftype%3Dfinal&amp;source=vitrine-plan"';
+const EDITEUR = 'href="/plan"';
+const EDITEUR_FINAL = 'href="/plan?type=final"';
 const echap = (s: string) => s.replace(/&/g, "&amp;").replace(/'/g, "&#x27;").replace(/"/g, "&quot;");
-/** Une promesse de dessiner sans compte (FR, EN). */
-const SANS_COMPTE = /sans compte|sans inscription|sans t[’']inscrire|avec ou sans compte|no account|no sign-?up|without an account|with or without an account/i;
+/** La promesse de dessiner sans compte (FR, EN), désormais voulue. */
+const SANS_COMPTE = /sans compte|without an account/i;
 
 afterEach(() => {
   for (const m of MOCKS) vi.doUnmock(m);
@@ -50,12 +49,13 @@ describe("C5 · /logiciel-plan-maison", () => {
     await expect(page(false, "fr")).rejects.toThrow(/NEXT_HTTP_ERROR_FALLBACK;404/);
   });
 
-  it("FR, sans compte : titre, appel vers l'inscription (retour à l'éditeur), hauteur réservée, aucune mention anglaise", async () => {
+  it("FR, sans compte : titre, appel direct vers l'éditeur, hauteur réservée, aucune mention anglaise", async () => {
     const { html, metadata } = await page(true, "fr");
     expect(html).toContain("<h1");
     expect(html).toContain("Dessine le plan 2D de ta maison, gratuitement");
-    expect(html).toContain(INSCRIPTION);
-    expect(html).toContain("Crée ton compte gratuit pour dessiner");
+    expect(html).toContain(EDITEUR);
+    expect(html).toContain("Dessiner mon plan, gratuit");
+    expect(html).not.toContain("/inscription?next=%2Fplan");
     expect(html).toContain("Le dessin se fait sur ordinateur ou tablette.");
     /* « Déjà un compte ? » : la connexion, avec la même intention */
     expect(html).toContain('href="/connexion?next=%2Fplan"');
@@ -73,32 +73,33 @@ describe("C5 · /logiciel-plan-maison", () => {
     expect(metadata.alternates.canonical).toBe("/logiciel-plan-maison");
   });
 
-  it("sans compte : aucun lien direct vers l'éditeur, tous ses appels passent par l'inscription (FR, EN)", async () => {
+  it("sans compte : les appels mènent droit à l'éditeur, sans passer par l'inscription (FR, EN)", async () => {
     for (const locale of ["fr", "en"] as const) {
       const { html } = await page(true, locale);
       const t = dictPlans(locale);
-      expect(html, locale).not.toMatch(/href="\/plan[?"]/);
-      /* en haut (l'îlot) et en bas (BoutonCreerPlan) ; « Tu fais construire » garde son Plan final */
-      expect(html.split(INSCRIPTION).length - 1, locale).toBe(2);
-      expect(html, locale).toContain(INSCRIPTION_FINAL);
+      expect(html, locale).not.toContain("/inscription?next=%2Fplan");
+      /* en haut (l'îlot) et en bas (BoutonCreerPlan) ; « Tu fais construire » garde son type de plan */
+      expect(html.split(`${EDITEUR} class="btn btn-primary`).length - 1, locale).toBe(2);
+      expect(html, locale).toContain(EDITEUR_FINAL);
       expect(html.split(echap(t.hub.creer)).length - 1, locale).toBe(3);
       expect(html, locale).not.toContain(echap(t.hub.ouvrirEditeur));
     }
   });
 
-  it("aucune promesse de dessiner sans compte : textes, FAQ, JSON-LD et métadonnées (FR, EN)", async () => {
+  it("dessiner sans compte, enregistrer avec un compte gratuit : textes, FAQ et JSON-LD (FR, EN)", async () => {
     for (const locale of ["fr", "en"] as const) {
-      const { html, metadata } = await page(true, locale);
-      expect(html.match(SANS_COMPTE)?.[0] ?? null, locale).toBeNull();
-      expect(JSON.stringify(metadata).match(SANS_COMPTE)?.[0] ?? null, locale).toBeNull();
+      const { html } = await page(true, locale);
+      expect(html, locale).toMatch(SANS_COMPTE);
       const v = dictPlans(locale).vitrine;
-      /* la FAQ dit le compte, gratuit */
-      expect(v.faq.map((f) => f.r).join(" ")).toMatch(locale === "fr" ? /avec un compte gratuit/ : /with a free account/);
+      /* la FAQ dit les deux : dessin sans compte, enregistrement avec un compte gratuit */
+      const faq = v.faq.map((f) => f.r).join(" ");
+      expect(faq).toMatch(SANS_COMPTE);
+      expect(faq).toMatch(locale === "fr" ? /compte gratuit/ : /free account/);
       expect(v.faq.some((f) => (locale === "fr" ? /Faut-il créer un compte/ : /Do I need an account/).test(f.q))).toBe(true);
-      expect(v.offresGratuitSous).toBe(locale === "fr" ? "Avec un compte gratuit." : "With a free account.");
+      expect(v.offresGratuitSous).toBe(locale === "fr" ? "Dessin sans compte, enregistrement avec un compte gratuit." : "Draw without an account, save with a free account.");
     }
     const ld = (await page(true, "fr")).html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1];
-    expect(JSON.parse(ld)["@graph"][0].offers).toEqual({ "@type": "Offer", price: "0", priceCurrency: "EUR", description: "Gratuit, avec un compte" });
+    expect(JSON.parse(ld)["@graph"][0].offers).toEqual({ "@type": "Offer", price: "0", priceCurrency: "EUR", description: "Gratuit, sans compte pour dessiner ; un compte gratuit pour enregistrer" });
   });
 
   it("connecté : « Ouvrir l'éditeur » vers /plan, « Dessiner ma maison » vers un Plan final ; ni inscription ni « Déjà un compte ? »", async () => {
@@ -115,7 +116,7 @@ describe("C5 · /logiciel-plan-maison", () => {
     }
   });
 
-  it("pendant la bêta : l'encart des offres mène à l'inscription sans compte, à l'éditeur connecté ; la FAQ ne parle plus de dessiner sans compte", async () => {
+  it("pendant la bêta : l'encart des offres mène à l'éditeur, avec ou sans compte ; la FAQ dit le dessin sans compte", async () => {
     vi.stubEnv("NEXT_PUBLIC_BETA", "1");
     vi.stubEnv("NEXT_PUBLIC_BETA_FIN", "2026-12-31");
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -124,11 +125,10 @@ describe("C5 · /logiciel-plan-maison", () => {
       const t = dictPlans(locale);
       const pro = (h: string) => h.slice(h.indexOf('data-colonne="pro"'), h.indexOf("</section>", h.indexOf('data-colonne="pro"')));
       const anonyme = (await page(true, locale)).html;
-      expect(pro(anonyme), locale).toContain(`${INSCRIPTION} class="btn btn-outline mt-5 max-w-full whitespace-normal py-2.5 text-center leading-snug">${echap(t.vitrineBeta.offresVoir)}</a>`);
-      expect(anonyme.match(SANS_COMPTE)?.[0] ?? null, locale).toBeNull();
+      expect(pro(anonyme), locale).toContain(`${EDITEUR} class="btn btn-outline mt-5 max-w-full whitespace-normal py-2.5 text-center leading-snug">${echap(t.hub.creer)}</a>`);
       const faq = t.vitrineBeta.faqGratuit("31 décembre 2026", 30).r;
-      expect(faq).not.toMatch(SANS_COMPTE);
-      expect(faq).toMatch(locale === "fr" ? /Il te faut seulement un compte/ : /All you need is an account/);
+      expect(faq).toMatch(SANS_COMPTE);
+      expect(faq).toMatch(locale === "fr" ? /un compte gratuit enregistre tes plans/ : /a free account saves your plans/);
       const connecte = (await page(true, locale, CAMILLE)).html;
       expect(pro(connecte), locale).toContain(`href="/plan" class="btn btn-outline mt-5 max-w-full whitespace-normal py-2.5 text-center leading-snug">${echap(t.hub.ouvrirEditeur)}</a>`);
     }
@@ -137,7 +137,7 @@ describe("C5 · /logiciel-plan-maison", () => {
   it("EN : interface en anglais et « The editor is in French for now »", async () => {
     const { html, metadata } = await page(true, "en");
     expect(html).toContain("Draw your 2D house plan, for free");
-    expect(html).toContain("Create your free account to start drawing");
+    expect(html).toContain("Draw my plan, free");
     expect(html).toContain("Already have an account? ");
     expect(html).toContain("The editor is in French for now.");
     expect(html).not.toContain("Crée ton compte");

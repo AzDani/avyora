@@ -93,9 +93,9 @@ const fr = {
     texteEffacer: "Il ne pourra plus être récupéré.",
   },
   hub: {
-    /* L'éditeur demande un compte (décision de Dani du 12/11/2026) : l'appel d'un visiteur sans compte le dit, celui
+    /* 08/12/2026 (décision de Dani, remplace celle du 12/11) : on dessine SANS COMPTE, le compte sert à enregistrer. L'appel d'un visiteur sans compte ouvre l'éditeur, celui
        d'une personne connectée ouvre l'éditeur. */
-    creer: "Crée ton compte gratuit pour dessiner",
+    creer: "Dessiner mon plan, gratuit",
     ouvrirEditeur: "Ouvrir l'éditeur",
     dejaCompte: "Déjà un compte ? ",
     seConnecter: "Me connecter",
@@ -129,8 +129,8 @@ const fr = {
     surAppareilNotePl: "Ces plans sont dans ce navigateur, pas dans un compte.",
     /* Un ancien brouillon sans compte (d'avant la décision du 12/11/2026) : on le retrouve en créant son compte. */
     autresEnsuite: "Les autres restent sur cet appareil : tu pourras les ajouter à ton compte ensuite.",
-    garder: "Crée ton compte pour le retrouver",
-    garderSous: "Le dessin se fait avec un compte, gratuit : ce plan y est rangé dès ton inscription, et tu le retrouves sur tous tes appareils.",
+    garder: "Garde-le dans ton compte",
+    garderSous: "Crée ton compte gratuit : ce plan y est rangé dès ton inscription, et tu le retrouves sur tous tes appareils.",
     ouvert: "en cours",
   },
   /* La vitrine `/logiciel-plan-maison`, sous l'îlot « Tes plans » (C9). Seulement ce que l'éditeur sait faire.
@@ -175,7 +175,7 @@ const fr = {
       },
       {
         q: "C'est vraiment gratuit ?",
-        r: "Oui, avec un compte gratuit : tu dessines ton plan en 2D, lis ses surfaces et gardes un plan enregistré. Pro ajoute les plans enregistrés sans limite, le projet rénovation chiffré et le dossier PDF sans filigrane.",
+        r: "Oui, et sans compte : tu dessines ton plan en 2D et lis ses surfaces. Un compte gratuit l'enregistre. Pro ajoute les plans enregistrés sans limite, le projet rénovation chiffré et le dossier PDF sans filigrane.",
       },
       {
         q: "Ça marche sur téléphone ?",
@@ -183,7 +183,7 @@ const fr = {
       },
       {
         q: "Faut-il créer un compte ?",
-        r: "Oui, un compte gratuit : tes plans y sont enregistrés, et tu les retrouves sur tous tes appareils. Les calques image restent sur l'appareil où tu les as importés.",
+        r: "Pas pour dessiner : sans compte, ton plan reste dans ce navigateur. Pour l'enregistrer, il faut un compte gratuit : tes plans y sont rangés, et tu les retrouves sur tous tes appareils. Les calques image restent sur l'appareil où tu les as importés.",
       },
       {
         q: "Puis-je partir d'un plan que j'ai déjà ?",
@@ -202,7 +202,7 @@ const fr = {
     renoverLien: "Voir ce que Pro ajoute",
     pro: "Pro",
     offresTitre: "Gratuit ou Pro",
-    offresGratuitSous: "Avec un compte gratuit.",
+    offresGratuitSous: "Dessin sans compte, enregistrement avec un compte gratuit.",
     offresProSous: "Tout ce qui est gratuit, et :",
     offresVoir: "Voir les offres Pro",
     /* Les mots de l'éditeur (DROITS), au caractère près : lib/plans/droits.ts. */
@@ -222,7 +222,7 @@ const fr = {
     renoverLien: "Inclus pendant la bêta",
     faqGratuit: (fin: string, plans: number) => ({
       q: "C'est vraiment gratuit ?",
-      r: `Oui. Il te faut seulement un compte : pendant la bêta, jusqu'au ${fin}, tout y est gratuit, jusqu'à ${plans} plans enregistrés, le projet rénovation chiffré et le dossier PDF sans filigrane. Aucun moyen de paiement n'est demandé.`,
+      r: `Oui. Tu dessines sans compte ; un compte gratuit enregistre tes plans. Pendant la bêta, jusqu'au ${fin}, tout y est gratuit : jusqu'à ${plans} plans enregistrés, le projet rénovation chiffré et le dossier PDF sans filigrane. Aucun moyen de paiement n'est demandé.`,
     }),
   },
   /* L'écran de choix (`/projets/nouveau`) : le bandeau « Partir de mon plan », sous les deux cartes (C9). */
@@ -241,8 +241,8 @@ const fr = {
     avant: "Pas encore de plan ? ",
     lien: "Dessine ta maison",
     apres: " : l'estimation reprend ses pièces et sa surface.",
-    /* Sans compte : l'éditeur en demande un (gratuit), le lien mène à l'inscription. */
-    apresAnonyme: " avec un compte gratuit : l'estimation reprend ses pièces et sa surface.",
+    /* Sans compte : l'éditeur s'ouvre aussi (08/12/2026), même phrase. */
+    apresAnonyme: " : l'estimation reprend ses pièces et sa surface.",
   },
   /* La reprise d'un plan local dans le compte (`ClaimPlan`). */
   reprise: {
@@ -418,7 +418,7 @@ const en: DictPlans = {
     texteEffacer: "It can't be recovered.",
   },
   hub: {
-    creer: "Create your free account to start drawing",
+    creer: "Draw my plan, free",
     ouvrirEditeur: "Open the editor",
     dejaCompte: "Already have an account? ",
     seConnecter: "Sign in",
@@ -451,8 +451,8 @@ const en: DictPlans = {
     surAppareilNote: "This plan is in this browser, not in an account.",
     surAppareilNotePl: "These plans are in this browser, not in an account.",
     autresEnsuite: "The others stay on this device: you can add them to your account afterwards.",
-    garder: "Create your account to get it back",
-    garderSous: "Drawing needs a free account: this plan is saved to it as soon as you sign up, and you'll find it on all your devices.",
+    garder: "Keep it in your account",
+    garderSous: "Create your free account: this plan is saved to it as soon as you sign up, and you'll find it on all your devices.",
     ouvert: "in progress",
   },
   vitrine: {
@@ -494,7 +494,7 @@ const en: DictPlans = {
       },
       {
         q: "Is it really free?",
-        r: "Yes, with a free account: you draw your 2D plan, read its floor areas and keep one saved plan. Pro adds unlimited saved plans, the priced renovation project and the PDF file without watermark.",
+        r: "Yes, and without an account: you draw your 2D plan and read its floor areas. A free account saves it. Pro adds unlimited saved plans, the priced renovation project and the PDF file without watermark.",
       },
       {
         q: "Does it work on a phone?",
@@ -502,7 +502,7 @@ const en: DictPlans = {
       },
       {
         q: "Do I need an account?",
-        r: "Yes, a free account: your plans are saved to it, and you'll find them on all your devices. Image layers stay on the device where you imported them.",
+        r: "Not to draw: without an account, your plan stays in this browser. To save it, you need a free account: your plans are kept there, and you'll find them on all your devices. Image layers stay on the device where you imported them.",
       },
       {
         q: "Can I start from a plan I already have?",
@@ -520,7 +520,7 @@ const en: DictPlans = {
     renoverLien: "See what Pro adds",
     pro: "Pro",
     offresTitre: "Free or Pro",
-    offresGratuitSous: "With a free account.",
+    offresGratuitSous: "Draw without an account, save with a free account.",
     offresProSous: "Everything that is free, plus:",
     offresVoir: "See Pro plans",
     gratuitListe: [
@@ -547,7 +547,7 @@ const en: DictPlans = {
     renoverLien: "Included during the beta",
     faqGratuit: (fin: string, plans: number) => ({
       q: "Is it really free?",
-      r: `Yes. All you need is an account: during the beta, through ${fin}, everything in it is free, up to ${plans} saved plans, the priced renovation project and the PDF file without watermark. No payment method is required.`,
+      r: `Yes. You draw without an account; a free account saves your plans. During the beta, through ${fin}, everything in it is free: up to ${plans} saved plans, the priced renovation project and the PDF file without watermark. No payment method is required.`,
     }),
   },
   choix: {
@@ -564,7 +564,7 @@ const en: DictPlans = {
     avant: "No plan yet? ",
     lien: "Draw your house",
     apres: ": the estimate picks up its rooms and floor area.",
-    apresAnonyme: " with a free account: the estimate picks up its rooms and floor area.",
+    apresAnonyme: ": the estimate picks up its rooms and floor area.",
   },
   reprise: {
     enCours: "Saving your plan to your account…",

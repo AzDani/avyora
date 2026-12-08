@@ -5,7 +5,6 @@ import { useLocale } from "@/components/i18n/LangProvider";
 import { dictPlans } from "@/lib/i18n/plans";
 import { lirePlansLocaux, stockageNavigateur } from "@/lib/plans/local";
 import { clicPlan } from "@/lib/plans/mesure";
-import { lienInscriptionBeta } from "@/lib/beta";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -52,7 +51,8 @@ export default function PartirDePlan({ workflow }: { workflow: Workflow }) {
       if (!r || r.status === 401) {
         const s = stockageNavigateur();
         const p = (s ? lirePlansLocaux(s) : []).find((x) => x.ouvert && x.workflow === workflow);
-        if (p) res = { nom: p.nom, href: lienInscriptionBeta("/plan", "choix-plan") };
+        // Un plan de ce navigateur, sans compte : l'éditeur le rouvre directement.
+        if (p) res = { nom: p.nom, href: "/plan" };
       } else if (r.ok) {
         try {
           const j = (await r.json()) as { plans?: unknown };

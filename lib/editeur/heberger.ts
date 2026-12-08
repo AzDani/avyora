@@ -424,3 +424,83 @@ export async function editeurHeberge(): Promise<string> {
   const source = await readFile(path.join(process.cwd(), SOURCE_EDITEUR), "utf8");
   return transformerEditeur(source);
 }
+
+/* ── L'éditeur SANS COMPTE et SANS PRIX (08/12/2026, décision de Dani) ──────────────────────────────────────────────
+   Le plan se dessine sans compte ; il faut un compte pour l'enregistrer. L'éditeur recopie une partie du barème pour
+   son compteur (tables PRIX…) : la page servie à un visiteur sans session (le proxy réécrit /plan vers /plan/libre)
+   porte ces tables VIDÉES (chaque nombre à 0, commentaires retirés), la table de finition vide, et ses deux fonctions
+   d'affichage des euros rendent un cadenas. Le visiteur voit ses surfaces, ses pièces, sa 3D ; le budget, avec un compte. */
+
+/** Les tables de prix de l'éditeur dont chaque nombre est remis à 0. */
+export const TABLES_PRIX_EDITEUR = ["EQUIP_PRIX", "PRIX_PLANCHER", "PRIX_POUTRE", "PRIX_POTEAU", "PRIX_TOIT", "PRIX", "PRIX_DOUCHE", "PRIX_ACC", "FACADE_PRIX"] as const;
+
+/** Fin d'un littéral objet ouvert à `debut` (l'accolade), en sautant chaînes et commentaires. */
+function finLitteral(src: string, debut: number): number {
+  let prof = 0;
+  for (let i = debut; i < src.length; i++) {
+    const c = src[i];
+    if (c === "'" || c === '"' || c === "`") {
+      for (i++; i < src.length && src[i] !== c; i++) if (src[i] === "\\") i++;
+      continue;
+    }
+    if (c === "/" && src[i + 1] === "*") { i = src.indexOf("*/", i + 2) + 1; continue; }
+    if (c === "/" && src[i + 1] === "/") { i = src.indexOf("\n", i); continue; }
+    if (c === "{" || c === "[") prof++;
+    else if (c === "}" || c === "]") { prof--; if (prof === 0) return i; }
+  }
+  throw new Error("Éditeur sans prix : littéral non refermé");
+}
+
+/** Un littéral : nombres hors chaînes mis à 0, commentaires retirés. */
+function viderNombres(lit: string): string {
+  let out = "";
+  for (let i = 0; i < lit.length; i++) {
+    const c = lit[i];
+    if (c === "'" || c === '"' || c === "`") {
+      let j = i + 1;
+      for (; j < lit.length && lit[j] !== c; j++) if (lit[j] === "\\") j++;
+      out += lit.slice(i, j + 1); i = j; continue;
+    }
+    if (c === "/" && lit[i + 1] === "*") { i = lit.indexOf("*/", i + 2) + 1; continue; }
+    if (c === "/" && lit[i + 1] === "/") { i = lit.indexOf("\n", i) - 1; continue; }
+    if (/[0-9.]/.test(c) && !/[A-Za-z0-9_$]/.test(lit[i - 1] ?? "") && (c !== "." || /[0-9]/.test(lit[i + 1] ?? ""))) {
+      let j = i;
+      while (j < lit.length && /[0-9._eE]/.test(lit[j])) j++;
+      out += "0"; i = j - 1; continue;
+    }
+    out += c;
+  }
+  return out;
+}
+
+export function retirerPrixEditeur(html: string): string {
+  let out = html;
+  for (const nom of TABLES_PRIX_EDITEUR) {
+    const motif = `\nconst ${nom}={`;
+    const n = compter(out, motif);
+    if (n !== 1) throw new Error(`Éditeur sans prix : table « ${nom} » trouvée ${n} fois au lieu de 1.`);
+    const debut = out.indexOf(motif) + motif.length - 1;
+    const fin = finLitteral(out, debut);
+    out = out.slice(0, debut) + viderNombres(out.slice(debut, fin + 1)) + out.slice(fin + 1);
+  }
+  const remplacer = (quoi: string, motif: string, par: string) => {
+    const n = compter(out, motif);
+    if (n !== 1) throw new Error(`Éditeur sans prix : motif « ${quoi} » trouvé ${n} fois au lieu de 1.`);
+    out = out.split(motif).join(par);
+  };
+  {
+    const motif = "\nconst FINITION_PRIX={";
+    if (compter(out, motif) !== 1) throw new Error("Éditeur sans prix : table « FINITION_PRIX » introuvable.");
+    const debut = out.indexOf(motif) + motif.length - 1;
+    out = out.slice(0, debut) + "{}" + out.slice(finLitteral(out, debut) + 1);
+  }
+  remplacer("euros (compteur)", "const fmtEur=x=>milliers(", "const fmtEur=x=>window.AVYORA_SANS_PRIX?'🔒':milliers(");
+  remplacer("euros (fiche)", "const eur=n=>milliers(", "const eur=n=>window.AVYORA_SANS_PRIX?'🔒':milliers(");
+  remplacer("drapeau", "window.AVYORA_PRO=false;", "window.AVYORA_PRO=false;window.AVYORA_SANS_PRIX=true;");
+  return out;
+}
+
+/** Le HTML servi à un visiteur SANS COMPTE (`/plan/libre`, via le proxy), lu et transformé au build. */
+export async function editeurHebergeSansPrix(): Promise<string> {
+  return retirerPrixEditeur(await editeurHeberge());
+}

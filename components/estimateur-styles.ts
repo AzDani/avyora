@@ -222,6 +222,8 @@ export const EST_CSS = `
 .av-estim-live .jfill{height:100%;border-radius:999px;background:linear-gradient(90deg,#a78bfa,#4f46e5);transition:width .3s var(--ease)}
 .av-estim-live .jfill.over{background:linear-gradient(90deg,#f59e0b,#e0434b)}
 .av-estim-live .jtext{font-size:11.5px;color:#c9c5ee}
+.av-estim-live .postes-apercu{color:#edebff;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.av-estim-live .jsous{display:block;margin-top:2px;color:#a9a4dd}
 .av-estim-live .cta{font-family:var(--font-geist-sans);font-weight:600;font-size:14px;background:#fff;color:#1E1B4B;border:0;border-radius:999px;padding:12px 22px;cursor:pointer;box-shadow:0 8px 22px -8px rgba(0,0,0,.5);transition:transform .18s var(--ease),box-shadow .18s var(--ease)}
 .av-estim-live .cta:hover{transform:translateY(-2px);box-shadow:0 12px 28px -8px rgba(0,0,0,.6)}
 .av-estim-live .save{font-family:var(--font-geist-sans);font-weight:600;font-size:14px;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:12px 20px;cursor:pointer;transition:.18s var(--ease)}

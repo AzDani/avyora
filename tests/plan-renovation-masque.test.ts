@@ -140,7 +140,7 @@ describe("D82 · la vitrine /logiciel-plan-maison", () => {
         /* le dossier PDF sans filigrane reste promis ; « Tu fais construire » aussi */
         expect(h).toContain(echap(v.proListe[1].charAt(0).toUpperCase() + v.proListe[1].slice(1)));
         expect(h).toContain(echap(v.construireTexte));
-        expect(h).toContain('href="/inscription?next=%2Fplan%3Ftype%3Dfinal');
+        expect(h).toContain('href="/plan?type=final"'); // sans compte depuis le 08/12/2026
       }
     }
   });

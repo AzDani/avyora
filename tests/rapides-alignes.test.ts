@@ -429,7 +429,8 @@ describe("N13 · rapide réno : « Affiner » sans les droits mène à /tarifs, 
     // Revue du 12/11/2026 : les réponses sont gardées à chaque changement (plus seulement vers /tarifs), hors projet rouvert.
     expect(src).toContain("if (edit || !affiche) return;");
     expect(src).toContain("sessionStorage.setItem(CLE_RETOUR_RENO, JSON.stringify(r));");
-    expect(src).toMatch(/router\.push\(versInscription \? lienInscriptionBeta\("\/projets\/nouveau\/detaille\?affiner=1", "affiner-reno"\)\s*: versTarifs \? "\/tarifs\?source=affiner-reno"\s*: "\/projets\/nouveau\/detaille"\);/);
+    // 08/12/2026 : un anonyme, pendant la bêta, entre dans le détaillé sans compte (`?affiner=1` sème le brouillon).
+    expect(src).toMatch(/router\.push\(versInscription && connecte === false \? "\/projets\/nouveau\/detaille\?affiner=1"\s*: versInscription \? lienInscriptionBeta\("\/projets\/nouveau\/detaille\?affiner=1", "affiner-reno"\)\s*: versTarifs \? "\/tarifs\?source=affiner-reno"\s*: "\/projets\/nouveau\/detaille"\);/);
   });
 });
 
